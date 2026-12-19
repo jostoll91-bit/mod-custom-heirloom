@@ -1,0 +1,229 @@
+# =====================================================================
+#  mod-custom-heirlooms – Set-Definition (Entwurf v0.2)
+#  Zentrale Quelle für den Generator (tools/generate.py).
+#  Aus dieser Datei werden erzeugt: item_template (+ _locale deDE),
+#  Item.dbc-Einträge, Händler-SQL und die Upgrade-Tabelle des Moduls.
+#
+#  v0.2: klassenspezifische Sets statt geteilter Rollen-Sets,
+#        Trefferwertung (und Waffenkunde) bei allen Tanks.
+# =====================================================================
+
+global:
+  tier_interval: 5            # alle 5 Level eine neue Stufe
+  min_level: 1
+  max_level: 80               # letzte Stufe = 80
+  item_id_start: 950000       # eigener ID-Bereich; Generator prüft auf Kollisionen
+  quality: 7                  # Heirloom-Qualität (goldene Schrift), nur Optik
+  account_bound: true         # Flag ITEM_FLAG_IS_BOUND_TO_ACCOUNT, an Original-Erbstücken prüfen
+  same_name_all_tiers: true   # alle Stufen heißen gleich -> wirkt wie EIN Item
+  xp_bonus: false             # bewusst kein XP-Bonus
+
+# ---------------------------------------------------------------------
+#  Werte-Budget
+#  Statt Formeln zu raten, kalibriert der Generator gegen die eigene DB:
+#  Referenz = Median vergleichbarer blauer Items (Quality 3) mit
+#  RequiredLevel = Stufe ± 2, gleichem Slot und gleicher Rüstungsklasse.
+# ---------------------------------------------------------------------
+budget:
+  reference_quality: 3
+  reference_level_window: 2
+  power_factor: 1.10          # 10 % stärker als vergleichbare Blaue
+  armor: from_reference       # Rüstungswert = Referenz-Median x power_factor
+  stat_costs:                 # "Punktekosten" je Wert (WotLK-Itemisierung)
+    default: 1.0
+    attack_power: 0.5
+    spell_power: 0.86
+    mp5: 2.5
+    block_value: 0.65
+
+  # Ab welchem Level ein Wert überhaupt auftaucht (frühe Stufen = nur
+  # Primärwerte + Ausdauer, wie bei echten Low-Level-Items).
+  stat_min_level:
+    hit: 20
+    crit: 15
+    haste: 30
+    expertise: 30
+    armor_penetration: 50
+    defense: 20
+    dodge: 25
+    parry: 30
+    block_value: 25
+    mp5: 10
+    spell_power: 10
+    attack_power: 10
+
+# Slots des Prototyps. Waffen, Schmuck, Ringe und Hals kommen in Phase 2.
+slots:
+  head:      { inventory_type: 1,  slot_factor: 1.00 }
+  shoulders: { inventory_type: 3,  slot_factor: 0.75 }
+  chest:     { inventory_type: 5,  slot_factor: 1.00 }
+  waist:     { inventory_type: 6,  slot_factor: 0.75 }
+  legs:      { inventory_type: 7,  slot_factor: 1.00 }
+  feet:      { inventory_type: 8,  slot_factor: 0.75 }
+  wrists:    { inventory_type: 9,  slot_factor: 0.5625 }
+  hands:     { inventory_type: 10, slot_factor: 0.75 }
+  back:      { inventory_type: 16, slot_factor: 0.5625 }   # immer Stoff (Umhang)
+
+# ---------------------------------------------------------------------
+#  Klassen
+#  mask  = AllowableClass-Bitmaske
+#  armor = Rüstungsklasse je Levelbereich (Wechsel bei 40 wie im Original)
+#  start_level = erste Stufe (Todesritter beginnen auf 55)
+# ---------------------------------------------------------------------
+classes:
+  warrior:     { mask: 1,    start_level: 1,  armor: [ { from: 1, type: mail },    { from: 40, type: plate } ] }
+  paladin:     { mask: 2,    start_level: 1,  armor: [ { from: 1, type: mail },    { from: 40, type: plate } ] }
+  hunter:      { mask: 4,    start_level: 1,  armor: [ { from: 1, type: leather }, { from: 40, type: mail } ] }
+  rogue:       { mask: 8,    start_level: 1,  armor: [ { from: 1, type: leather } ] }
+  priest:      { mask: 16,   start_level: 1,  armor: [ { from: 1, type: cloth } ] }
+  deathknight: { mask: 32,   start_level: 55, armor: [ { from: 55, type: plate } ] }
+  shaman:      { mask: 64,   start_level: 1,  armor: [ { from: 1, type: leather }, { from: 40, type: mail } ] }
+  mage:        { mask: 128,  start_level: 1,  armor: [ { from: 1, type: cloth } ] }
+  warlock:     { mask: 256,  start_level: 1,  armor: [ { from: 1, type: cloth } ] }
+  druid:       { mask: 1024, start_level: 1,  armor: [ { from: 1, type: leather } ] }
+
+# ---------------------------------------------------------------------
+#  Sets – eines pro Klasse und Spielstil
+#  weights = relative Verteilung des Budgets (wird normiert).
+#  looks   = Optik je Levelbereich; display: null -> Platzhalter,
+#            der Generator wählt eine passende vorhandene DisplayID.
+#  Klassen mit Rüstungswechsel bei 40 brauchen mindestens zwei Optiken.
+# ---------------------------------------------------------------------
+sets:
+
+  # ---------------- Krieger ----------------
+  warrior_tank:
+    class: warrior
+    name_de: "des Bollwerks"
+    weights: { stamina: 30, strength: 8, defense: 17, dodge: 12, parry: 10, block_value: 5, hit: 9, expertise: 9 }
+    looks: [ { from: 1, display: null }, { from: 40, display: null } ]
+
+  warrior_dps:
+    class: warrior
+    name_de: "des Schlachtrufs"
+    weights: { strength: 35, stamina: 18, crit: 15, hit: 12, expertise: 8, armor_penetration: 12 }
+    looks: [ { from: 1, display: null }, { from: 40, display: null } ]
+
+  # ---------------- Paladin ----------------
+  paladin_tank:
+    class: paladin
+    name_de: "der Bastion"
+    weights: { stamina: 30, strength: 8, defense: 17, dodge: 11, parry: 10, block_value: 6, hit: 9, expertise: 9 }
+    looks: [ { from: 1, display: null }, { from: 40, display: null } ]
+
+  paladin_dps:
+    class: paladin
+    name_de: "des Kreuzfahrers"
+    weights: { strength: 35, stamina: 18, crit: 15, hit: 12, haste: 8, expertise: 7, intellect: 5 }
+    looks: [ { from: 1, display: null }, { from: 40, display: null } ]
+
+  paladin_heal:
+    class: paladin
+    name_de: "des Lichtbringers"
+    weights: { intellect: 30, spell_power: 30, stamina: 10, crit: 15, haste: 10, mp5: 5 }
+    looks: [ { from: 1, display: null }, { from: 40, display: null } ]
+
+  # ---------------- Todesritter (ab 55) ----------------
+  deathknight_tank:
+    class: deathknight
+    name_de: "der Totenwacht"
+    weights: { stamina: 32, strength: 9, defense: 18, dodge: 12, parry: 11, hit: 9, expertise: 9 }
+    looks: [ { from: 55, display: null } ]
+
+  deathknight_dps:
+    class: deathknight
+    name_de: "der Verdammnis"
+    weights: { strength: 35, stamina: 18, crit: 13, hit: 12, haste: 8, expertise: 6, armor_penetration: 8 }
+    looks: [ { from: 55, display: null } ]
+
+  # ---------------- Jäger ----------------
+  hunter:
+    class: hunter
+    name_de: "des Fährtensuchers"
+    weights: { agility: 35, stamina: 18, intellect: 7, attack_power: 13, crit: 13, hit: 14 }
+    looks: [ { from: 1, display: null }, { from: 40, display: null } ]
+
+  # ---------------- Schamane ----------------
+  shaman_enhancement:
+    class: shaman
+    name_de: "des Sturmschlags"
+    weights: { agility: 25, strength: 8, stamina: 18, intellect: 6, attack_power: 12, crit: 11, hit: 12, haste: 8 }
+    looks: [ { from: 1, display: null }, { from: 40, display: null } ]
+
+  shaman_elemental:
+    class: shaman
+    name_de: "des Donnerrufers"
+    weights: { intellect: 25, spell_power: 32, stamina: 13, crit: 10, haste: 10, hit: 10 }
+    looks: [ { from: 1, display: null }, { from: 40, display: null } ]
+
+  shaman_restoration:
+    class: shaman
+    name_de: "der Gezeiten"
+    weights: { intellect: 30, spell_power: 30, stamina: 12, crit: 10, haste: 11, mp5: 7 }
+    looks: [ { from: 1, display: null }, { from: 40, display: null } ]
+
+  # ---------------- Schurke ----------------
+  rogue:
+    class: rogue
+    name_de: "des Schattenläufers"
+    weights: { agility: 35, stamina: 18, attack_power: 12, crit: 12, hit: 13, expertise: 6, haste: 4 }
+    looks: [ { from: 1, display: null } ]
+
+  # ---------------- Druide ----------------
+  druid_feral:
+    class: druid
+    name_de: "der Wildnis"          # Katze und Bär gemeinsam; bei Bedarf später teilen
+    weights: { agility: 30, stamina: 22, attack_power: 10, crit: 10, hit: 10, expertise: 10, dodge: 8 }
+    looks: [ { from: 1, display: null } ]
+
+  druid_balance:
+    class: druid
+    name_de: "des Sternenfalls"
+    weights: { intellect: 25, spell_power: 32, stamina: 13, crit: 10, haste: 10, hit: 10 }
+    looks: [ { from: 1, display: null } ]
+
+  druid_restoration:
+    class: druid
+    name_de: "des Hains"
+    weights: { intellect: 26, spirit: 12, spell_power: 30, stamina: 12, haste: 12, crit: 8 }
+    looks: [ { from: 1, display: null } ]
+
+  # ---------------- Priester ----------------
+  priest_shadow:
+    class: priest
+    name_de: "der Leere"
+    weights: { intellect: 22, spirit: 6, stamina: 14, spell_power: 32, crit: 8, haste: 10, hit: 8 }
+    looks: [ { from: 1, display: null } ]
+
+  priest_heal:
+    class: priest
+    name_de: "der Gnade"
+    weights: { intellect: 28, spirit: 15, spell_power: 32, stamina: 10, crit: 7, haste: 8 }
+    looks: [ { from: 1, display: null } ]
+
+  # ---------------- Magier ----------------
+  mage:
+    class: mage
+    name_de: "des Arkanisten"
+    weights: { intellect: 25, stamina: 14, spirit: 3, spell_power: 32, crit: 9, haste: 9, hit: 8 }
+    looks: [ { from: 1, display: null } ]
+
+  # ---------------- Hexenmeister ----------------
+  warlock:
+    class: warlock
+    name_de: "der Verderbnis"
+    weights: { intellect: 20, stamina: 18, spirit: 4, spell_power: 32, crit: 7, haste: 11, hit: 8 }
+    looks: [ { from: 1, display: null } ]
+
+# Namen der Slots für "<Slot> <Set-Suffix>", z.B. "Brustharnisch des Bollwerks".
+# Je Rüstungsklasse eigene Begriffe, damit Stoff nicht "Harnisch" heißt.
+slot_names_de:
+  plate:   { head: Helm, shoulders: Schulterplatten, chest: Brustharnisch, waist: Gurt, legs: Beinplatten, feet: Sabatons, wrists: Armschienen, hands: Panzerhandschuhe }
+  mail:    { head: Kettenhaube, shoulders: Schulterstücke, chest: Kettenhemd, waist: Kettengurt, legs: Kettengamaschen, feet: Kettenstiefel, wrists: Kettenarmschienen, hands: Kettenhandschuhe }
+  leather: { head: Kapuze, shoulders: Schultern, chest: Weste, waist: Gürtel, legs: Hose, feet: Stiefel, wrists: Armbinden, hands: Handschuhe }
+  cloth:   { head: Kappe, shoulders: Mantelschultern, chest: Robe, waist: Schärpe, legs: Beinkleider, feet: Schuhe, wrists: Manschetten, hands: Handlappen }
+  back:    Umhang
+
+# Prototyp: nur dieses Set generieren, bis Tausch, Tooltip und Patch im Spiel funktionieren.
+# warrior_tank ist ideal, weil es den Rüstungswechsel Kette -> Platte bei 40 mittestet.
+prototype_set: warrior_tank
