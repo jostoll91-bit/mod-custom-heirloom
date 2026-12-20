@@ -43,6 +43,8 @@ def validate(config, names):
         raise SystemExit("Jedes Set braucht ein eigenes id_index")
     if len(config["slots"]) * IDS_PER_SLOT > IDS_PER_SET:
         raise SystemExit("Zu viele Slots für den ID-Bereich eines Sets")
+    if config["budget"]["reference"] not in ("heirloom", "blue"):
+        raise SystemExit("budget.reference muss heirloom oder blue sein")
     if not 3 <= config["budget"]["max_stats_per_item"] <= 10:
         raise SystemExit("max_stats_per_item muss zwischen 3 und 10 liegen")
     for name in names:
@@ -63,6 +65,13 @@ def all_tiers(settings):
     interval = settings["tier_interval"]
     return sorted({settings["min_level"], settings["max_level"],
                    *range(interval, settings["max_level"] + 1, interval)})
+
+
+def original_kind(config, name):
+    """Armor class and main stat type of the original heirlooms that fit a set."""
+    definition = config["sets"][name]
+    kind = at_level(config["classes"][definition["class"]]["armor"], config["global"]["max_level"])["type"]
+    return kind, STAT_TYPE[fixed_stats(definition["weights"])[1]]
 
 
 def build_set(config, name, calibrator, references, tiers):
@@ -87,12 +96,19 @@ def build_set(config, name, calibrator, references, tiers):
             looks[look["from"]] = {slot: (ref.display, ref.entry) for slot, ref in chosen.items()}
 
     active_tiers = [tier for tier in tiers if tier >= player_class["start_level"]]
+    set_kind, main_stat = original_kind(config, name)
     classes, curves = {}, {}
     for slot in config["slots"]:
         classes[slot] = {tier: "cloth" if slot == "back" else armor_class[tier] for tier in tiers}
         subclasses = {tier: ARMOR_SUBCLASS[kind] for tier, kind in classes[slot].items()}
         for field in ("budget", "armor", "item_level"):
-            for tier, point in zip(tiers, calibrator.curve(field, slot, subclasses)):
+            # Original heirlooms all have item level 1, so the item level always follows the blue items
+            if budget["reference"] == "blue" or field == "item_level":
+                points = calibrator.curve(field, slot, subclasses)
+            else:
+                kind = "cloth" if slot == "back" and field == "armor" else set_kind
+                points = calibrator.heirloom_curve(field, slot, kind, main_stat)
+            for tier, point in zip(tiers, points):
                 curves[field, slot, tier] = point
 
     budgets = {(slot, tier): curves["budget", slot, tier].value * factor for slot in config["slots"] for tier in tiers}
@@ -193,12 +209,12 @@ def report_distribution(config, name, items):
     return lines + table(["Stufe", "genutzt"], rows)
 
 
-def report_originals(config, items, originals):
+def report_originals(config, name, items, originals):
     costs, exponent = config["budget"]["stat_costs"], config["budget"]["stat_exponent"]
     lines = ["### Vergleich mit Original-Erbstücken", "",
              "Punkte = Summe (Wert x Kosten). Budget = dieselben Werte nach der nichtlinearen Formel, das ist der "
              "faire Vergleich bei unterschiedlich vielen Werten.", ""]
-    for original in originals.items:
+    for original in originals.matching(*original_kind(config, name)):
         rows = []
         for item in (item for item in items if item["slot"] == original.slot):
             armor, stats = originals.at(original, item["tier"])
@@ -217,6 +233,8 @@ def build_report(config, sets, calibrator, used_factors, originals):
     lines = [
         "# Generator-Bericht", "",
         "Quellen (Werte / Rüstung / Itemlevel), in Klammern die Zahl der Referenz-Items:", "",
+        "- `Original`: Original-Erbstück dieses Slots, über ScalingStatDistribution und ScalingStatValues berechnet",
+        "- `Slot-Verhältnis`: Original-Erbstücke der anderen Slots x Verhältnis der Slots bei blauen und grünen Items",
         "- `blau`: Median blauer Items, gleicher Slot und gleiche Rüstungsklasse",
         "- `blau/alle`: wie oben, aber über alle Rüstungsklassen (nur Werte und Itemlevel)",
         "- `grün`: Median grüner Items x gemessener Faktor blau/grün",
@@ -236,7 +254,7 @@ def build_report(config, sets, calibrator, used_factors, originals):
     for name, items in sets.items():
         lines += [f"## {name}: {len(items)} Items, ID {items[0]['entry']} bis {items[-1]['entry']}", ""]
         lines += report_distribution(config, name, items)
-        lines += report_originals(config, items, originals[name])
+        lines += report_originals(config, name, items, originals)
         for slot in dict.fromkeys(item["slot"] for item in items):
             pieces = [item for item in items if item["slot"] == slot]
             displays = dict.fromkeys((item["display"], item["display_source"], item["kind"]) for item in pieces)
@@ -244,14 +262,14 @@ def build_report(config, sets, calibrator, used_factors, originals):
                 f"{item['name_en']} / {item['name_de']}" for item in pieces)), "",
                 "DisplayIDs: " + ", ".join(f"{display} ({kind}, " + (f"von Item {entry})" if entry else "aus YAML)")
                                             for display, entry, kind in displays), ""]
-            original = originals[name].for_slot(slot)
+            original = originals.for_slot(slot, *original_kind(config, name))
             rows = []
             for item in pieces:
                 row = [item["entry"], item["tier"], item["kind"], item["item_level"], item["armor"],
                        ", ".join(f"{stat} {value}" for stat, value in item["stats"].items()),
                        " / ".join(map(source, item["sources"]))]
                 if original:
-                    armor, stats = originals[name].at(original, item["tier"])
+                    armor, stats = originals.at(original, item["tier"])
                     row.append(f"Rüstung {armor}, stamina {stats.get('stamina', 0)}, strength "
                                f"{stats.get('strength', 0)}, Punkte {sum(points_of(stats, costs)):.0f}")
                 rows.append(row)
@@ -272,15 +290,13 @@ def main():
 
     with WorldDB(arguments.conf) as db:
         references = load_references(db, config)
-        calibrator = Calibrator(references, config, tiers)
-        sets, ranges, originals = {}, [], {}
+        originals = OriginalHeirlooms(db, os.path.dirname(arguments.base_dbc), config["slots"])
+        calibrator = Calibrator(references, config, tiers, originals)
+        sets, ranges = {}, []
         for name in names:
             sets[name], id_range = build_set(config, name, calibrator, references, tiers)
             check_items(sets[name], config["budget"]["max_stats_per_item"])
             ranges.append(id_range)
-            main_stat = fixed_stats(config["sets"][name]["weights"])[1]
-            originals[name] = OriginalHeirlooms(db, os.path.dirname(arguments.base_dbc), config["slots"],
-                                                STAT_TYPE[main_stat])
             foreign = db.query(f"SELECT entry, name FROM item_template WHERE entry BETWEEN {id_range[0]} AND "
                                f"{id_range[1]}")
             own = {str(item["entry"]): item["name_en"] for item in sets[name]}

@@ -105,6 +105,13 @@ Stand 2026-12-20: freigegeben, Entscheidungen des Nutzers sind eingearbeitet (si
 12. **Bonusrüstung:** `ArmorDamageModifier` wird aus den Referenzen herausgerechnet.
 13. **Bericht:** Vergleich mit den Original-Erbstücken für Schultern und Brust über `ScalingStatDistribution.dbc` und `ScalingStatValues.dbc`.
 
+### Nachtrag nach den Mechanik-Tests (Werte-Feinabstimmung)
+14. **Kalibrierung gegen Original-Erbstücke** (`budget.reference: heirloom`, Alternative `blue`), `power_factor` 1.0. Budget und Rüstung von Schultern und Brust kommen direkt aus den DBCs, je Rüstungsklasse vom passenden Original.
+15. **Übrige Slots:** Original-Kurve x Verhältnis der Slots, gemessen als Median über alle Stufen an blauen und grünen Items. Der Umhang rechnet bei der Rüstung mit den Stoff-Originalen.
+16. **Itemlevel** folgt weiter den blauen Items, weil Original-Erbstücke Itemlevel 1 haben.
+17. **Tank-Sets:** Stärke 16, die übrigen Gewichte anteilig gekürzt (Summe bleibt 100).
+18. **Client-Patch:** enthält nur `Item.dbc` (Klasse, Unterklasse, Material, DisplayID, InventoryType, SheatheType). Reine Werteänderungen brauchen keinen neuen Patch, nur das SQL, einen Serverneustart und das Löschen des Client-Ordners `Cache`.
+
 ## Vorgehen
 1. Generator und Modulcode schreiben, Generator laufen lassen, committen. Nichts bauen, nichts in die Datenbank einspielen.
 2. Bericht des Generators zeigen.

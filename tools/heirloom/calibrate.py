@@ -1,4 +1,4 @@
-"""Budget, armor and item level curves derived from existing items of the world database."""
+"""Budget, armor and item level curves derived from original heirlooms or from items of the world database."""
 
 from collections import namedtuple
 from statistics import median
@@ -55,8 +55,11 @@ def load_references(db, config):
 
 
 class Calibrator:
-    def __init__(self, references, config, tiers):
+    def __init__(self, references, config, tiers, originals):
         self._references = references
+        self._originals = originals
+        self._costs = config["budget"]["stat_costs"]
+        self._exponent = config["budget"]["stat_exponent"]
         self._blue = config["budget"]["reference_quality"]
         self._window = config["budget"]["reference_level_window"]
         self._slots = list(config["slots"])
@@ -118,6 +121,44 @@ class Calibrator:
                 point = self._interpolate({t: measured[t, subclass].value for t in self._tiers
                                            if measured[t, subclass]}, tier)
             points.append(point)
+        return self._monotonic(points)
+
+    def slot_ratio(self, field, slot, anchor, kind):
+        """Median of slot/anchor over all tiers where blue or green items exist for both."""
+        ratios = []
+        for tier in self._tiers:
+            ours, theirs = (self._measure(field, tier, name, ARMOR_SUBCLASS[kind]) for name in (slot, anchor))
+            if ours and theirs:
+                ratios.append(ours.value / theirs.value)
+        if not ratios:
+            raise SystemExit(f"Kein Verhältnis {slot}/{anchor} für {kind} messbar")
+        return median(ratios)
+
+    def heirloom_curve(self, field, slot, kind, stat_type):
+        """Budget or armor of the original heirlooms, one point per tier.
+
+        kind is the armor class of the set at the maximum level: plate and mail heirlooms themselves have the armor
+        of the next lower class below level 40. Slots without an original get the mean of what the originals of the
+        other slots yield through the slot ratios."""
+        own = self._originals.for_slot(slot, kind, stat_type)
+        if own:
+            anchors = [(own, 1.0)]
+        else:
+            found = [self._originals.for_slot(other, kind, stat_type) for other in self._slots]
+            anchors = [(item, self.slot_ratio(field, slot, item.slot, kind)) for item in found if item]
+        if not anchors:
+            raise SystemExit(f"Kein Original-Erbstück für {kind}")
+
+        points = []
+        for tier in self._tiers:
+            values = []
+            for item, ratio in anchors:
+                armor, stats = self._originals.at(item, tier)
+                value = armor if field == "armor" else norm(
+                    [amount * self._costs.get(name, self._costs["default"]) for name, amount in stats.items()],
+                    self._exponent)
+                values.append(value * ratio)
+            points.append(Point(sum(values) / len(values), "Original" if own else "Slot-Verhältnis", 0))
         return self._monotonic(points)
 
     def _from_other_slots(self, field, slot, subclass, points):

@@ -1,5 +1,5 @@
 # =====================================================================
-#  mod-custom-heirloom – Set-Definition (Entwurf v0.5)
+#  mod-custom-heirloom – Set-Definition (Entwurf v0.6)
 #  Zentrale Quelle für den Generator (tools/generate.py).
 #  Aus dieser Datei werden erzeugt: item_template (Name enUS) + item_template_locale (deDE),
 #  Item.dbc-Einträge (Server: Tabelle item_dbc, Client: Patch) und die Upgrade-Tabelle des Moduls.
@@ -9,6 +9,7 @@
 #  v0.3: englische Namen (name_en, slot_names_en) für enUS-Clients;
 #        Patch wird als patch-enUS-4.MPQ und patch-deDE-4.MPQ gebaut.
 #  v0.5: max_stats_per_item, stat_exponent und itemset (Optik aus einem Original-Set).
+#  v0.6: budget.reference (Kalibrierung gegen Original-Erbstücke), power_factor 1.0, Tank-Sets mit mehr Stärke.
 #  v0.4: id_index je Set für dauerhaft stabile Item-IDs.
 # =====================================================================
 
@@ -24,17 +25,22 @@ global:
 
 # ---------------------------------------------------------------------
 #  Werte-Budget
-#  Statt Formeln zu raten, kalibriert der Generator gegen die eigene DB:
-#  Referenz = Median vergleichbarer blauer Items (Quality 3) mit
-#  RequiredLevel = Stufe ± 2, gleichem Slot und gleicher Rüstungsklasse.
+#  reference legt fest, wogegen Werte und Rüstung kalibriert werden:
+#  heirloom = Original-Erbstücke gleicher Rüstungsklasse. Schultern und Brust werden direkt aus
+#             ScalingStatDistribution/ScalingStatValues berechnet, die übrigen Slots über das
+#             Verhältnis der Slots, gemessen an blauen und grünen Items.
+#  blue     = Median vergleichbarer blauer Items (Quality 3) mit RequiredLevel = Stufe ± 2,
+#             gleichem Slot und gleicher Rüstungsklasse.
+#  Das Itemlevel folgt immer den blauen Items, weil Original-Erbstücke Itemlevel 1 haben.
 # ---------------------------------------------------------------------
 budget:
+  reference: heirloom         # heirloom | blue
   reference_quality: 3
   reference_level_window: 2
-  power_factor: 1.10          # 10 % stärker als vergleichbare Blaue
+  power_factor: 1.0           # wirkt auf die gewählte Referenz; 1.0 = genauso stark
   max_stats_per_item: 5       # Ausdauer + Primärwert + höchstens 3 Sekundärwerte
   stat_exponent: 1.7          # Budget = (Summe (Wert x Kosten)^e)^(1/e), an echten Items der DB gemessen
-  armor: from_reference       # Rüstungswert = Referenz-Median x power_factor
+  armor: from_reference       # Rüstungswert = Referenz x power_factor
   stat_costs:                 # "Punktekosten" je Wert (WotLK-Itemisierung)
     default: 1.0
     attack_power: 0.5
@@ -106,7 +112,8 @@ sets:
     class: warrior
     name_en: "of the Bulwark"
     name_de: "des Bollwerks"
-    weights: { stamina: 30, strength: 8, defense: 17, dodge: 12, parry: 10, block_value: 5, hit: 9, expertise: 9 }
+    weights: { stamina: 27.4, strength: 16, defense: 15.5, dodge: 11, parry: 9.1,
+               block_value: 4.6, hit: 8.2, expertise: 8.2 }
     looks: [ { from: 1, display: null }, { from: 40, display: null, itemset: 189 } ]   # 189 = Schlachtrüstung der Ehre
 
   warrior_dps:
@@ -123,7 +130,8 @@ sets:
     class: paladin
     name_en: "of the Bastion"
     name_de: "der Bastion"
-    weights: { stamina: 30, strength: 8, defense: 17, dodge: 11, parry: 10, block_value: 6, hit: 9, expertise: 9 }
+    weights: { stamina: 27.4, strength: 16, defense: 15.5, dodge: 10, parry: 9.1,
+               block_value: 5.5, hit: 8.2, expertise: 8.2 }
     looks: [ { from: 1, display: null }, { from: 40, display: null } ]
 
   paladin_dps:
@@ -148,7 +156,7 @@ sets:
     class: deathknight
     name_en: "of the Deathwatch"
     name_de: "der Totenwacht"
-    weights: { stamina: 32, strength: 9, defense: 18, dodge: 12, parry: 11, hit: 9, expertise: 9 }
+    weights: { stamina: 29.5, strength: 16, defense: 16.6, dodge: 11.1, parry: 10.2, hit: 8.3, expertise: 8.3 }
     looks: [ { from: 55, display: null } ]
 
   deathknight_dps:
