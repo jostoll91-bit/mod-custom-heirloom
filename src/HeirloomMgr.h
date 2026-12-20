@@ -46,6 +46,12 @@ public:
     // Same for one item in the player's inventory. Does not write to the database, the next regular save does.
     void UpdateInventoryItem(Player* player, Item* item);
 
+    // Teaches the weapon (or shield) skill of a set item if it is missing and the player's class can learn it.
+    void TeachWeaponSkill(Player* player, Item const* item) const;
+
+    // Same for every set item in the inventory, bags and bank.
+    void TeachWeaponSkills(Player* player) const;
+
 private:
     struct TierInfo
     {
@@ -65,6 +71,11 @@ private:
 
     static void Convert(Item* item, uint32 newEntry);
     void ConvertInventoryItem(Player* player, Item* item, uint32 newEntry) const;
+
+    // Calls the function for every item that is equipped, in the bags or in the bank.
+    template<typename Function>
+    static void ForEachInventoryItem(Player* player, Function&& function);
+
     uint32 UpdateInventory(Player* player) const;
     uint32 UpdateMail(Player* player) const;
 
@@ -74,6 +85,7 @@ private:
     bool _includeMail = false;
     bool _allowDowngrade = false;
     bool _announce = false;
+    bool _teachWeaponSkill = false;
     bool _debug = false;
     bool _tiersValid = false;
 

@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""Checks the generated items of every set. Reads the world database and the DBCs, writes nothing to the module.
+
+python3 tools/tests/test_generator.py
+"""
+
+import copy
+import os
+import struct
+import sys
+import tempfile
+import unittest
+from argparse import Namespace
+
+TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, TOOLS)
+
+import generate  # noqa: E402
+import release  # noqa: E402
+from heirloom.output import write_sql  # noqa: E402
+from heirloom.weapons import dps_of  # noqa: E402
+
+DBC = "/root/client-enUS/DBFilesClient"
+ARGUMENTS = Namespace(conf=os.path.join(generate.CORE, "env/dist/etc/worldserver.conf"), base_dbc=f"{DBC}/Item.dbc")
+ARMOR_INDEX = {"head": 0, "shoulders": 1, "chest": 2, "waist": 3, "legs": 4, "feet": 5, "wrists": 6, "hands": 7,
+               "back": 8}
+ITEM_FLAG_UNIQUE_EQUIPPED = 0x80000
+SPELL_EFFECT_PROFICIENCY = 60
+# ItemTemplate::GetSkill
+WEAPON_SKILL = {0: 44, 1: 172, 2: 45, 4: 54, 5: 160, 6: 229, 7: 43, 8: 55, 10: 136, 15: 173, 19: 228}
+SHIELD_SKILL = 433
+
+
+def sql_rows(items):
+    """Rows of the SQL that the generator writes for the items, read back like release.py does."""
+    with tempfile.TemporaryDirectory() as work:
+        path = os.path.join(work, "items.sql")
+        write_sql(path, [generate.template_row(item) for item in items],
+                  [{"entry": item["entry"], "set_id": item["set_id"], "slot": item["slot_index"],
+                    "tier_level": item["tier"]} for item in items],
+                  {item["entry"]: item["name_de"] for item in items}, [(950000, 999999)])
+        with open(path, encoding="utf-8") as sql:
+            return release.parse(sql.read())[0]
+
+
+def read_dbc(name):
+    with open(os.path.join(DBC, name), "rb") as dbc:
+        data = dbc.read()
+    _, records, fields, size, _ = struct.unpack_from("<4s4I", data)
+    return [struct.unpack_from(f"<{fields}I", data, 20 + i * size) for i in range(records)]
+
+
+class GeneratorTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.config = generate.load_config()
+        cls.names = list(cls.config["sets"])
+        cls.sets, cls.weapons, _, _, cls.originals = generate.calculate(cls.config, cls.names, ARGUMENTS)
+
+    def all_weapons(self):
+        return [item for items, _ in self.weapons.values() for item in items]
+
+    def test_armor_does_not_depend_on_weapons(self):
+        config = copy.deepcopy(self.config)
+        config["set_weapons"] = {}
+        sets, weapons, *_ = generate.calculate(config, self.names, ARGUMENTS)
+        self.assertEqual(weapons, {})
+        self.assertEqual(sets, self.sets)
+
+    def test_armor_matches_released_sql(self):
+        """Fails after an intended change of the armor, until that is released."""
+        with open(release.RELEASED, encoding="utf-8") as sql:
+            released = release.parse(sql.read())[0]
+        first = 950000
+        armor = {key: row for key, row in released.items() if int(key[1]) < first + 9 * 20}
+        self.assertEqual(len(armor), 4 * 153)
+        name = self.config["prototype_set"]
+        rows = sql_rows(self.sets[name] + self.weapons[name][0])
+        self.assertEqual({key: row for key, row in rows.items() if int(key[1]) < first + 9 * 20}, armor)
+
+    def test_fixed_ids(self):
+        self.assertEqual({name: slot["index"] for name, slot in self.config["slots"].items()}, ARMOR_INDEX)
+        types = self.config["weapon_types"]
+        self.assertEqual([types["sword_1h"]["index"], types["shield"]["index"]], [9, 10])
+        tank = self.weapons["warrior_tank"][0]
+        self.assertEqual([item["entry"] for item in tank], [*range(950180, 950197), *range(950200, 950217)])
+        entries = [item["entry"] for items in self.sets.values() for item in items]
+        entries += [item["entry"] for item in self.all_weapons()]
+        self.assertEqual(len(set(entries)), len(entries))
+
+    def test_weapon_kind_is_the_same_on_all_tiers(self):
+        kinds = {}
+        for item in self.all_weapons():
+            row = generate.template_row(item)
+            kinds.setdefault((item["set_id"], item["slot"]), set()).add(tuple(row[column] for column in (
+                "class", "subclass", "InventoryType", "delay", "sheath", "dmg_type1", "ammo_type", "name")))
+        self.assertTrue(all(len(kind) == 1 for kind in kinds.values()), kinds)
+
+    def test_damage_matches_original_heirlooms(self):
+        for item in self.all_weapons():
+            if item["original"]:
+                dps = self.config["weapon_types"][item["slot"]].get("dps")
+                expected = self.originals.weapon_at(item["original"], item["tier"], dps).dps
+                # Damage is rounded to whole numbers
+                self.assertAlmostEqual(dps_of(item), expected, delta=0.5001 / (item["delay"] / 1000), msg=item["entry"])
+                self.assertLess(item["dmg_min"], item["dmg_max"])
+
+    def test_shields(self):
+        shields = [item for item in self.all_weapons() if item["slot"] == "shield"]
+        self.assertTrue(shields)
+        for item in shields:
+            self.assertTrue(item["armor"] > 0 and item["block"] > 0 and item["dmg_max"] == 0, item["entry"])
+
+    def test_two_of_the_same_weapon(self):
+        for item in self.all_weapons():
+            if item["slot"] in ("sword_1h", "axe_1h", "mace_1h", "dagger"):
+                row = generate.template_row(item)
+                self.assertEqual(row["InventoryType"], 13)
+                self.assertFalse(row["Flags"] & ITEM_FLAG_UNIQUE_EQUIPPED)
+                self.assertNotIn("maxcount", row)
+
+    def test_looks(self):
+        for name, (_, candidates) in self.weapons.items():
+            for (weapon, start), looks in candidates.items():
+                self.assertEqual(len(looks), 5, (name, weapon, start))
+                self.assertEqual(len({look.display for look in looks}), 5)
+                self.assertTrue(all(look.quality in (3, 4) and look.level >= start for look in looks))
+
+    def test_chosen_look(self):
+        config = copy.deepcopy(self.config)
+        wanted = self.weapons["warrior_tank"][1]["sword_1h", 40][2]
+        config["set_weapons"]["warrior_tank"]["items"] = {40: {"sword_1h": wanted.entry}}
+        items = generate.calculate(config, ["warrior_tank"], ARGUMENTS)[1]["warrior_tank"][0]
+        for item, old in zip(items, self.weapons["warrior_tank"][0]):
+            changed = item["slot"] == "sword_1h" and item["tier"] >= 40
+            self.assertEqual(item["look"], wanted if changed else old["look"])
+
+    def test_every_class_can_learn_its_weapons(self):
+        """HeirloomMgr::TeachWeaponSkill relies on one proficiency spell per skill that the class may have."""
+        spells = {row[0] for row in read_dbc("Spell.dbc") if SPELL_EFFECT_PROFICIENCY in row[71:74]}
+        abilities = [row for row in read_dbc("SkillLineAbility.dbc") if row[2] in spells]
+        race_classes = read_dbc("SkillRaceClassInfo.dbc")
+        for name in self.weapons:
+            mask = self.config["classes"][self.config["sets"][name]["class"]]["mask"]
+            for weapon in self.config["set_weapons"][name]["types"]:
+                kind = self.config["weapon_types"][weapon]
+                if weapon == "offhand":
+                    continue
+                skill = SHIELD_SKILL if weapon == "shield" else WEAPON_SKILL[kind["subclass"]]
+                taught = [row[2] for row in abilities if row[1] == skill and (not row[4] or row[4] & mask)]
+                self.assertEqual(len(taught), 1, (name, weapon))
+                self.assertTrue(any(row[1] == skill and (not row[3] or row[3] & mask) for row in race_classes),
+                                (name, weapon))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -230,12 +230,32 @@ Qualität 7, alle Klasse 2 (Waffe). SSD = ScalingStatDistribution, SSV = Scaling
 4. **Client:** Wie er eine umgewandelte angelegte Waffe in der Hand anzeigt, belegt der Quellcode nicht. Zuerst testen.
 5. **Waffen-DPS wirkt stärker als Rüstungswerte.** `power_factor` 1.10 ergäbe bei 80 rund 143 DPS (1H) gegenüber 120 beim Original.
 
-### Offene Punkte (Entscheidung des Nutzers)
-1. Fertigkeit: selbst beim Waffenmeister lernen (Vorschlag), vom Modul lehren lassen oder `AlwaysMaxWeaponSkill = 1`?
-2. Welche Waffenarten je Set? Vorschlag: eine Hauptwahl je Set, dazu Schild bzw. Nebenhand, Fernkampfwaffe oder Zauberstab nur für Klassen, die sie nutzen.
-3. DPS-Quelle wie oben, und gilt `power_factor` auch für Waffen?
-4. Starke Verzauberungen auf abgesenkten Items hinnehmen (Vorschlag) oder unterbinden?
-5. Relikte und Wurfwaffen weglassen?
+### Entscheidungen des Nutzers (2026-12-20)
+Sie ersetzen abweichende Vorschläge aus der Recherche oben.
 
-### Vorschlag für den ersten Schritt
-`warrior_tank` mit einem 1H-Schwert (InvType 13) und einem Schild. Im Spiel prüfen: Anzeige in der Hand, Schaden und Tempo im Charakterfenster, zwei gleiche Schwerter, Kreuzfahrer über einen Stufenwechsel.
+1. **Waffenfertigkeit:** Das Modul lehrt sie (`CustomHeirloom.TeachWeaponSkill`, Standard 1), wenn ein Charakter eine Erbstück-Waffe erhält (`OnPlayerStoreNewItem`, Entnehmen aus der Post) und beim Login, falls er eine besitzt und die Fertigkeit fehlt. Nur für Waffenarten, die die Klasse grundsätzlich lernen kann. `AlwaysMaxWeaponSkill = 1` setzt der Nutzer selbst, es steht als Empfehlung in der README.
+2. **Waffenarten je Set:** stehen in `sets.yaml` unter `set_weapons`, die Arten selbst unter `weapon_types`. Bestehende Slot-Nummern und IDs bleiben, neue kommen hinten an.
+3. **Kalibrierung:** Referenz sind die Original-Erbstück-Waffen, DPS aus `ScalingStatValues.dbc`, Faktor 1.0 (`budget.weapon_power_factor`). Arten ohne Original werden von der nächstverwandten abgeleitet, der Bericht vermerkt das. Schild und Nebenhand werden an blauen und grünen Items gemessen. Waffen werden getrennt gerechnet, die Rüstung ändert sich nicht (Test).
+4. **Verzauberungen** auf abgesenkten Items bleiben aktiv. **Relikte und Wurfwaffen** entfallen.
+5. **Optik:** Der Generator schlägt je Waffe und `looks`-Bereich 5 Kandidaten vor. Bis zur Auswahl gilt der erste.
+
+### Umsetzung (warrior_tank: Einhandschwert, Schild)
+- **IDs:** Jeder Slot hat in `sets.yaml` eine feste Nummer (`index`): Rüstung 0–8, Waffenarten 9–22. Schwert 950180–950196, Schild 950200–950216. Eine Waffenart hat in jedem Set dieselbe Nummer, sie lässt sich also später ergänzen, ohne dass sich IDs verschieben.
+- **Schwert:** DPS und Werte-Budget von Venerable Dal'Rend's Sacred Charge (42945). Battleworn Thrash Blade (44096) taugt nicht als Referenz, weil ein Teil seiner Stärke in einem Zauber steckt. Tempo 2,8 wie das Original, InventoryType 13, damit zwei gleiche tragbar sind.
+- **Schild:** Rüstung, Blockwert, Werte-Budget und Itemlevel direkt aus blauen und grünen Schilden (Median, Faktor Grün/Blau, Interpolation), nicht über das Slot-Verhältnis zu den Original-Erbstücken wie bei der Rüstung.
+- **Abgeleitet:** Einhandaxt vom Einhandschwert, Stangenwaffe von der Zweihandaxt, Zauberstab mit eigener DPS-Spalte und den Werten des Bogens.
+- **Sekundärwerte:** Schild oder Nebenhand wählen zuerst (Schild immer mit Blockwert), die Waffe nimmt bevorzugt die übrigen.
+- **Zauberwaffen:** Die Originale haben zusätzlich zum Budget feste Zaubermacht (Flag 0x8000). Der Generator übernimmt sie.
+- **Optik-Vorschläge:** gleiche Waffenart, passendes Modell und gleiche Trageposition. Danach zählen Stichworte im Namen (`theme`) und Werte, die zum Set passen. Auswahl eintragen unter `set_weapons.<Set>.items`, z. B. `items: { 1: { sword_1h: 20440 }, 40: { shield: 18825 } }` (ID des Original-Items).
+- **Modul:** `HeirloomMgr::TeachWeaponSkill` sucht zur Fertigkeit des Items den Proficiency-Zauber in den DBCs. Das Mindestlevel des Waffenmeisters (Stangenwaffen ab 20) gilt dabei nicht.
+- **Tests:** `python3 tools/tests/test_generator.py`, rund 50 Sekunden, über alle 19 Sets.
+- **Stand:** Generator und Modulcode fertig, C++ nur auf Syntax geprüft. Nicht gebaut, nicht freigegeben, nicht im Spiel getestet. SQL und Modul gehören zusammen freigegeben und gebaut, dazu der neue Client-Patch.
+
+### Test im Spiel (nach Freigabe, Build und neuem Client-Patch)
+1. `.additem 950180` und `.additem 950200` auf Stufe 1: Name, Icon, Tooltip auf beiden Clients, Anzeige in der Hand und weggesteckt.
+2. Schaden und Tempo im Charakterfenster, dann `.levelup 4`: neue Stufe ohne Relog, Waffe bleibt in der Hand.
+3. Fertigkeit: Krieger können Schwert und Schild von Anfang an (`playercreateinfo_skills`), deshalb mit einem Magier oder Schurken ohne Schwertfertigkeit testen: 950180 per `.additem`, auf einem zweiten Charakter desselben Accounts per Post. Danach steht „Schwerter“ bei den Fertigkeiten, auch nach Relog. Das Erbstück selbst bleibt für sie wegen der Klasse nicht anlegbar, ein normales Einhandschwert ist es.
+4. Login: Option auf 0, Schwert geben, Option auf 1, neu einloggen: Fertigkeit ist da.
+5. Gegenprobe: Ein Magier bekommt durch ein Schild keine Schildfertigkeit.
+6. Zwei gleiche Schwerter ab 20 mit Beidhändigkeit, `.levelup 5`: beide umgestellt, Schaden je Hand richtig.
+7. Kreuzfahrer auf das Schwert, Stufenwechsel nach oben und unten: Verzauberung bleibt.

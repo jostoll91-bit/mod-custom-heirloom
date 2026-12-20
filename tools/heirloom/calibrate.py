@@ -13,56 +13,61 @@ STAT_TYPE = {
 }
 STAT_NAME = {number: name for name, number in STAT_TYPE.items()}
 MIN_SAMPLES = 3
+IDS_PER_SET = 1000
+IDS_PER_SLOT = 20
 GREEN = 2
 
-Ref = namedtuple("Ref", "entry quality subclass slot level item_level armor budget display itemset")
+Ref = namedtuple("Ref", "entry quality subclass slot level item_level armor budget display itemset block",
+                 defaults=(None,))
 Point = namedtuple("Point", "value source count")
+STAT_COLUMNS = ", ".join(f"stat_type{i}, stat_value{i}" for i in range(1, 11))
+
+
+def make_reference(values, slot, budget):
+    """Budget is None if the fixed stats do not describe the whole item."""
+    costs = budget["stat_costs"]
+    points = []
+    for i in range(1, 11):
+        if values[f"stat_value{i}"] > 0:
+            name = STAT_NAME.get(values[f"stat_type{i}"], "default")
+            points.append(values[f"stat_value{i}"] * costs.get(name, costs["default"]))
+    # Random stats are missing in the template, equip spells carry stats on many old items, and bonus armor is
+    # paid from the same budget
+    bonus_armor = values["bonus_armor"]
+    complete = not (values["RandomProperty"] or values["RandomSuffix"] or values["spellid_1"] or bonus_armor > 0)
+    return Ref(
+        values["entry"], values["Quality"], values["subclass"], slot, values["RequiredLevel"], values["ItemLevel"],
+        max(values["armor"] - bonus_armor, 0) or None,
+        norm(points, budget["stat_exponent"]) if points and complete else None,
+        values["displayid"], values["itemset"], values.get("block") or None)
 
 
 def load_references(db, config):
-    """Green and blue armor. Budget is None if the fixed stats do not describe the whole item."""
+    """Green and blue armor."""
     blue = config["budget"]["reference_quality"]
     inventory_types = {slot["inventory_type"]: name for name, slot in config["slots"].items()}
-    stat_columns = ", ".join(f"stat_type{i}, stat_value{i}" for i in range(1, 11))
     rows = db.query(
         "SELECT entry, Quality, subclass, InventoryType, RequiredLevel, ItemLevel, armor, displayid, itemset, "
         "RandomProperty, RandomSuffix, spellid_1, ROUND(ArmorDamageModifier) AS bonus_armor, "
-        f"{stat_columns} FROM item_template "
+        f"{STAT_COLUMNS} FROM item_template "
         f"WHERE class = 4 AND Quality IN ({GREEN}, {blue}) AND subclass BETWEEN 1 AND 4 AND RequiredLevel > 0 "
         f"AND InventoryType IN ({', '.join(map(str, inventory_types))}) ORDER BY entry")
-
-    costs = config["budget"]["stat_costs"]
-    exponent = config["budget"]["stat_exponent"]
     references = []
     for row in rows:
         values = {key: int(value) for key, value in row.items()}
-        points = []
-        for i in range(1, 11):
-            if values[f"stat_value{i}"] > 0:
-                name = STAT_NAME.get(values[f"stat_type{i}"], "default")
-                points.append(values[f"stat_value{i}"] * costs.get(name, costs["default"]))
-        # Random stats are missing in the template, equip spells carry stats on many old items, and bonus armor is
-        # paid from the same budget
-        bonus_armor = values["bonus_armor"]
-        complete = not (values["RandomProperty"] or values["RandomSuffix"] or values["spellid_1"]
-                        or bonus_armor > 0)
-        budget = norm(points, exponent) if points and complete else None
-        references.append(Ref(
-            values["entry"], values["Quality"], values["subclass"], inventory_types[values["InventoryType"]],
-            values["RequiredLevel"], values["ItemLevel"], max(values["armor"] - bonus_armor, 0) or None, budget,
-            values["displayid"], values["itemset"]))
+        references.append(make_reference(values, inventory_types[values["InventoryType"]], config["budget"]))
     return references
 
 
 class Calibrator:
-    def __init__(self, references, config, tiers, originals):
+    def __init__(self, references, config, tiers, originals, slots=None):
         self._references = references
         self._originals = originals
         self._costs = config["budget"]["stat_costs"]
         self._exponent = config["budget"]["stat_exponent"]
         self._blue = config["budget"]["reference_quality"]
         self._window = config["budget"]["reference_level_window"]
-        self._slots = list(config["slots"])
+        self._slots = list(slots or config["slots"])
         self._tiers = tiers
         self._factors = {}
 

@@ -65,6 +65,18 @@ CustomHeirloom.AllowDowngrade = 1
 CustomHeirloom.Announce = 1
 
 #
+#    CustomHeirloom.TeachWeaponSkill
+#        Description: Teach the matching weapon or shield skill when a character receives a custom heirloom
+#                     weapon or shield (new item or taken from mail), and at login if the character has one in
+#                     the inventory, bags or bank. Only skills the class can learn, but without the level and
+#                     cost of the weapon master. Learned skills stay after disabling this.
+#        Default:     1 - Enabled
+#                     0 - Disabled
+#
+
+CustomHeirloom.TeachWeaponSkill = 1
+
+#
 #    CustomHeirloom.Debug
 #        Description: Log every adjusted item with guid, old and new entry (logger "module").
 #        Default:     0 - Disabled

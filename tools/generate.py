@@ -9,18 +9,18 @@ import os
 
 import yaml
 
-from heirloom.calibrate import ARMOR_SUBCLASS, STAT_TYPE, Calibrator, choose_displays, load_references
+from heirloom.calibrate import (ARMOR_SUBCLASS, IDS_PER_SET, IDS_PER_SLOT, STAT_TYPE, Calibrator, choose_displays,
+                                load_references)
 from heirloom.db import WorldDB
 from heirloom.output import write_dbc, write_mpq, write_sql
 from heirloom.scaling import OriginalHeirlooms
 from heirloom.stats import assign_secondaries, build_stats, fixed_stats, norm
+from heirloom.weapons import build_weapons, dps_of, load_weapons, read_models, weapon_calibrator
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(TOOLS)
 CORE = os.path.dirname(os.path.dirname(MODULE))
 
-IDS_PER_SET = 1000
-IDS_PER_SLOT = 20
 ITEM_FLAG_IS_BOUND_TO_ACCOUNT = 0x08000000
 BIND_WHEN_PICKED_UP = 1
 MATERIAL = {"cloth": 7, "leather": 8, "mail": 5, "plate": 6}
@@ -41,8 +41,11 @@ def validate(config, names):
     indexes = [definition.get("id_index") for definition in config["sets"].values()]
     if None in indexes or len(set(indexes)) != len(indexes):
         raise SystemExit("Jedes Set braucht ein eigenes id_index")
-    if len(config["slots"]) * IDS_PER_SLOT > IDS_PER_SET:
-        raise SystemExit("Zu viele Slots für den ID-Bereich eines Sets")
+    slots = [slot.get("index") for slot in [*config["slots"].values(), *config["weapon_types"].values()]]
+    if None in slots or len(set(slots)) != len(slots):
+        raise SystemExit("Jeder Slot und jede Waffenart braucht einen eigenen index")
+    if not 0 <= min(slots) <= max(slots) < IDS_PER_SET // IDS_PER_SLOT:
+        raise SystemExit("Slot-Nummer außerhalb des ID-Bereichs eines Sets")
     if config["budget"]["reference"] not in ("heirloom", "blue"):
         raise SystemExit("budget.reference muss heirloom oder blue sein")
     if not 3 <= config["budget"]["max_stats_per_item"] <= 10:
@@ -54,6 +57,10 @@ def validate(config, names):
         unknown = set(definition["weights"]) - set(STAT_TYPE)
         if unknown:
             raise SystemExit(f"{name}: unbekannte Werte {sorted(unknown)}")
+        weapons = config["set_weapons"].get(name, {}).get("types", [])
+        unknown = set(weapons) - set(config["weapon_types"])
+        if unknown or len(set(weapons)) != len(weapons):
+            raise SystemExit(f"{name}: unbekannte oder doppelte Waffenarten in {weapons}")
 
 
 def at_level(entries, level):
@@ -118,7 +125,7 @@ def build_set(config, name, calibrator, references, tiers):
                         budget["stat_min_level"], budget["stat_exponent"])
 
     items = []
-    for slot_index, (slot, slot_definition) in enumerate(config["slots"].items()):
+    for slot, slot_definition in config["slots"].items():
         for tier_index, tier in enumerate(tiers):
             if tier < player_class["start_level"]:
                 continue
@@ -128,8 +135,9 @@ def build_set(config, name, calibrator, references, tiers):
                                   for key in ("slot_names_en", "slot_names_de"))
             display, display_source = looks[at_level(definition["looks"], tier)["from"]][slot]
             items.append({
-                "entry": first_id + slot_index * IDS_PER_SLOT + tier_index, "set_id": definition["id_index"],
-                "slot": slot, "slot_index": slot_index, "tier": tier, "kind": kind,
+                "entry": first_id + slot_definition["index"] * IDS_PER_SLOT + tier_index,
+                "set_id": definition["id_index"],
+                "slot": slot, "slot_index": slot_definition["index"], "tier": tier, "kind": kind,
                 "name_en": f"{names_en} {definition['name_en']}", "name_de": f"{names_de} {definition['name_de']}",
                 "display": display, "display_source": display_source, "class_mask": player_class["mask"],
                 "inventory_type": slot_definition["inventory_type"], "quality": settings["quality"],
@@ -142,8 +150,10 @@ def build_set(config, name, calibrator, references, tiers):
 
 def template_row(item):
     """Only columns whose table default does not fit."""
+    weapon = "look" in item
     row = {
-        "entry": item["entry"], "class": 4, "subclass": ARMOR_SUBCLASS[item["kind"]], "SoundOverrideSubclass": -1,
+        "entry": item["entry"], "class": item["class"] if weapon else 4,
+        "subclass": item["subclass"] if weapon else ARMOR_SUBCLASS[item["kind"]], "SoundOverrideSubclass": -1,
         "name": item["name_en"], "displayid": item["display"], "Quality": item["quality"],
         "Flags": ITEM_FLAG_IS_BOUND_TO_ACCOUNT if item["account_bound"] else 0,
         "InventoryType": item["inventory_type"], "AllowableClass": item["class_mask"], "AllowableRace": -1,
@@ -154,21 +164,31 @@ def template_row(item):
         name, value = stats[i] if i < len(stats) else (None, 0)
         row[f"stat_type{i + 1}"] = STAT_TYPE[name] if name else 0
         row[f"stat_value{i + 1}"] = value
+    if weapon:
+        # maxcount and the unique flags stay 0, so that a character can wield two of the same weapon
+        row.update({"dmg_min1": item["dmg_min"], "dmg_max1": item["dmg_max"], "dmg_type1": item["damage_type"],
+                    "armor": item["armor"], "delay": item["delay"], "ammo_type": item["ammo_type"],
+                    "RangedModRange": item["ranged_mod"], "bonding": BIND_WHEN_PICKED_UP,
+                    "Material": item["material"], "sheath": item["sheath"], "block": item["block"],
+                    "MaxDurability": 0, "VerifiedBuild": 0})
+        return row
     row.update({"armor": item["armor"], "delay": 0, "bonding": BIND_WHEN_PICKED_UP,
                 "Material": MATERIAL[item["kind"]], "sheath": 0, "MaxDurability": 0, "VerifiedBuild": 0})
     return row
 
 
 def check_items(items, max_stats):
-    """No value and no armor may fall from one tier to the next."""
+    """No value, armor, block or damage may fall from one tier to the next."""
     for low, high in zip(items, items[1:]):
         if len(high["stats"]) > max_stats:
             raise SystemExit(f"{high['entry']}: mehr als {max_stats} Werte")
         if low["slot"] != high["slot"]:
             continue
         falling = [stat for stat, value in low["stats"].items() if high["stats"].get(stat, 0) < value]
-        if falling or high["armor"] < low["armor"]:
-            raise SystemExit(f"{low['entry']} -> {high['entry']}: {falling or ['Rüstung']} sinkt")
+        falling += [field for field in ("armor", "block", "dmg_min", "dmg_max")
+                    if high.get(field, 0) < low.get(field, 0)]
+        if falling:
+            raise SystemExit(f"{low['entry']} -> {high['entry']}: {falling} sinkt")
 
 
 def points_of(stats, costs):
@@ -228,7 +248,64 @@ def report_originals(config, name, items, originals):
     return lines
 
 
-def build_report(config, sets, calibrator, used_factors, originals):
+def report_weapons(config, name, items, candidates, originals):
+    costs, exponent = config["budget"]["stat_costs"], config["budget"]["stat_exponent"]
+    lines = [f"## {name}: Waffen, {len(items)} Items", "",
+             "Getrennt von der Rüstung berechnet. DPS und Schaden sind die gerundeten Werte des Items.", ""]
+
+    def values(stats):
+        return ", ".join(f"{stat} {value}" for stat, value in stats.items()) or "-"
+
+    def source(point):
+        return f"{point.source} ({point.count})" if point.count else point.source
+
+    for slot in dict.fromkeys(item["slot"] for item in items):
+        pieces = [item for item in items if item["slot"] == slot]
+        first, original = pieces[0], pieces[0]["original"]
+        lines += [f"### {slot}: {first['name_en']} / {first['name_de']}, ID {first['entry']} bis "
+                  f"{pieces[-1]['entry']}", ""]
+        if original:
+            derived = original.subclass != first["subclass"] or config["weapon_types"][slot].get("dps")
+            lines += [f"Referenz: {original.name} ({original.entry})" + (
+                ", **abgeleitet**: für diese Waffenart gibt es kein Original" if derived else ""), "",
+                f"Tempo auf allen Stufen: {first['delay'] / 1000:.1f}", ""]
+            lines += table(["ID", "Stufe", "Itemlevel", "DPS", "Schaden", "Tempo", "Werte"], [
+                [item["entry"], item["tier"], item["item_level"], f"{dps_of(item):.1f}",
+                 f"{item['dmg_min']}-{item['dmg_max']}", f"{item['delay'] / 1000:.1f}", values(item["stats"])]
+                for item in pieces])
+            for other in originals.weapons_of(original.subclass):
+                rows = []
+                for item in pieces:
+                    theirs = originals.weapon_at(other, item["tier"])
+                    ours, points = points_of(item["stats"], costs), points_of(theirs.stats, costs)
+                    rows.append([item["tier"], f"{dps_of(item):.1f} / {theirs.dps}", values(theirs.stats),
+                                 f"{sum(ours):.0f} / {sum(points):.0f}",
+                                 f"{norm(ours, exponent):.0f} / {norm(points, exponent):.0f}"])
+                lines += [f"Vergleich mit {other.name} ({other.entry}), Tempo {other.delay / 1000:.1f}"
+                          + (f", dazu Zauber {other.spell}" if other.spell else "")
+                          + (", **Referenz**" if other.entry == original.entry else "")
+                          + ". Jeweils unser Item / Original:", ""]
+                lines += table(["Stufe", "DPS", "Werte des Originals", "Punkte", "Budget"], rows)
+        else:
+            lines += ["Kein Original-Erbstück vorhanden, an blauen und grünen Items gemessen.", ""]
+            lines += table(["ID", "Stufe", "Itemlevel", "Rüstung", "Block", "Werte", "Budget Ziel / Item",
+                            "Quellen (" + " / ".join(first["sources"]) + ")"], [
+                [item["entry"], item["tier"], item["item_level"], item["armor"], item["block"], values(item["stats"]),
+                 f"{item['budget']:.0f} / {norm(points_of(item['stats'], costs), exponent):.0f}",
+                 " / ".join(map(source, item["sources"].values()))] for item in pieces])
+
+        starts = [start for weapon, start in candidates if weapon == slot]
+        for start, end in zip(starts, [*(start - 1 for start in starts[1:]), config["global"]["max_level"]]):
+            used = next(item["look"].entry for item in pieces if item["tier"] >= start)
+            lines += [f"Optik-Vorschläge für Stufe {start}-{end}:", ""]
+            lines += table(["Nr.", "Item", "Name", "Level", "Qualität", "DisplayID", "Modell", "genutzt"], [
+                [number, f"[{look.entry}](https://www.wowhead.com/wotlk/item={look.entry})", look.name, look.level,
+                 {3: "blau", 4: "episch"}[look.quality], look.display, look.model.rsplit(".", 1)[0],
+                 "x" if look.entry == used else ""] for number, look in enumerate(candidates[slot, start], 1)])
+    return lines
+
+
+def build_report(config, sets, calibrator, used_factors, originals, weapons):
     costs = config["budget"]["stat_costs"]
     lines = [
         "# Generator-Bericht", "",
@@ -275,44 +352,65 @@ def build_report(config, sets, calibrator, used_factors, originals):
                 rows.append(row)
             lines += table(["ID", "Stufe", "Art", "Itemlevel", "Rüstung", "Werte", "Quellen"]
                            + (["Original-Erbstück"] if original else []), rows)
+        if name in weapons:
+            lines += report_weapons(config, name, *weapons[name], originals)
     return "\n".join(lines)
 
 
-def main():
-    arguments = parse_arguments()
+def load_config():
     with open(os.path.join(TOOLS, "sets.yaml"), encoding="utf-8") as source:
-        config = yaml.safe_load(source)
-    names = arguments.sets or [config["prototype_set"]]
+        return yaml.safe_load(source)
+
+
+def calculate(config, names, arguments):
+    """Everything that needs the database: armor and weapons per set, ID ranges and what the report needs."""
     validate(config, names)
     tiers = all_tiers(config["global"])
     if len(tiers) > IDS_PER_SLOT:
         raise SystemExit("Zu viele Stufen für den ID-Bereich eines Slots")
+    max_stats = config["budget"]["max_stats_per_item"]
+    dbc_dir = os.path.dirname(arguments.base_dbc)
 
     with WorldDB(arguments.conf) as db:
         references = load_references(db, config)
-        originals = OriginalHeirlooms(db, os.path.dirname(arguments.base_dbc), config["slots"])
+        originals = OriginalHeirlooms(db, dbc_dir, config["slots"])
         calibrator = Calibrator(references, config, tiers, originals)
-        sets, ranges = {}, []
+        weapon_references, looks = load_weapons(db, config, read_models(os.path.join(dbc_dir, "ItemDisplayInfo.dbc")))
+        held_calibrator = weapon_calibrator(config, tiers, references, weapon_references, originals)
+        sets, weapons, ranges = {}, {}, []
         for name in names:
             sets[name], id_range = build_set(config, name, calibrator, references, tiers)
-            check_items(sets[name], config["budget"]["max_stats_per_item"])
+            check_items(sets[name], max_stats)
+            own = {str(item["entry"]): item["name_en"] for item in sets[name]}
+            if config["set_weapons"].get(name):
+                weapons[name] = build_weapons(config, name, held_calibrator, originals, looks, tiers)
+                check_items(weapons[name][0], max_stats)
+                own.update((str(item["entry"]), item["name_en"]) for item in weapons[name][0])
             ranges.append(id_range)
             foreign = db.query(f"SELECT entry, name FROM item_template WHERE entry BETWEEN {id_range[0]} AND "
                                f"{id_range[1]}")
-            own = {str(item["entry"]): item["name_en"] for item in sets[name]}
             foreign = [row for row in foreign if own.get(row["entry"]) != row["name"]]
             if foreign:
                 raise SystemExit(f"ID-Bereich {id_range} enthält fremde Items: {foreign[:3]}")
+    return sets, weapons, ranges, calibrator, originals
+
+
+def main():
+    arguments = parse_arguments()
+    config = load_config()
+    sets, weapons, ranges, calibrator, originals = calculate(
+        config, arguments.sets or [config["prototype_set"]], arguments)
 
     items = [item for pieces in sets.values() for item in pieces]
     factors = {"Werte": ("budget", None), "Itemlevel": ("item_level", None)}
     factors.update({f"Rüstung {kind}": ("armor", ARMOR_SUBCLASS[kind]) for kind in dict.fromkeys(
         item["kind"] for item in items)})
-    report = build_report(config, sets, calibrator, factors, originals)
+    report = build_report(config, sets, calibrator, factors, originals, weapons)
     if arguments.check:
         print(report)
         return
 
+    items += [item for pieces, _ in weapons.values() for item in pieces]
     templates = [template_row(item) for item in items]
     tier_rows = [{"entry": item["entry"], "set_id": item["set_id"], "slot": item["slot_index"],
                   "tier_level": item["tier"]} for item in items]

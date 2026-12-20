@@ -26,6 +26,8 @@
 #include "Mail.h"
 #include "ObjectMgr.h"
 #include "Player.h"
+#include "SpellInfo.h"
+#include "SpellMgr.h"
 #include "Timer.h"
 #include "WorldSession.h"
 #include <algorithm>
@@ -44,6 +46,7 @@ void HeirloomMgr::LoadConfig()
     _includeMail = sConfigMgr->GetOption<bool>("CustomHeirloom.IncludeMail", true);
     _allowDowngrade = sConfigMgr->GetOption<bool>("CustomHeirloom.AllowDowngrade", true);
     _announce = sConfigMgr->GetOption<bool>("CustomHeirloom.Announce", true);
+    _teachWeaponSkill = sConfigMgr->GetOption<bool>("CustomHeirloom.TeachWeaponSkill", true);
     _debug = sConfigMgr->GetOption<bool>("CustomHeirloom.Debug", false);
 }
 
@@ -164,33 +167,38 @@ void HeirloomMgr::ConvertInventoryItem(Player* player, Item* item, uint32 newEnt
         item->SendUpdateToPlayer(player);
 }
 
+template<typename Function>
+void HeirloomMgr::ForEachInventoryItem(Player* player, Function&& function)
+{
+    // Equipment, backpack, bank and the bag slots of both are contiguous and end where the buyback slots start
+    for (uint8 slot = EQUIPMENT_SLOT_START; slot < BUYBACK_SLOT_START; ++slot)
+    {
+        Item* item = player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
+        if (!item)
+            continue;
+
+        function(item);
+
+        if (Bag* bag = item->ToBag())
+            for (uint32 bagSlot = 0; bagSlot < bag->GetBagSize(); ++bagSlot)
+                if (Item* bagItem = bag->GetItemByPos(uint8(bagSlot)))
+                    function(bagItem);
+    }
+}
+
 uint32 HeirloomMgr::UpdateInventory(Player* player) const
 {
     uint8 const level = player->GetLevel();
     uint32 changed = 0;
 
-    auto update = [&](Item* item)
+    ForEachInventoryItem(player, [&](Item* item)
     {
-        if (!item)
-            return;
-
         if (uint32 newEntry = GetNewEntry(item->GetEntry(), level))
         {
             ConvertInventoryItem(player, item, newEntry);
             ++changed;
         }
-    };
-
-    // Equipment, backpack, bank and the bag slots of both are contiguous and end where the buyback slots start
-    for (uint8 slot = EQUIPMENT_SLOT_START; slot < BUYBACK_SLOT_START; ++slot)
-    {
-        Item* item = player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
-        update(item);
-
-        if (Bag* bag = item ? item->ToBag() : nullptr)
-            for (uint32 bagSlot = 0; bagSlot < bag->GetBagSize(); ++bagSlot)
-                update(bag->GetItemByPos(uint8(bagSlot)));
-    }
+    });
 
     return changed;
 }
@@ -282,4 +290,43 @@ void HeirloomMgr::UpdateInventoryItem(Player* player, Item* item)
 
     if (uint32 newEntry = GetNewEntry(item->GetEntry(), player->GetLevel()))
         ConvertInventoryItem(player, item, newEntry);
+}
+
+void HeirloomMgr::TeachWeaponSkill(Player* player, Item const* item) const
+{
+    if (!_teachWeaponSkill || !item || !_tierByEntry.contains(item->GetEntry()))
+        return;
+
+    ItemTemplate const* proto = item->GetTemplate();
+    if (!proto->IsWeapon() && (proto->Class != ITEM_CLASS_ARMOR || proto->SubClass != ITEM_SUBCLASS_ARMOR_SHIELD))
+        return;
+
+    uint32 const skill = proto->GetSkill();
+    if (!skill || player->HasSkill(skill) || !GetSkillRaceClassInfo(skill, player->getRace(), player->getClass()))
+        return;
+
+    // Every weapon skill has exactly one proficiency spell. Learning it also adds the skill.
+    for (SkillLineAbilityEntry const* ability : GetSkillLineAbilitiesBySkillLine(skill))
+    {
+        if (ability->ClassMask && !(ability->ClassMask & player->getClassMask()))
+            continue;
+
+        SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(ability->Spell);
+        if (!spellInfo || !spellInfo->HasEffect(SPELL_EFFECT_PROFICIENCY))
+            continue;
+
+        player->learnSpell(spellInfo->Id);
+
+        if (_debug)
+            LOG_INFO("module.customheirloom", "mod-custom-heirloom: {} ({}) learned spell {} (skill {}) for item {}",
+                player->GetName(), player->GetGUID().ToString(), spellInfo->Id, skill, item->GetEntry());
+
+        return;
+    }
+}
+
+void HeirloomMgr::TeachWeaponSkills(Player* player) const
+{
+    if (_teachWeaponSkill)
+        ForEachInventoryItem(player, [&](Item* item) { TeachWeaponSkill(player, item); });
 }

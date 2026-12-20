@@ -10,6 +10,7 @@
 #        Patch wird als patch-enUS-4.MPQ und patch-deDE-4.MPQ gebaut.
 #  v0.5: max_stats_per_item, stat_exponent und itemset (Optik aus einem Original-Set).
 #  v0.6: budget.reference (Kalibrierung gegen Original-Erbstücke), power_factor 1.0, Tank-Sets mit mehr Stärke.
+#  v0.7: weapon_types und set_weapons (Waffen, Schilde, Nebenhände), feste Slot-Nummern (index).
 #  v0.4: id_index je Set für dauerhaft stabile Item-IDs.
 # =====================================================================
 
@@ -41,6 +42,7 @@ budget:
   max_stats_per_item: 5       # Ausdauer + Primärwert + höchstens 3 Sekundärwerte
   stat_exponent: 1.7          # Budget = (Summe (Wert x Kosten)^e)^(1/e), an echten Items der DB gemessen
   armor: from_reference       # Rüstungswert = Referenz x power_factor
+  weapon_power_factor: 1.0    # wie power_factor, nur für Waffen, Schilde und Nebenhände (DPS, Werte, Rüstung, Block)
   stat_costs:                 # "Punktekosten" je Wert (WotLK-Itemisierung)
     default: 1.0
     attack_power: 0.5
@@ -64,17 +66,19 @@ budget:
     spell_power: 10
     attack_power: 10
 
-# Slots des Prototyps. Waffen, Schmuck, Ringe und Hals kommen in Phase 2.
+# Rüstungs-Slots. Schmuck, Ringe und Hals fehlen noch, Waffen stehen unter weapon_types.
+#  index = feste Nummer im ID-Bereich des Sets (id_index * 1000 + index * 20), gemeinsam mit weapon_types.
+#          Nie ändern oder neu vergeben, neue Slots bekommen die nächste freie Nummer.
 slots:
-  head:      { inventory_type: 1,  slot_factor: 1.00 }
-  shoulders: { inventory_type: 3,  slot_factor: 0.75 }
-  chest:     { inventory_type: 5,  slot_factor: 1.00 }
-  waist:     { inventory_type: 6,  slot_factor: 0.75 }
-  legs:      { inventory_type: 7,  slot_factor: 1.00 }
-  feet:      { inventory_type: 8,  slot_factor: 0.75 }
-  wrists:    { inventory_type: 9,  slot_factor: 0.5625 }
-  hands:     { inventory_type: 10, slot_factor: 0.75 }
-  back:      { inventory_type: 16, slot_factor: 0.5625 }   # immer Stoff (Umhang)
+  head:      { index: 0, inventory_type: 1,  slot_factor: 1.00 }
+  shoulders: { index: 1, inventory_type: 3,  slot_factor: 0.75 }
+  chest:     { index: 2, inventory_type: 5,  slot_factor: 1.00 }
+  waist:     { index: 3, inventory_type: 6,  slot_factor: 0.75 }
+  legs:      { index: 4, inventory_type: 7,  slot_factor: 1.00 }
+  feet:      { index: 5, inventory_type: 8,  slot_factor: 0.75 }
+  wrists:    { index: 6, inventory_type: 9,  slot_factor: 0.5625 }
+  hands:     { index: 7, inventory_type: 10, slot_factor: 0.75 }
+  back:      { index: 8, inventory_type: 16, slot_factor: 0.5625 }   # immer Stoff (Umhang)
 
 # ---------------------------------------------------------------------
 #  Klassen
@@ -269,6 +273,78 @@ sets:
     name_de: "der Verderbnis"
     weights: { intellect: 20, stamina: 18, spirit: 4, spell_power: 32, crit: 7, haste: 11, hit: 8 }
     looks: [ { from: 1, display: null } ]
+
+# ---------------------------------------------------------------------
+#  Waffenarten
+#  index     = feste Slot-Nummer, siehe slots
+#  reference = Original-Erbstück für DPS, Tempo und Werte-Budget. Ohne eigenes Original das der nächstverwandten
+#              Art (Vermerk "abgeleitet" im Bericht).
+#  delay     = Tempo in ms, nur nötig, wenn es vom reference-Item abweicht. Gilt für alle Stufen.
+#  dps       = andere DPS-Spalte aus ScalingStatValues als beim reference-Item
+#  Schild und Nebenhand haben kein Original. Sie werden an blauen und grünen Items gemessen, deshalb kein reference.
+#  model     = Anfang des Modellnamens in ItemDisplayInfo.dbc, filtert artfremde Optiken aus
+#  sheath    = Position der weggesteckten Waffe (SheatheType)
+# ---------------------------------------------------------------------
+weapon_types:
+  sword_1h:    { index: 9,  class: 2, subclass: 7,  inventory_type: 13, sheath: 3, reference: 42945, model: Sword_1H,
+                 name_en: Sword, name_de: Schwert }
+  shield:      { index: 10, class: 4, subclass: 6,  inventory_type: 14, sheath: 4, model: "Shield|Buckler",
+                 name_en: Shield, name_de: Schild }
+  axe_1h:      { index: 11, class: 2, subclass: 0,  inventory_type: 13, sheath: 3, reference: 42945, model: Axe_1H,
+                 name_en: Axe, name_de: Axt }                          # abgeleitet vom Einhandschwert
+  mace_1h:     { index: 12, class: 2, subclass: 4,  inventory_type: 13, sheath: 3, reference: 48716,
+                 model: "Mace_1H|Hammer_1H", name_en: Mace, name_de: Streitkolben }
+  dagger:      { index: 13, class: 2, subclass: 15, inventory_type: 13, sheath: 3, reference: 42944, model: Knife_1H,
+                 name_en: Dagger, name_de: Dolch }
+  sword_2h:    { index: 14, class: 2, subclass: 8,  inventory_type: 17, sheath: 1, reference: 44092, model: Sword_2H,
+                 name_en: Greatsword, name_de: Zweihänder }
+  axe_2h:      { index: 15, class: 2, subclass: 1,  inventory_type: 17, sheath: 1, reference: 42943, model: Axe_2H,
+                 name_en: Greataxe, name_de: Großaxt }
+  mace_2h:     { index: 16, class: 2, subclass: 5,  inventory_type: 17, sheath: 1, reference: 48718,
+                 model: "Mace_2H|Hammer_2H", name_en: Maul, name_de: Kriegshammer }
+  polearm:     { index: 17, class: 2, subclass: 6,  inventory_type: 17, sheath: 2, reference: 42943, model: Polearm_2H,
+                 name_en: Polearm, name_de: Stangenwaffe }             # abgeleitet von der Zweihandaxt
+  staff:       { index: 18, class: 2, subclass: 10, inventory_type: 17, sheath: 2, reference: 42947, model: Stave_2H,
+                 name_en: Staff, name_de: Stab }
+  caster_mace: { index: 19, class: 2, subclass: 4,  inventory_type: 21, sheath: 3, reference: 42948,
+                 model: "Mace_1H|Hammer_1H", name_en: Scepter, name_de: Szepter }
+  offhand:     { index: 20, class: 4, subclass: 0,  inventory_type: 23, sheath: 7, model: "Misc_1H|Offhand",
+                 name_en: Talisman, name_de: Talisman }
+  bow:         { index: 21, class: 2, subclass: 2,  inventory_type: 15, sheath: 0, reference: 42946, model: Bow_1H,
+                 ammo_type: 2, ranged_mod: 100, name_en: Bow, name_de: Bogen }
+  wand:        { index: 22, class: 2, subclass: 19, inventory_type: 26, sheath: 0, reference: 42946, dps: wand,
+                 delay: 1800, damage_type: 5, ranged_mod: 100, model: Wand_1H,
+                 name_en: Wand, name_de: Zauberstab }                  # Werte abgeleitet vom Bogen, 5 = Schatten
+
+# ---------------------------------------------------------------------
+#  Waffen je Set
+#  types = Waffenarten. Ein Schild oder eine Nebenhand bekommt zuerst seine Sekundärwerte, die Waffe die übrigen.
+#  theme = Stichworte (Wortanfänge in englischen Item-Namen) für die Optik-Vorschläge
+#  items = gewählte Optik je looks-Bereich: { <from>: { <Waffenart>: <ID des Original-Items> } }
+#          Ohne Auswahl gilt der erste Vorschlag aus dem Bericht.
+# ---------------------------------------------------------------------
+set_weapons:
+  warrior_tank:       { types: [sword_1h, shield],
+                        theme: [bulwark, wall, aegis, guard, defen, protect, warden, sentinel, barricade, honor, valor,
+                                lion, keeper, champion, commander, justice, steel] }
+  warrior_dps:        { types: [sword_2h, axe_1h], theme: [war, battle, blood, rage, fury, slayer, execut, conquer] }
+  paladin_tank:       { types: [mace_1h, shield], theme: [bastion, light, aegis, guard, defen, holy, argent, crusade] }
+  paladin_dps:        { types: [mace_2h], theme: [crusade, light, holy, justice, argent, retribut, righteous] }
+  paladin_heal:       { types: [caster_mace, shield], theme: [light, holy, dawn, bless, grace, redempt, sun] }
+  deathknight_tank:   { types: [sword_2h], theme: [death, frost, rune, bone, grave, doom, ebon, scourge] }
+  deathknight_dps:    { types: [axe_2h, sword_1h], theme: [death, frost, rune, damn, doom, ebon, scourge, soul] }
+  hunter:             { types: [bow, polearm], theme: [hunt, wild, stalk, track, beast, ranger, scout, wind] }
+  shaman_enhancement: { types: [axe_1h], theme: [storm, thunder, wind, earth, totem, lightning] }
+  shaman_elemental:   { types: [caster_mace, shield], theme: [storm, thunder, lightning, flame, earth, elemental] }
+  shaman_restoration: { types: [caster_mace, shield], theme: [tide, water, sea, wave, spirit, ancest, earth] }
+  rogue:              { types: [dagger, sword_1h], theme: [shadow, night, assassin, thie, silent, venom, dark] }
+  druid_feral:        { types: [polearm], theme: [wild, beast, claw, fang, nature, feral, grove] }
+  druid_balance:      { types: [staff], theme: [star, moon, lunar, astral, nature, celest] }
+  druid_restoration:  { types: [caster_mace, offhand], theme: [grove, nature, life, leaf, root, bloom, living] }
+  priest_shadow:      { types: [staff, wand], theme: [shadow, void, dark, twilight, night, soul] }
+  priest_heal:        { types: [caster_mace, offhand, wand], theme: [grace, light, holy, bless, divine, prayer] }
+  mage:               { types: [staff, wand], theme: [arcan, mage, magi, wizard, sorcer, frost, fire, crystal] }
+  warlock:            { types: [staff, wand], theme: [corrupt, demon, fel, soul, shadow, doom, infern] }
 
 # Englische Slot-Namen für "<Slot> <Set-Suffix>", z.B. "Breastplate of the Bulwark".
 slot_names_en:

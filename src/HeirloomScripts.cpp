@@ -60,19 +60,30 @@ public:
     {
         if (sHeirloomMgr->UpgradeOnLogin())
             sHeirloomMgr->UpdatePlayer(player);
+
+        if (sHeirloomMgr->IsActive())
+            sHeirloomMgr->TeachWeaponSkills(player);
     }
 
     void OnPlayerStoreNewItem(Player* player, Item* item, uint32 /*count*/) override
     {
-        if (sHeirloomMgr->IsActive())
-            sHeirloomMgr->UpdateInventoryItem(player, item);
+        HandleNewItem(player, item);
     }
 
     // There is no hook for arriving mail. Items mailed after login get their tier here.
     void OnPlayerAfterTakeItemFromMail(Player* player, Item* item, uint32 /*count*/) override
     {
-        if (sHeirloomMgr->IsActive())
-            sHeirloomMgr->UpdateInventoryItem(player, item);
+        HandleNewItem(player, item);
+    }
+
+private:
+    static void HandleNewItem(Player* player, Item* item)
+    {
+        if (!sHeirloomMgr->IsActive())
+            return;
+
+        sHeirloomMgr->UpdateInventoryItem(player, item);
+        sHeirloomMgr->TeachWeaponSkill(player, item);
     }
 };
 

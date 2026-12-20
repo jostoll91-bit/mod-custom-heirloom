@@ -28,9 +28,15 @@ def _literal(value):
 
 
 def _insert(table, key, ranges, rows):
+    """One INSERT per set of columns: weapons need columns that armor leaves at the default."""
     lines = [f"DELETE FROM `{table}` WHERE `{key}` BETWEEN {first} AND {last};" for first, last in ranges]
-    lines.append(f"INSERT INTO `{table}` (" + ", ".join(f"`{column}`" for column in rows[0]) + ") VALUES")
-    lines.append(",\n".join("(" + ", ".join(_literal(value) for value in row.values()) + ")" for row in rows) + ";")
+    groups = {}
+    for row in rows:
+        groups.setdefault(tuple(row), []).append(row)
+    for columns, group in groups.items():
+        lines.append(f"INSERT INTO `{table}` (" + ", ".join(f"`{column}`" for column in columns) + ") VALUES")
+        lines.append(",\n".join("(" + ", ".join(_literal(value) for value in row.values()) + ")"
+                                for row in group) + ";")
     return "\n".join(lines) + "\n"
 
 
