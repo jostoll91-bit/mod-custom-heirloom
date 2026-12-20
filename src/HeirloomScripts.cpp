@@ -15,9 +15,14 @@
  * with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "Chat.h"
+#include "CommandScript.h"
 #include "HeirloomMgr.h"
 #include "PlayerScript.h"
 #include "WorldScript.h"
+#include <algorithm>
+
+using namespace Acore::ChatCommands;
 
 class CustomHeirloomWorldScript : public WorldScript
 {
@@ -87,8 +92,63 @@ private:
     }
 };
 
+class CustomHeirloomCommandScript : public CommandScript
+{
+public:
+    CustomHeirloomCommandScript() : CommandScript("CustomHeirloomCommandScript") { }
+
+    ChatCommandTable GetCommands() const override
+    {
+        static ChatCommandTable heirloomCommandTable =
+        {
+            { "check",    HandleCheckCommand,    SEC_ADMINISTRATOR, Console::Yes },
+            { "selftest", HandleSelfTestCommand, SEC_ADMINISTRATOR, Console::No }
+        };
+
+        static ChatCommandTable commandTable =
+        {
+            { "heirloom", heirloomCommandTable }
+        };
+        return commandTable;
+    }
+
+private:
+    static bool HandleCheckCommand(ChatHandler* handler)
+    {
+        Report(handler, "Erbstück-Prüfung", sHeirloomMgr->Check());
+        return true;
+    }
+
+    static bool HandleSelfTestCommand(ChatHandler* handler)
+    {
+        Report(handler, "Erbstück-Selbsttest", sHeirloomMgr->SelfTest(handler->GetPlayer()));
+        return true;
+    }
+
+    static void Report(ChatHandler* handler, char const* title, std::vector<HeirloomMgr::CheckResult> const& results)
+    {
+        bool const color = !handler->IsConsole();
+        auto const label = [color](bool ok)
+        {
+            if (!color)
+                return ok ? "OK" : "FEHLER";
+
+            return ok ? "|cff00ff00OK|r" : "|cffff0000FEHLER|r";
+        };
+
+        for (HeirloomMgr::CheckResult const& result : results)
+            handler->PSendSysMessage("{}: {}", label(result.Ok), result.Text);
+
+        std::size_t const failed = std::count_if(results.begin(), results.end(),
+            [](HeirloomMgr::CheckResult const& result) { return !result.Ok; });
+        handler->PSendSysMessage("{}: {} ({} von {} Prüfpunkten fehlerhaft)", title, label(!failed), failed,
+            results.size());
+    }
+};
+
 void AddSC_custom_heirloom()
 {
+    new CustomHeirloomCommandScript();
     new CustomHeirloomWorldScript();
     new CustomHeirloomPlayerScript();
 }

@@ -19,6 +19,7 @@
 #define MOD_CUSTOM_HEIRLOOM_MGR_H
 
 #include "Define.h"
+#include <string>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -26,9 +27,16 @@
 class Item;
 class Player;
 
+// Decides which item gets which tier. Everything that touches the core goes through HeirloomCore.
 class HeirloomMgr
 {
 public:
+    struct CheckResult
+    {
+        bool Ok = false;
+        std::string Text;
+    };
+
     static HeirloomMgr* instance();
 
     void LoadConfig();
@@ -53,6 +61,12 @@ public:
     // Same for every set item in the inventory, bags and bank.
     void TeachWeaponSkills(Player* player) const;
 
+    // Compares the tier table with item_template and item_dbc, in the database and as loaded. Changes nothing.
+    [[nodiscard]] std::vector<CheckResult> Check() const;
+
+    // Creates, enchants, converts and deletes a test item on the player. Needs one empty armor slot.
+    [[nodiscard]] std::vector<CheckResult> SelfTest(Player* player) const;
+
 private:
     struct TierInfo
     {
@@ -70,12 +84,7 @@ private:
     // Returns 0 if the entry is no set item or already has the right tier.
     [[nodiscard]] uint32 GetNewEntry(uint32 entry, uint8 level) const;
 
-    static void Convert(Item* item, uint32 newEntry);
     void ConvertInventoryItem(Player* player, Item* item, uint32 newEntry) const;
-
-    // Calls the function for every item that is equipped, in the bags or in the bank.
-    template<typename Function>
-    static void ForEachInventoryItem(Player* player, Function&& function);
 
     uint32 UpdateInventory(Player* player) const;
     uint32 UpdateMail(Player* player) const;

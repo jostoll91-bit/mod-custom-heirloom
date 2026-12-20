@@ -3,6 +3,19 @@
 AzerothCore-Modul (WotLK 3.3.5a) für eigene Erbstück-Sets.
 Projektziel und zentrale Set-Definition: siehe `tools/sets.yaml`.
 
+## Dokumentation
+
+Vor Änderungen lesen und nach Änderungen aktuell halten:
+
+- `README.md`: Installation, alle Konfigurationsoptionen, Client-Patches, GM-Befehle
+- `docs/ARCHITECTURE.md`: Funktionsweise, Designentscheidungen, Datenfluss, Selbsttest
+- `docs/UPDATING.md`: zuletzt getesteter AzerothCore-Commit, alle Berührungspunkte mit dem Kern, Update-Checkliste,
+  Modul sicher abschalten
+- `docs/SETS.md`: alle Felder der `sets.yaml` und die festen Regeln
+- `docs/NEUE_ITEMS.md`: Anleitung des Nutzers für neue Items und Sets
+- `docs/PLAN.md`: Planung, Recherche, Testplan im Spiel
+- `CHANGELOG.md`: bei jeder Änderung ergänzen, die Spieler, Daten oder Bedienung betrifft
+
 ## Umgebung
 
 - **AzerothCore-Quellcode:** `/root/azerothcore-wotlk`
@@ -31,6 +44,10 @@ Projektziel und zentrale Set-Definition: siehe `tools/sets.yaml`.
 
 ## Regeln
 
+- Aufrufe interner Kern-Funktionen (Item, Player, Mail, Datenbank, DBC-Stores) gehören nur in `src/HeirloomCore.cpp`.
+  Neue Aufrufe und Hooks in die Tabellen von `docs/UPDATING.md` eintragen.
+- Nach Änderungen am Generator oder an `sets.yaml`: `python3 -m pytest tools/tests` (rund 1 Minute).
+- `generate.py` immer mit allen freigegebenen Sets aufrufen (`--set`), sonst fehlen sie in SQL und Patch.
 - Item-Namen: Der englische Name (`name_en` + `slot_names_en` aus `tools/sets.yaml`) kommt nach `item_template.name`,
   der deutsche (`name_de` + `slot_names_de`) nach `item_template_locale` mit `locale` = `'deDE'`.
 - Für DBCs ohne Texte (wie `Item.dbc`) reicht eine gemeinsame Grundlage: `/root/client-enUS/DBFilesClient/Item.dbc`.

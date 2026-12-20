@@ -1,0 +1,400 @@
+/*
+ * This file is part of the AzerothCore Project. See AUTHORS file for Copyright information
+ *
+ * This program is free software; you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation; either version 2 of the License, or (at your
+ * option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT
+ * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+ * FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
+ * more details.
+ *
+ * You should have received a copy of the GNU General Public License along
+ * with this program. If not, see <http://www.gnu.org/licenses/>.
+ */
+
+#include "HeirloomCore.h"
+#include "Bag.h"
+#include "Chat.h"
+#include "DBCStores.h"
+#include "DatabaseEnv.h"
+#include "Item.h"
+#include "Mail.h"
+#include "ObjectMgr.h"
+#include "Player.h"
+#include "SpellInfo.h"
+#include "SpellMgr.h"
+#include "StringFormat.h"
+#include "WorldSession.h"
+#include <algorithm>
+#include <cmath>
+
+namespace
+{
+    // SpellItemEnchantment.dbc: "+10 Stamina", no level, skill or condition
+    constexpr uint32 TEST_ENCHANTMENT = 361;
+
+    // The item keeps its guid, so enchantments, gems, binding and everything else stored by guid stays untouched.
+    // The core does the same when it wraps and unwraps gifts.
+    void ChangeEntry(Item* item, uint32 newEntry)
+    {
+        uint32 const oldMaxDurability = item->GetUInt32Value(ITEM_FIELD_MAXDURABILITY);
+        uint32 const oldDurability = item->GetUInt32Value(ITEM_FIELD_DURABILITY);
+
+        item->SetEntry(newEntry);
+
+        uint32 const maxDurability = item->GetTemplate()->MaxDurability;
+        uint32 const durability = oldMaxDurability ? maxDurability * oldDurability / oldMaxDurability : maxDurability;
+        item->SetUInt32Value(ITEM_FIELD_MAXDURABILITY, maxDurability);
+        item->SetUInt32Value(ITEM_FIELD_DURABILITY, durability);
+    }
+
+    std::vector<uint32> ReadEntries(QueryResult result)
+    {
+        std::vector<uint32> entries;
+        if (!result)
+            return entries;
+
+        do
+            entries.push_back(result->Fetch()[0].Get<uint32>());
+        while (result->NextRow());
+
+        return entries;
+    }
+}
+
+std::vector<HeirloomCore::TierRow> HeirloomCore::LoadTierRows()
+{
+    std::vector<TierRow> rows;
+    QueryResult result = WorldDatabase.Query("SELECT `entry`, `set_id`, `slot`, `tier_level` "
+        "FROM `mod_custom_heirloom_tier` ORDER BY `set_id`, `slot`, `tier_level`");
+    if (!result)
+        return rows;
+
+    do
+    {
+        Field* fields = result->Fetch();
+        TierRow row;
+        row.Entry = fields[0].Get<uint32>();
+        row.SetId = fields[1].Get<uint32>();
+        row.Slot = fields[2].Get<uint8>();
+        row.TierLevel = fields[3].Get<uint8>();
+        rows.push_back(row);
+    } while (result->NextRow());
+
+    return rows;
+}
+
+bool HeirloomCore::HasItemTemplate(uint32 entry)
+{
+    return sObjectMgr->GetItemTemplate(entry) != nullptr;
+}
+
+bool HeirloomCore::HasItemDbc(uint32 entry)
+{
+    return sItemStore.LookupEntry(entry) != nullptr;
+}
+
+std::vector<uint32> HeirloomCore::FindTiersWithoutItemTemplateRow()
+{
+    return ReadEntries(WorldDatabase.Query("SELECT t.`entry` FROM `mod_custom_heirloom_tier` t "
+        "LEFT JOIN `item_template` i ON i.`entry` = t.`entry` WHERE i.`entry` IS NULL ORDER BY t.`entry`"));
+}
+
+std::vector<uint32> HeirloomCore::FindTiersWithoutItemDbcRow()
+{
+    return ReadEntries(WorldDatabase.Query("SELECT t.`entry` FROM `mod_custom_heirloom_tier` t "
+        "LEFT JOIN `item_dbc` i ON i.`ID` = t.`entry` WHERE i.`ID` IS NULL ORDER BY t.`entry`"));
+}
+
+uint8 HeirloomCore::GetLevel(Player const* player)
+{
+    return player->GetLevel();
+}
+
+std::string HeirloomCore::Describe(Player const* player)
+{
+    return Acore::StringFormat("{} ({})", player->GetName(), player->GetGUID().ToString());
+}
+
+std::string HeirloomCore::Describe(Item const* item)
+{
+    return item->GetGUID().ToString();
+}
+
+uint32 HeirloomCore::GetEntry(Item const* item)
+{
+    return item->GetEntry();
+}
+
+uint32 HeirloomCore::GetBagSlot(Item const* item)
+{
+    return item->GetBagSlot();
+}
+
+uint32 HeirloomCore::GetSlot(Item const* item)
+{
+    return item->GetSlot();
+}
+
+void HeirloomCore::SendMessage(Player* player, std::string const& english, std::string const& german)
+{
+    bool const isGerman = player->GetSession()->GetSessionDbLocaleIndex() == LOCALE_deDE;
+    ChatHandler(player->GetSession()).SendSysMessage(isGerman ? german : english);
+}
+
+void HeirloomCore::ForEachInventoryItem(Player* player, ItemFunction const& function)
+{
+    // Equipment, backpack, bank and the bag slots of both are contiguous and end where the buyback slots start
+    for (uint8 slot = EQUIPMENT_SLOT_START; slot < BUYBACK_SLOT_START; ++slot)
+    {
+        Item* item = player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
+        if (!item)
+            continue;
+
+        function(item);
+
+        if (Bag* bag = item->ToBag())
+            for (uint32 bagSlot = 0; bagSlot < bag->GetBagSize(); ++bagSlot)
+                if (Item* bagItem = bag->GetItemByPos(uint8(bagSlot)))
+                    function(bagItem);
+    }
+}
+
+void HeirloomCore::ConvertInventoryItem(Player* player, Item* item, uint32 newEntry)
+{
+    // The old bonuses have to be removed while the item still has its old entry
+    bool const equipped = item->IsEquipped();
+    if (equipped)
+        player->_ApplyItemMods(item, item->GetSlot(), false);
+
+    ChangeEntry(item, newEntry);
+
+    if (equipped)
+    {
+        player->_ApplyItemMods(item, item->GetSlot(), true);
+        player->SetVisibleItemSlot(item->GetSlot(), item);
+    }
+
+    item->SetState(ITEM_CHANGED, player);
+
+    if (player->IsInWorld())
+        item->SendUpdateToPlayer(player);
+}
+
+uint32 HeirloomCore::ConvertMailItems(Player* player, MailItemFunction const& getNewEntry)
+{
+    uint32 changed = 0;
+
+    CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
+    for (Mail* mail : player->GetMails())
+    {
+        if (mail->state == MAIL_STATE_DELETED)
+            continue;
+
+        for (MailItemInfo& info : mail->items)
+        {
+            Item* item = player->GetMItem(info.item_guid);
+            if (!item)
+                continue;
+
+            uint32 const newEntry = getNewEntry(item, mail->messageID);
+            if (!newEntry)
+                continue;
+
+            ChangeEntry(item, newEntry);
+            info.item_template = newEntry;
+
+            // Mailed items are outside the inventory save queue and may still carry the sender as owner in memory
+            item->SetOwnerGUID(player->GetGUID());
+            item->SetState(ITEM_CHANGED);
+            item->SaveToDB(trans);
+            ++changed;
+        }
+    }
+
+    if (changed)
+        CharacterDatabase.CommitTransaction(trans);
+
+    return changed;
+}
+
+void HeirloomCore::SaveInventory(Player* player)
+{
+    CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
+    player->SaveInventoryAndGoldToDB(trans);
+    CharacterDatabase.CommitTransaction(trans);
+}
+
+HeirloomCore::Vitals HeirloomCore::GetVitals(Player const* player)
+{
+    Vitals vitals;
+    vitals.Alive = player->IsAlive();
+    vitals.FullHealth = player->IsFullHealth();
+    vitals.FullMana = player->GetPower(POWER_MANA) == player->GetMaxPower(POWER_MANA);
+    vitals.Health = player->GetHealth();
+    vitals.Mana = player->GetPower(POWER_MANA);
+    return vitals;
+}
+
+void HeirloomCore::RestoreVitals(Player* player, Vitals const& vitals)
+{
+    if (!vitals.Alive)
+        return;
+
+    uint32 const maxHealth = player->GetMaxHealth();
+    uint32 const maxMana = player->GetMaxPower(POWER_MANA);
+    player->SetHealth(vitals.FullHealth ? maxHealth : std::min(vitals.Health, maxHealth));
+    player->SetPower(POWER_MANA, vitals.FullMana ? maxMana : std::min(vitals.Mana, maxMana));
+}
+
+HeirloomCore::LearnedSkill HeirloomCore::LearnWeaponSkill(Player* player, Item const* item)
+{
+    ItemTemplate const* proto = item->GetTemplate();
+    if (!proto->IsWeapon() && (proto->Class != ITEM_CLASS_ARMOR || proto->SubClass != ITEM_SUBCLASS_ARMOR_SHIELD))
+        return {};
+
+    if (!(proto->AllowableClass & player->getClassMask()))
+        return {};
+
+    uint32 const skill = proto->GetSkill();
+    if (!skill || player->HasSkill(skill) || !GetSkillRaceClassInfo(skill, player->getRace(), player->getClass()))
+        return {};
+
+    // Every weapon skill has exactly one proficiency spell. Learning it also adds the skill.
+    for (SkillLineAbilityEntry const* ability : GetSkillLineAbilitiesBySkillLine(skill))
+    {
+        if (ability->ClassMask && !(ability->ClassMask & player->getClassMask()))
+            continue;
+
+        SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(ability->Spell);
+        if (!spellInfo || !spellInfo->HasEffect(SPELL_EFFECT_PROFICIENCY))
+            continue;
+
+        player->learnSpell(spellInfo->Id);
+        return { spellInfo->Id, skill };
+    }
+
+    return {};
+}
+
+bool HeirloomCore::CanSelfTest(Player const* player)
+{
+    return player->IsInWorld() && !player->IsBeingTeleported() && player->IsAlive() && !player->IsInCombat();
+}
+
+bool HeirloomCore::HasFreeArmorSlot(Player const* player, uint32 entry)
+{
+    ItemTemplate const* proto = sObjectMgr->GetItemTemplate(entry);
+    if (!proto || proto->Class != ITEM_CLASS_ARMOR || proto->SubClass < ITEM_SUBCLASS_ARMOR_CLOTH
+        || proto->SubClass > ITEM_SUBCLASS_ARMOR_PLATE)
+        return false;
+
+    uint8 const slot = player->FindEquipSlot(proto, NULL_SLOT, false);
+    return slot < EQUIPMENT_SLOT_END && !player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
+}
+
+Item* HeirloomCore::EquipTestItem(Player* player, uint32 entry)
+{
+    if (!HasFreeArmorSlot(player, entry))
+        return nullptr;
+
+    Item* item = Item::CreateItem(entry, 1, player);
+    if (!item)
+        return nullptr;
+
+    // What Player::EquipItem does, without its hooks and achievements: mod-transmog would collect the look for good
+    uint8 const slot = player->FindEquipSlot(item->GetTemplate(), NULL_SLOT, false);
+    player->VisualizeItem(slot, item);
+    player->_ApplyItemMods(item, slot, true);
+    item->AddToWorld();
+    item->SendUpdateToPlayer(player);
+    return item;
+}
+
+void HeirloomCore::EnchantTestItem(Player* player, Item* item)
+{
+    item->SetEnchantment(PERM_ENCHANTMENT_SLOT, TEST_ENCHANTMENT, 0, 0, player->GetGUID());
+    player->ApplyEnchantment(item, PERM_ENCHANTMENT_SLOT, true);
+}
+
+bool HeirloomCore::HasTestEnchantment(Item const* item)
+{
+    return item->GetEnchantmentId(PERM_ENCHANTMENT_SLOT) == TEST_ENCHANTMENT;
+}
+
+int32 HeirloomCore::GetEnchantmentStamina(Player const* player)
+{
+    return int32(std::lround(player->GetFlatModifierValue(UNIT_MOD_STAT_STAMINA, TOTAL_VALUE)));
+}
+
+void HeirloomCore::SaveTestItem(Player* player, Item* item)
+{
+    // Item::SaveToDB marks the item as not queued, a pointer left in the queue would dangle later
+    item->RemoveFromUpdateQueueOf(player);
+
+    CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
+    item->SaveToDB(trans);
+    CharacterDatabase.DirectCommitTransaction(trans);
+}
+
+void HeirloomCore::DestroyTestItem(Player* player, Item* item)
+{
+    // A new item that was never saved would already be freed by DestroyItem
+    if (item->GetState() == ITEM_NEW)
+        SaveTestItem(player, item);
+
+    player->DestroyItem(item->GetBagSlot(), item->GetSlot(), true);
+
+    // Saving a removed item deletes its row and frees it
+    SaveTestItem(player, item);
+}
+
+uint32 HeirloomCore::GetGuidLow(Item const* item)
+{
+    return item->GetGUID().GetCounter();
+}
+
+HeirloomCore::Bonuses HeirloomCore::GetItemBonuses(Player const* player)
+{
+    Bonuses bonuses{};
+    UnitMods const mods[] = { UNIT_MOD_STAT_STRENGTH, UNIT_MOD_STAT_AGILITY, UNIT_MOD_STAT_STAMINA,
+        UNIT_MOD_STAT_INTELLECT, UNIT_MOD_STAT_SPIRIT, UNIT_MOD_ARMOR };
+    for (std::size_t i = 0; i < bonuses.size(); ++i)
+        bonuses[i] = int32(std::lround(player->GetFlatModifierValue(mods[i], BASE_VALUE)));
+
+    return bonuses;
+}
+
+HeirloomCore::Bonuses HeirloomCore::GetTemplateBonuses(uint32 entry)
+{
+    Bonuses bonuses{};
+    ItemTemplate const* proto = sObjectMgr->GetItemTemplate(entry);
+    if (!proto)
+        return bonuses;
+
+    uint32 const types[] = { ITEM_MOD_STRENGTH, ITEM_MOD_AGILITY, ITEM_MOD_STAMINA, ITEM_MOD_INTELLECT,
+        ITEM_MOD_SPIRIT };
+    for (uint32 stat = 0; stat < proto->StatsCount; ++stat)
+        for (std::size_t i = 0; i < std::size(types); ++i)
+            if (proto->ItemStat[stat].ItemStatType == types[i])
+                bonuses[i] += proto->ItemStat[stat].ItemStatValue;
+
+    bonuses.back() = int32(proto->Armor);
+    return bonuses;
+}
+
+uint32 HeirloomCore::GetStoredEntry(uint32 guidLow)
+{
+    QueryResult result = CharacterDatabase.Query("SELECT `itemEntry` FROM `item_instance` WHERE `guid` = {}", guidLow);
+    return result ? result->Fetch()[0].Get<uint32>() : 0;
+}
+
+uint32 HeirloomCore::CountStoredItems(Player const* player, uint32 entry)
+{
+    QueryResult result = CharacterDatabase.Query("SELECT COUNT(*) FROM `item_instance` "
+        "WHERE `owner_guid` = {} AND `itemEntry` = {}", player->GetGUID().GetCounter(), entry);
+    return result ? uint32(result->Fetch()[0].Get<uint64>()) : 0;
+}

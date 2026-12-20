@@ -21,7 +21,7 @@ Stand 2026-12-20: freigegeben, Entscheidungen des Nutzers sind eingearbeitet (si
 
 ## Verzeichnisstruktur
 - `src/mod_custom_heirloom_loader.cpp`: Funktion `Addmod_custom_heirloomScripts()`, der Name folgt dem Ordner
-- `src/HeirloomMgr.{h,cpp}` (Zuordnung, Umwandlung), `src/HeirloomScripts.cpp` (Hooks)
+- `src/HeirloomCore.{h,cpp}` (alle Aufrufe des Kerns), `src/HeirloomMgr.{h,cpp}` (Zuordnung, Ablauf), `src/HeirloomScripts.cpp` (Hooks, Befehle)
 - `conf/mod_custom_heirloom.conf.dist`
 - `data/sql/db-world/mod_custom_heirloom_items.sql`: der freigegebene Stand, idempotent (DELETE + INSERT), wird eingecheckt, nur `tools/release.py` schreibt dorthin
 - `tools/generate.py`, `tools/release.py`, `tools/heirloom/*.py`, `tools/sets.yaml`
@@ -261,8 +261,8 @@ Sie ersetzen abweichende Vorschläge aus der Recherche oben.
 - **Sekundärwerte:** Schild oder Nebenhand wählen zuerst (Schild immer mit Blockwert), die Waffe nimmt bevorzugt die übrigen.
 - **Zauberwaffen:** Die Originale haben zusätzlich zum Budget feste Zaubermacht (Flag 0x8000). Der Generator übernimmt sie.
 - **Optik-Vorschläge:** gleiche Waffenart, passendes Modell und gleiche Trageposition. Danach zählen Stichworte im Namen (`theme`) und Werte, die zum Set passen. Auswahl eintragen unter `set_weapons.<Set>.items`, z. B. `items: { 1: { sword_1h: 20440 }, 40: { shield: 18825 } }` (ID des Original-Items).
-- **Modul:** `HeirloomMgr::TeachWeaponSkill` sucht zur Fertigkeit des Items den Proficiency-Zauber in den DBCs. Das Mindestlevel des Waffenmeisters (Stangenwaffen ab 20) gilt dabei nicht.
-- **Tests:** `python3 tools/tests/test_generator.py`, rund 50 Sekunden, über alle 19 Sets.
+- **Modul:** `HeirloomCore::LearnWeaponSkill` sucht zur Fertigkeit des Items den Proficiency-Zauber in den DBCs. Das Mindestlevel des Waffenmeisters (Stangenwaffen ab 20) gilt dabei nicht.
+- **Tests:** `python3 -m pytest tools/tests`, rund 1 Minute, über alle 19 Sets.
 - **Stand 2026-12-20:** freigegeben und gebaut, Client-Patches liegen in `tools/output/`. Noch nicht im Spiel getestet.
 
 ### Test im Spiel (nach Neustart und neuem Client-Patch)

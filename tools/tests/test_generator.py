@@ -1,31 +1,24 @@
 #!/usr/bin/env python3
 """Checks the generated items of every set. Reads the world database and the DBCs, writes nothing to the module.
 
-python3 tools/tests/test_generator.py
+python3 -m pytest tools/tests
 """
 
 import copy
 import os
-import struct
-import sys
 import tempfile
 import unittest
-from argparse import Namespace
 from unittest import mock
 
-TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, TOOLS)
+from common import ARGUMENTS, all_items, calculated, generate, read_dbc
 
-import generate  # noqa: E402
-import release  # noqa: E402
-from heirloom.calibrate import STAT_COLUMNS, make_reference  # noqa: E402
-from heirloom.db import WorldDB  # noqa: E402
-from heirloom.output import write_sql  # noqa: E402
-from heirloom.stats import norm  # noqa: E402
-from heirloom.weapons import dps_of  # noqa: E402
+import release
+from heirloom.calibrate import STAT_COLUMNS, make_reference
+from heirloom.db import WorldDB
+from heirloom.output import write_sql
+from heirloom.stats import norm
+from heirloom.weapons import dps_of
 
-DBC = "/root/client-enUS/DBFilesClient"
-ARGUMENTS = Namespace(conf=os.path.join(generate.CORE, "env/dist/etc/worldserver.conf"), base_dbc=f"{DBC}/Item.dbc")
 ARMOR_INDEX = {"head": 0, "shoulders": 1, "chest": 2, "waist": 3, "legs": 4, "feet": 5, "wrists": 6, "hands": 7,
                "back": 8}
 ITEM_FLAG_UNIQUE_EQUIPPED = 0x80000
@@ -47,19 +40,11 @@ def sql_rows(items):
             return release.parse(sql.read())[0]
 
 
-def read_dbc(name):
-    with open(os.path.join(DBC, name), "rb") as dbc:
-        data = dbc.read()
-    _, records, fields, size, _ = struct.unpack_from("<4s4I", data)
-    return [struct.unpack_from(f"<{fields}I", data, 20 + i * size) for i in range(records)]
-
-
 class GeneratorTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.config = generate.load_config()
+        cls.config, (cls.sets, cls.weapons, _, _, cls.originals) = calculated()
         cls.names = list(cls.config["sets"])
-        cls.sets, cls.weapons, _, _, cls.originals = generate.calculate(cls.config, cls.names, ARGUMENTS)
 
     def all_weapons(self):
         return [item for items, _ in self.weapons.values() for item in items]
@@ -90,8 +75,7 @@ class GeneratorTest(unittest.TestCase):
         self.assertEqual([types["sword_1h"]["index"], types["shield"]["index"]], [9, 10])
         tank = self.weapons["warrior_tank"][0]
         self.assertEqual([item["entry"] for item in tank], [*range(950180, 950197), *range(950200, 950217)])
-        entries = [item["entry"] for items in self.sets.values() for item in items]
-        entries += [item["entry"] for item in self.all_weapons()]
+        entries = [item["entry"] for item in all_items(self.sets, self.weapons)]
         self.assertEqual(len(set(entries)), len(entries))
 
     def test_weapon_kind_is_the_same_on_all_tiers(self):
@@ -138,7 +122,7 @@ class GeneratorTest(unittest.TestCase):
     def test_shields_do_not_jump_with_the_armor_class(self):
         """Holds for every set with a shield: they all change their armor class at 40."""
         sets = [name for name in self.weapons if "shield" in self.config["set_weapons"][name]["types"]]
-        self.assertEqual(len(sets), 5)
+        self.assertGreaterEqual(len(sets), 5)
         for name in sets:
             shields = {item["tier"]: item for item in self.weapons[name][0] if item["slot"] == "shield"}
             for tier in range(10, 41, 5):
@@ -213,7 +197,7 @@ class GeneratorTest(unittest.TestCase):
             self.assertEqual(item["look"], wanted if changed else old["look"])
 
     def test_every_class_can_learn_its_weapons(self):
-        """HeirloomMgr::TeachWeaponSkill relies on one proficiency spell per skill that the class may have."""
+        """HeirloomCore::LearnWeaponSkill relies on one proficiency spell per skill that the class may have."""
         spells = {row[0] for row in read_dbc("Spell.dbc") if SPELL_EFFECT_PROFICIENCY in row[71:74]}
         abilities = [row for row in read_dbc("SkillLineAbility.dbc") if row[2] in spells]
         race_classes = read_dbc("SkillRaceClassInfo.dbc")

@@ -1,0 +1,136 @@
+# Architektur
+
+## Überblick
+
+Jedes Erbstück besteht aus einer Kette von bis zu 17 normalen Items, eines je Stufe (1, 5, 10, … 80). Alle heißen
+gleich, deshalb wirken sie wie ein Item. Das Modul wechselt beim Levelaufstieg, beim Login und beim Erhalt nur den
+Eintrag des vorhandenen Items.
+
+```
+tools/sets.yaml                      Definition aller Sets, einzige Quelle
+      |
+      v
+tools/generate.py   <-- liest acore_world (blaue/grüne Items, Original-Erbstücke) und Client-DBCs
+      |
+      v
+tools/output/
+      +-- mod_custom_heirloom_items.sql --> tools/release.py --yes --> data/sql/db-world/
+      |                                                                     |
+      |                                                         Worldserver-Start (DB-Updater)
+      |                                                                     v
+      |                                     acore_world: mod_custom_heirloom_tier, item_dbc,
+      |                                                  item_template, item_template_locale
+      +-- Item.dbc --> patch-enUS-4.MPQ, patch-deDE-4.MPQ --> Data/<Sprache>/ der Clients
+      +-- bericht.md                 Werte, Quellen und Vergleiche zum Durchlesen
+```
+
+Der Generator schreibt nie in die Datenbank. Er und der Server sind getrennt: Was in `tools/output/` liegt, sieht der
+Server nicht. Erst `release.py --yes` gibt es frei.
+
+## Aufbau des C++-Codes
+
+| Datei | Aufgabe |
+|---|---|
+| `src/HeirloomCore.{h,cpp}` | **Einzige Stelle mit Aufrufen interner Kern-Funktionen**: Items, Spieler, Post, Speichern, Datenbank, DBC-Stores |
+| `src/HeirloomMgr.{h,cpp}` | Logik: Konfiguration, Zuordnungstabelle, Wahl der Stufe, Ablauf von Prüfung und Selbsttest |
+| `src/HeirloomScripts.cpp` | Hooks und die Befehle `.heirloom …`, reichen nur an `HeirloomMgr` weiter |
+| `src/mod_custom_heirloom_loader.cpp` | Ladefunktion, der Name folgt dem Modulordner |
+
+`HeirloomMgr` kennt `Player` und `Item` nur als Zeiger und reicht sie an `HeirloomCore` durch. Ändert AzerothCore eine
+interne Funktion, ist deshalb nur `HeirloomCore.cpp` betroffen. Ein Test
+(`test_core_is_only_called_from_heirloom_core`) prüft anhand der Includes, dass das so bleibt. Ausgenommen sind die
+Hooks selbst, `sConfigMgr`, die `LOG_*`-Makros und kleine Hilfsfunktionen (`StringFormat`, `getMSTime`).
+
+## Ablauf im Server
+
+1. **Start:** `LoadTiers` liest `mod_custom_heirloom_tier` und prüft jeden Eintrag gegen `item_template` und die
+   geladene `Item.dbc`/`item_dbc`. Fehlt etwas, schaltet sich das Modul ab und schreibt es ins Log.
+2. **Auslöser:** Level-Änderung, Login, neues Item, Item aus der Post genommen.
+3. **Zielstufe:** höchste Stufe ≤ Level im selben Set und Slot. Passt sie schon, passiert nichts.
+4. **Umwandeln** (`HeirloomCore::ConvertInventoryItem`): bei angelegten Items alte Werte abziehen, Eintrag wechseln,
+   neue Werte anrechnen, Aussehen aktualisieren. Danach als geändert markieren und an den Client schicken.
+5. **Level-Änderung und Login:** Leben und Mana wiederherstellen und das Inventar in einer Transaktion speichern. Post
+   wird einzeln umgewandelt und gespeichert.
+
+## Designentscheidungen
+
+### Umwandeln statt Ersetzen
+Das Item behält seine GUID, nur `itemEntry` ändert sich. Verzauberungen, Sockel, Restzeiten, Bindung und
+Transmogrifikation hängen an der GUID und bleiben ohne eigenen Code erhalten. Nichts wird erzeugt oder gelöscht: kein
+Duplikat, kein Verlust, kein freier Taschenplatz nötig. Stürzt der Server vor dem Speichern ab, bleibt nur die alte
+Stufe stehen, und der nächste Login holt den Wechsel nach. AzerothCore nutzt denselben Weg für Geschenkpapier.
+
+### Stufen statt Skalierung
+WoW kann Erbstücke über `ScalingStatDistribution` je Level skalieren. Das scheidet aus, weil eigene Verteilungen
+zusätzliche geänderte Client-DBCs bräuchten. Feste Stufen sind normale Items: frei wählbare Werte, richtige Tooltips ohne
+Sonderfälle, Wechsel der Rüstungsklasse bei 40 und eigene Optik je Levelbereich. Der Preis sind viele Einträge und Sprünge
+alle 5 Level.
+
+### ID-Schema
+`ID = 950000 + id_index x 1000 + index x 20 + Nummer der Stufe`
+
+- `id_index`: feste Nummer des Sets (`warrior_tank` = 0)
+- `index`: feste Nummer des Slots oder der Waffenart (Brust = 2, Einhandschwert = 9)
+- Nummer der Stufe: 0 = Stufe 1, 1 = Stufe 5, 2 = Stufe 10, … 16 = Stufe 80
+
+Beispiel: Brust, Stufe 40 von `warrior_tank` = 950000 + 0 + 40 + 8 = 950048.
+
+Die IDs stehen in den Charakter-Datenbanken der Spieler. Deshalb kommen sie aus festen Nummern in der YAML und nicht
+aus der Reihenfolge. Je Set ist Platz für 50 Slots, je Slot für 20 Stufen. Der Bereich ab 950000 liegt weit über allen
+Original-IDs. Der Generator bricht bei fremden Items in seinem Bereich ab.
+
+### Kalibrierung
+Die Werte folgen den Original-Erbstücken (`budget.reference: heirloom`, `power_factor: 1.0`), damit die Sets
+gleich stark sind und nicht stärker.
+
+- Schultern und Brust werden aus `ScalingStatDistribution.dbc` und `ScalingStatValues.dbc` berechnet, die übrigen Slots
+  über das Verhältnis der Slots bei blauen und grünen Items. Waffen nutzen die DPS-Spalten.
+- Das Budget eines Items ist nichtlinear (`stat_exponent: 1.7`): Viele verschiedene Werte ergeben zusammen mehr Punkte
+  als ein einzelner großer.
+- Höchstens 5 Werte je Item. Das ganze Set zusammen trifft die Gewichte aus der YAML.
+- **Kein Wert sinkt** von einer Stufe zur nächsten, auch wenn das Budget dafür leicht überzogen wird. Der Generator
+  bricht sonst ab.
+
+Die Einzelheiten zu Schild, abgeleiteten Waffen und Messwerten stehen in [PLAN.md](PLAN.md).
+
+### Tabelle item_dbc statt DBC-Datei
+Der Server braucht jedes Item auch in der `Item.dbc`. Statt die Datei zu ändern, füllt das Modul die Tabelle `item_dbc`,
+die der Server nach der Datei lädt. So reist alles in einem SQL mit, und ein Austausch der DBC-Dateien (z. B. beim neuen
+Extrahieren) zerstört nichts. Der Client kennt diese Tabelle nicht und braucht deshalb den MPQ-Patch.
+
+### Generieren und Freigeben getrennt
+Der Worldserver spielt `data/sql/db-world/` beim nächsten Start ungefragt ein. Deshalb schreibt der Generator nur nach
+`tools/output/`, und `release.py` zeigt zuerst den Unterschied.
+
+## Tabelle mod_custom_heirloom_tier
+
+| Spalte | Bedeutung |
+|---|---|
+| `entry` | Item-ID, Primärschlüssel |
+| `set_id` | `id_index` des Sets |
+| `slot` | `index` des Slots oder der Waffenart |
+| `tier_level` | Level, ab dem die Stufe gilt |
+
+Sie liegt in `acore_world` und entsteht komplett aus dem Modul-SQL. In der Charakter-Datenbank legt das Modul keine
+eigenen Tabellen an.
+
+## Selbsttest
+
+`.heirloom selftest` nimmt das erste Erbstück, dessen Rüstungsplatz am Charakter leer ist, und prüft:
+
+1. Test-Item der untersten Stufe erzeugen, anlegen und speichern
+2. Verzauberung +10 Ausdauer (ID 361) auftragen
+3. mit demselben Code wie beim Levelaufstieg auf die höchste Stufe umwandeln; Stärke, Beweglichkeit, Ausdauer,
+   Intelligenz, Willenskraft und Rüstung müssen genau denen der neuen Stufe entsprechen
+4. Verzauberung noch vorhanden und wirksam
+5. `item_instance` enthält den neuen Eintrag
+6. keine Duplikate: genau ein Item mit dieser GUID im Inventar, in der Datenbank keine alte und eine neue Stufe mehr
+7. Test-Item löschen; Zeile weg, Werte des Charakters wie vorher
+
+Alles läuft in einem Zug ab, andere Spieler oder Bots können nicht dazwischenkommen. Das Item wird ohne die Hooks fürs
+Erhalten und Anlegen angelegt, weil mod-transmog das Aussehen sonst dauerhaft in die Sammlung aufnimmt. Gespeichert wird
+nur das Test-Item, nicht das übrige Inventar.
+
+**Nicht abgedeckt:** die Auslöser (Levelaufstieg, Login, Post), das Speichern des ganzen Inventars, Waffen und Schilde,
+Wertungen wie Trefferwertung, das Lernen von Fertigkeiten und alles, was der Client anzeigt. Dafür gibt es den
+Testplan im Spiel in [PLAN.md](PLAN.md).

@@ -16,20 +16,11 @@
  */
 
 #include "HeirloomMgr.h"
-#include "Bag.h"
-#include "Chat.h"
 #include "Config.h"
-#include "DBCStores.h"
-#include "DatabaseEnv.h"
-#include "Item.h"
+#include "HeirloomCore.h"
 #include "Log.h"
-#include "Mail.h"
-#include "ObjectMgr.h"
-#include "Player.h"
-#include "SpellInfo.h"
-#include "SpellMgr.h"
+#include "StringFormat.h"
 #include "Timer.h"
-#include "WorldSession.h"
 #include <algorithm>
 
 HeirloomMgr* HeirloomMgr::instance()
@@ -58,9 +49,8 @@ void HeirloomMgr::LoadTiers()
     _tierByEntry.clear();
     _entriesBySlot.clear();
 
-    QueryResult result = WorldDatabase.Query("SELECT `entry`, `set_id`, `slot`, `tier_level` "
-        "FROM `mod_custom_heirloom_tier` ORDER BY `set_id`, `slot`, `tier_level`");
-    if (!result)
+    std::vector<HeirloomCore::TierRow> const rows = HeirloomCore::LoadTierRows();
+    if (rows.empty())
     {
         LOG_ERROR("module.customheirloom", "mod-custom-heirloom: table `mod_custom_heirloom_tier` is empty or missing, "
             "the module stays inactive.");
@@ -68,31 +58,27 @@ void HeirloomMgr::LoadTiers()
     }
 
     bool valid = true;
-    do
+    for (HeirloomCore::TierRow const& row : rows)
     {
-        Field* fields = result->Fetch();
-        uint32 entry = fields[0].Get<uint32>();
+        if (!HeirloomCore::HasItemTemplate(row.Entry))
+        {
+            LOG_ERROR("module.customheirloom", "mod-custom-heirloom: item {} has no `item_template` row.", row.Entry);
+            valid = false;
+        }
+
+        if (!HeirloomCore::HasItemDbc(row.Entry))
+        {
+            LOG_ERROR("module.customheirloom", "mod-custom-heirloom: item {} has no `item_dbc` row.", row.Entry);
+            valid = false;
+        }
 
         TierInfo info;
-        info.SetId = fields[1].Get<uint32>();
-        info.Slot = fields[2].Get<uint8>();
-        info.TierLevel = fields[3].Get<uint8>();
-
-        if (!sObjectMgr->GetItemTemplate(entry))
-        {
-            LOG_ERROR("module.customheirloom", "mod-custom-heirloom: item {} has no `item_template` row.", entry);
-            valid = false;
-        }
-
-        if (!sItemStore.LookupEntry(entry))
-        {
-            LOG_ERROR("module.customheirloom", "mod-custom-heirloom: item {} has no `item_dbc` row.", entry);
-            valid = false;
-        }
-
-        _entriesBySlot[MakeKey(info.SetId, info.Slot)].emplace_back(info.TierLevel, entry);
-        _tierByEntry.emplace(entry, info);
-    } while (result->NextRow());
+        info.SetId = row.SetId;
+        info.Slot = row.Slot;
+        info.TierLevel = row.TierLevel;
+        _entriesBySlot[MakeKey(info.SetId, info.Slot)].emplace_back(info.TierLevel, row.Entry);
+        _tierByEntry.emplace(row.Entry, info);
+    }
 
     if (!valid)
     {
@@ -126,74 +112,24 @@ uint32 HeirloomMgr::GetNewEntry(uint32 entry, uint8 level) const
     return itr->second;
 }
 
-// The item keeps its guid, so enchantments, gems, binding and everything else stored by guid stays untouched.
-// The core does the same when it wraps and unwraps gifts.
-void HeirloomMgr::Convert(Item* item, uint32 newEntry)
-{
-    uint32 const oldMaxDurability = item->GetUInt32Value(ITEM_FIELD_MAXDURABILITY);
-    uint32 const oldDurability = item->GetUInt32Value(ITEM_FIELD_DURABILITY);
-
-    item->SetEntry(newEntry);
-
-    uint32 const maxDurability = item->GetTemplate()->MaxDurability;
-    uint32 const durability = oldMaxDurability ? maxDurability * oldDurability / oldMaxDurability : maxDurability;
-    item->SetUInt32Value(ITEM_FIELD_MAXDURABILITY, maxDurability);
-    item->SetUInt32Value(ITEM_FIELD_DURABILITY, durability);
-}
-
 void HeirloomMgr::ConvertInventoryItem(Player* player, Item* item, uint32 newEntry) const
 {
     if (_debug)
-        LOG_INFO("module.customheirloom", "mod-custom-heirloom: {} ({}) level {}: item {} {} -> {} (bag {}, slot {})",
-            player->GetName(), player->GetGUID().ToString(), player->GetLevel(), item->GetGUID().ToString(),
-            item->GetEntry(), newEntry, item->GetBagSlot(), item->GetSlot());
+        LOG_INFO("module.customheirloom", "mod-custom-heirloom: {} level {}: item {} {} -> {} (bag {}, slot {})",
+            HeirloomCore::Describe(player), HeirloomCore::GetLevel(player), HeirloomCore::Describe(item),
+            HeirloomCore::GetEntry(item), newEntry, HeirloomCore::GetBagSlot(item), HeirloomCore::GetSlot(item));
 
-    // The old bonuses have to be removed while the item still has its old entry
-    bool const equipped = item->IsEquipped();
-    if (equipped)
-        player->_ApplyItemMods(item, item->GetSlot(), false);
-
-    Convert(item, newEntry);
-
-    if (equipped)
-    {
-        player->_ApplyItemMods(item, item->GetSlot(), true);
-        player->SetVisibleItemSlot(item->GetSlot(), item);
-    }
-
-    item->SetState(ITEM_CHANGED, player);
-
-    if (player->IsInWorld())
-        item->SendUpdateToPlayer(player);
-}
-
-template<typename Function>
-void HeirloomMgr::ForEachInventoryItem(Player* player, Function&& function)
-{
-    // Equipment, backpack, bank and the bag slots of both are contiguous and end where the buyback slots start
-    for (uint8 slot = EQUIPMENT_SLOT_START; slot < BUYBACK_SLOT_START; ++slot)
-    {
-        Item* item = player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
-        if (!item)
-            continue;
-
-        function(item);
-
-        if (Bag* bag = item->ToBag())
-            for (uint32 bagSlot = 0; bagSlot < bag->GetBagSize(); ++bagSlot)
-                if (Item* bagItem = bag->GetItemByPos(uint8(bagSlot)))
-                    function(bagItem);
-    }
+    HeirloomCore::ConvertInventoryItem(player, item, newEntry);
 }
 
 uint32 HeirloomMgr::UpdateInventory(Player* player) const
 {
-    uint8 const level = player->GetLevel();
+    uint8 const level = HeirloomCore::GetLevel(player);
     uint32 changed = 0;
 
-    ForEachInventoryItem(player, [&](Item* item)
+    HeirloomCore::ForEachInventoryItem(player, [&](Item* item)
     {
-        if (uint32 newEntry = GetNewEntry(item->GetEntry(), level))
+        if (uint32 newEntry = GetNewEntry(HeirloomCore::GetEntry(item), level))
         {
             ConvertInventoryItem(player, item, newEntry);
             ++changed;
@@ -205,69 +141,29 @@ uint32 HeirloomMgr::UpdateInventory(Player* player) const
 
 uint32 HeirloomMgr::UpdateMail(Player* player) const
 {
-    uint8 const level = player->GetLevel();
-    uint32 changed = 0;
+    uint8 const level = HeirloomCore::GetLevel(player);
 
-    CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
-    for (Mail* mail : player->GetMails())
+    return HeirloomCore::ConvertMailItems(player, [&](Item const* item, uint32 mailId)
     {
-        if (mail->state == MAIL_STATE_DELETED)
-            continue;
+        uint32 const entry = HeirloomCore::GetEntry(item);
+        uint32 const newEntry = GetNewEntry(entry, level);
+        if (newEntry && _debug)
+            LOG_INFO("module.customheirloom", "mod-custom-heirloom: {} level {}: item {} {} -> {} (mail {})",
+                HeirloomCore::Describe(player), level, HeirloomCore::Describe(item), entry, newEntry, mailId);
 
-        for (MailItemInfo& info : mail->items)
-        {
-            Item* item = player->GetMItem(info.item_guid);
-            if (!item)
-                continue;
-
-            uint32 newEntry = GetNewEntry(item->GetEntry(), level);
-            if (!newEntry)
-                continue;
-
-            if (_debug)
-                LOG_INFO("module.customheirloom", "mod-custom-heirloom: {} ({}) level {}: item {} {} -> {} (mail {})",
-                    player->GetName(), player->GetGUID().ToString(), level, item->GetGUID().ToString(),
-                    item->GetEntry(), newEntry, mail->messageID);
-
-            Convert(item, newEntry);
-            info.item_template = newEntry;
-
-            // Mailed items are outside the inventory save queue and may still carry the sender as owner in memory
-            item->SetOwnerGUID(player->GetGUID());
-            item->SetState(ITEM_CHANGED);
-            item->SaveToDB(trans);
-            ++changed;
-        }
-    }
-
-    if (changed)
-        CharacterDatabase.CommitTransaction(trans);
-
-    return changed;
+        return newEntry;
+    });
 }
 
 void HeirloomMgr::UpdatePlayer(Player* player)
 {
-    // Removing the old bonuses lowers the maximum for a moment and would cut current health and mana
-    bool const restore = player->IsAlive();
-    bool const fullHealth = player->IsFullHealth();
-    bool const fullMana = player->GetPower(POWER_MANA) == player->GetMaxPower(POWER_MANA);
-    uint32 const health = player->GetHealth();
-    uint32 const mana = player->GetPower(POWER_MANA);
+    HeirloomCore::Vitals const vitals = HeirloomCore::GetVitals(player);
 
     uint32 changed = UpdateInventory(player);
     if (changed)
     {
-        if (restore)
-        {
-            player->SetHealth(fullHealth ? player->GetMaxHealth() : std::min(health, player->GetMaxHealth()));
-            player->SetPower(POWER_MANA,
-                fullMana ? player->GetMaxPower(POWER_MANA) : std::min(mana, player->GetMaxPower(POWER_MANA)));
-        }
-
-        CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
-        player->SaveInventoryAndGoldToDB(trans);
-        CharacterDatabase.CommitTransaction(trans);
+        HeirloomCore::RestoreVitals(player, vitals);
+        HeirloomCore::SaveInventory(player);
     }
 
     if (_includeMail)
@@ -276,11 +172,9 @@ void HeirloomMgr::UpdatePlayer(Player* player)
     if (!changed || !_announce)
         return;
 
-    ChatHandler handler(player->GetSession());
-    if (player->GetSession()->GetSessionDbLocaleIndex() == LOCALE_deDE)
-        handler.PSendSysMessage("Erbstücke an Stufe {} angepasst: {}", player->GetLevel(), changed);
-    else
-        handler.PSendSysMessage("Heirlooms adjusted to level {}: {}", player->GetLevel(), changed);
+    uint8 const level = HeirloomCore::GetLevel(player);
+    HeirloomCore::SendMessage(player, Acore::StringFormat("Heirlooms adjusted to level {}: {}", level, changed),
+        Acore::StringFormat("Erbstücke an Stufe {} angepasst: {}", level, changed));
 }
 
 void HeirloomMgr::UpdateInventoryItem(Player* player, Item* item)
@@ -288,48 +182,157 @@ void HeirloomMgr::UpdateInventoryItem(Player* player, Item* item)
     if (!item)
         return;
 
-    if (uint32 newEntry = GetNewEntry(item->GetEntry(), player->GetLevel()))
+    if (uint32 newEntry = GetNewEntry(HeirloomCore::GetEntry(item), HeirloomCore::GetLevel(player)))
         ConvertInventoryItem(player, item, newEntry);
 }
 
 void HeirloomMgr::TeachWeaponSkill(Player* player, Item const* item) const
 {
-    if (!_teachWeaponSkill || !item || !_tierByEntry.contains(item->GetEntry()))
+    if (!_teachWeaponSkill || !item || !_tierByEntry.contains(HeirloomCore::GetEntry(item)))
         return;
 
-    ItemTemplate const* proto = item->GetTemplate();
-    if (!proto->IsWeapon() && (proto->Class != ITEM_CLASS_ARMOR || proto->SubClass != ITEM_SUBCLASS_ARMOR_SHIELD))
-        return;
-
-    if (!(proto->AllowableClass & player->getClassMask()))
-        return;
-
-    uint32 const skill = proto->GetSkill();
-    if (!skill || player->HasSkill(skill) || !GetSkillRaceClassInfo(skill, player->getRace(), player->getClass()))
-        return;
-
-    // Every weapon skill has exactly one proficiency spell. Learning it also adds the skill.
-    for (SkillLineAbilityEntry const* ability : GetSkillLineAbilitiesBySkillLine(skill))
-    {
-        if (ability->ClassMask && !(ability->ClassMask & player->getClassMask()))
-            continue;
-
-        SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(ability->Spell);
-        if (!spellInfo || !spellInfo->HasEffect(SPELL_EFFECT_PROFICIENCY))
-            continue;
-
-        player->learnSpell(spellInfo->Id);
-
-        if (_debug)
-            LOG_INFO("module.customheirloom", "mod-custom-heirloom: {} ({}) learned spell {} (skill {}) for item {}",
-                player->GetName(), player->GetGUID().ToString(), spellInfo->Id, skill, item->GetEntry());
-
-        return;
-    }
+    HeirloomCore::LearnedSkill const learned = HeirloomCore::LearnWeaponSkill(player, item);
+    if (learned.SpellId && _debug)
+        LOG_INFO("module.customheirloom", "mod-custom-heirloom: {} learned spell {} (skill {}) for item {}",
+            HeirloomCore::Describe(player), learned.SpellId, learned.SkillId, HeirloomCore::GetEntry(item));
 }
 
 void HeirloomMgr::TeachWeaponSkills(Player* player) const
 {
     if (_teachWeaponSkill)
-        ForEachInventoryItem(player, [&](Item* item) { TeachWeaponSkill(player, item); });
+        HeirloomCore::ForEachInventoryItem(player, [&](Item* item) { TeachWeaponSkill(player, item); });
+}
+
+std::vector<HeirloomMgr::CheckResult> HeirloomMgr::Check() const
+{
+    std::vector<CheckResult> results;
+    std::vector<HeirloomCore::TierRow> const rows = HeirloomCore::LoadTierRows();
+    results.push_back({ !rows.empty(),
+        Acore::StringFormat("Zuordnungstabelle mod_custom_heirloom_tier: {} Einträge", rows.size()) });
+    if (rows.empty())
+        return results;
+
+    auto const report = [&results](std::string const& table, std::vector<uint32> const& missing)
+    {
+        std::string text = table + (missing.empty() ? ": vollständig" :
+            Acore::StringFormat(": {} Einträge fehlen:", missing.size()));
+        for (std::size_t i = 0; i < std::min<std::size_t>(missing.size(), 5); ++i)
+            text += Acore::StringFormat(" {}", missing[i]);
+
+        if (missing.size() > 5)
+            text += " ...";
+
+        results.push_back({ missing.empty(), text });
+    };
+
+    std::vector<uint32> noTemplate;
+    std::vector<uint32> noDbc;
+    std::vector<uint32> notLoaded;
+    for (HeirloomCore::TierRow const& row : rows)
+    {
+        if (!HeirloomCore::HasItemTemplate(row.Entry))
+            noTemplate.push_back(row.Entry);
+
+        if (!HeirloomCore::HasItemDbc(row.Entry))
+            noDbc.push_back(row.Entry);
+
+        if (!_tierByEntry.contains(row.Entry))
+            notLoaded.push_back(row.Entry);
+    }
+
+    report("item_template (Datenbank)", HeirloomCore::FindTiersWithoutItemTemplateRow());
+    report("item_dbc (Datenbank)", HeirloomCore::FindTiersWithoutItemDbcRow());
+    report("item_template (im Server geladen)", noTemplate);
+    report("item_dbc (im Server geladen)", noDbc);
+    report("Zuordnungstabelle (im Server geladen)", notLoaded);
+    results.push_back({ IsActive(), IsActive() ? "Modul ist aktiv" : _enabled
+        ? "Modul ist inaktiv: Daten waren beim Serverstart ungültig, siehe Log"
+        : "Modul ist inaktiv: CustomHeirloom.Enable = 0" });
+    return results;
+}
+
+std::vector<HeirloomMgr::CheckResult> HeirloomMgr::SelfTest(Player* player) const
+{
+    if (!_tiersValid)
+        return { { false, "Daten ungültig, zuerst .heirloom check ausführen" } };
+
+    if (!HeirloomCore::CanSelfTest(player))
+        return { { false, "Nicht möglich: Der Charakter muss leben und außerhalb des Kampfes sein" } };
+
+    // The first slot with an empty equipment slot, so that the worn gear stays untouched
+    uint64 key = 0;
+    TierList const* tiers = nullptr;
+    for (auto const& [slotKey, list] : _entriesBySlot)
+    {
+        if (list.size() < 2 || (tiers && slotKey > key)
+            || !HeirloomCore::HasFreeArmorSlot(player, list.front().second))
+            continue;
+
+        key = slotKey;
+        tiers = &list;
+    }
+
+    if (!tiers)
+        return { { false, "Nicht möglich: Bitte ein Rüstungsteil ablegen (z. B. den Umhang) und erneut ausführen" } };
+
+    auto const [oldLevel, oldEntry] = tiers->front();
+    auto const [newLevel, newEntry] = tiers->back();
+
+    std::vector<CheckResult> results;
+    HeirloomCore::Vitals const vitals = HeirloomCore::GetVitals(player);
+    HeirloomCore::Bonuses const bonusesBefore = HeirloomCore::GetItemBonuses(player);
+    int32 const staminaBefore = HeirloomCore::GetEnchantmentStamina(player);
+    uint32 const oldStoredBefore = HeirloomCore::CountStoredItems(player, oldEntry);
+    uint32 const newStoredBefore = HeirloomCore::CountStoredItems(player, newEntry);
+
+    auto const bonusesMatch = [&](uint32 entry)
+    {
+        HeirloomCore::Bonuses expected = HeirloomCore::GetTemplateBonuses(entry);
+        for (std::size_t i = 0; i < expected.size(); ++i)
+            expected[i] += bonusesBefore[i];
+
+        return HeirloomCore::GetItemBonuses(player) == expected;
+    };
+
+    Item* item = HeirloomCore::EquipTestItem(player, oldEntry);
+    if (!item)
+        return { { false, Acore::StringFormat("Test-Item {} konnte nicht erzeugt werden", oldEntry) } };
+
+    uint32 const guid = HeirloomCore::GetGuidLow(item);
+    HeirloomCore::SaveTestItem(player, item);
+    results.push_back({ HeirloomCore::GetStoredEntry(guid) == oldEntry && bonusesMatch(oldEntry),
+        Acore::StringFormat("Test-Item {} (Stufe {}) erzeugt, angelegt und gespeichert", oldEntry, oldLevel) });
+
+    HeirloomCore::EnchantTestItem(player, item);
+    results.push_back({ HeirloomCore::HasTestEnchantment(item)
+        && HeirloomCore::GetEnchantmentStamina(player) == staminaBefore + HeirloomCore::TEST_ENCHANTMENT_STAMINA,
+        Acore::StringFormat("Test-Item verzaubert (+{} Ausdauer)", HeirloomCore::TEST_ENCHANTMENT_STAMINA) });
+
+    ConvertInventoryItem(player, item, newEntry);
+    results.push_back({ HeirloomCore::GetEntry(item) == newEntry && bonusesMatch(newEntry),
+        Acore::StringFormat("Auf {} (Stufe {}) umgewandelt, Werte der neuen Stufe sind angewendet", newEntry,
+            newLevel) });
+    results.push_back({ HeirloomCore::HasTestEnchantment(item)
+        && HeirloomCore::GetEnchantmentStamina(player) == staminaBefore + HeirloomCore::TEST_ENCHANTMENT_STAMINA,
+        "Verzauberung ist nach der Umwandlung noch da und wirkt" });
+
+    HeirloomCore::SaveTestItem(player, item);
+    uint32 const storedEntry = HeirloomCore::GetStoredEntry(guid);
+    results.push_back({ storedEntry == newEntry,
+        Acore::StringFormat("item_instance: Item {} hat den Eintrag {} (erwartet {})", guid, storedEntry, newEntry) });
+
+    uint32 owned = 0;
+    HeirloomCore::ForEachInventoryItem(player, [&](Item* other) { owned += HeirloomCore::GetGuidLow(other) == guid; });
+    uint32 const oldStored = HeirloomCore::CountStoredItems(player, oldEntry) - oldStoredBefore;
+    uint32 const newStored = HeirloomCore::CountStoredItems(player, newEntry) - newStoredBefore;
+    results.push_back({ owned == 1 && !oldStored && newStored == 1,
+        Acore::StringFormat("Keine Duplikate: {}x im Inventar, item_instance +{} alte und +{} neue Stufe "
+            "(erwartet 1, 0, 1)", owned, int32(oldStored), int32(newStored)) });
+
+    HeirloomCore::DestroyTestItem(player, item);
+    HeirloomCore::RestoreVitals(player, vitals);
+    results.push_back({ !HeirloomCore::GetStoredEntry(guid) && HeirloomCore::GetItemBonuses(player) == bonusesBefore
+        && HeirloomCore::GetEnchantmentStamina(player) == staminaBefore,
+        "Test-Item entfernt, Werte des Charakters wie vorher" });
+    return results;
 }
