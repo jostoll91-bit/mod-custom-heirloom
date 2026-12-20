@@ -251,13 +251,23 @@ std::vector<HeirloomMgr::CheckResult> HeirloomMgr::Check() const
     return results;
 }
 
-std::vector<HeirloomMgr::CheckResult> HeirloomMgr::SelfTest(Player* player) const
+void HeirloomMgr::Update()
 {
+    HeirloomCore::ProcessCommitCallbacks();
+}
+
+void HeirloomMgr::SelfTest(Player* player, SelfTestFunction const& finished)
+{
+    auto const refuse = [&](std::string const& reason) { finished(player, { { false, reason } }); };
+
     if (!_tiersValid)
-        return { { false, "Daten ungültig, zuerst .heirloom check ausführen" } };
+        return refuse("Daten ungültig, zuerst .heirloom check ausführen");
+
+    if (_selfTestRunning)
+        return refuse("Nicht möglich: Es läuft schon ein Selbsttest");
 
     if (!HeirloomCore::CanSelfTest(player))
-        return { { false, "Nicht möglich: Der Charakter muss leben und außerhalb des Kampfes sein" } };
+        return refuse("Nicht möglich: Der Charakter muss leben und außerhalb des Kampfes sein");
 
     // The first slot with an empty equipment slot, so that the worn gear stays untouched
     uint64 key = 0;
@@ -273,17 +283,16 @@ std::vector<HeirloomMgr::CheckResult> HeirloomMgr::SelfTest(Player* player) cons
     }
 
     if (!tiers)
-        return { { false, "Nicht möglich: Bitte ein Rüstungsteil ablegen (z. B. den Umhang) und erneut ausführen" } };
+        return refuse("Nicht möglich: Bitte ein Rüstungsteil ablegen (z. B. den Umhang) und erneut ausführen");
 
-    auto const [oldLevel, oldEntry] = tiers->front();
-    auto const [newLevel, newEntry] = tiers->back();
+    uint8 const oldLevel = tiers->front().first;
+    uint32 const oldEntry = tiers->front().second;
+    uint8 const newLevel = tiers->back().first;
+    uint32 const newEntry = tiers->back().second;
 
-    std::vector<CheckResult> results;
     HeirloomCore::Vitals const vitals = HeirloomCore::GetVitals(player);
     HeirloomCore::Bonuses const bonusesBefore = HeirloomCore::GetItemBonuses(player);
     int32 const staminaBefore = HeirloomCore::GetEnchantmentStamina(player);
-    uint32 const oldStoredBefore = HeirloomCore::CountStoredItems(player, oldEntry);
-    uint32 const newStoredBefore = HeirloomCore::CountStoredItems(player, newEntry);
 
     auto const bonusesMatch = [&](uint32 entry)
     {
@@ -296,43 +305,69 @@ std::vector<HeirloomMgr::CheckResult> HeirloomMgr::SelfTest(Player* player) cons
 
     Item* item = HeirloomCore::EquipTestItem(player, oldEntry);
     if (!item)
-        return { { false, Acore::StringFormat("Test-Item {} konnte nicht erzeugt werden", oldEntry) } };
+        return refuse(Acore::StringFormat("Test-Item {} konnte nicht erzeugt werden", oldEntry));
 
-    uint32 const guid = HeirloomCore::GetGuidLow(item);
-    HeirloomCore::SaveTestItem(player, item);
-    results.push_back({ HeirloomCore::GetStoredEntry(guid) == oldEntry && bonusesMatch(oldEntry),
-        Acore::StringFormat("Test-Item {} (Stufe {}) erzeugt, angelegt und gespeichert", oldEntry, oldLevel) });
+    std::vector<CheckResult> results;
+    uint32 const itemGuid = HeirloomCore::GetGuidLow(item);
+    results.push_back({ bonusesMatch(oldEntry),
+        Acore::StringFormat("Test-Item {} (Stufe {}) erzeugt und angelegt", oldEntry, oldLevel) });
+
+    // Saved before and after the conversion like a real item: first a new row, then an update of it
+    CharacterDatabaseTransaction const saving = HeirloomCore::BeginTransaction();
+    HeirloomCore::SaveTestItem(player, item, saving);
+
+    auto const enchanted = [&]()
+    {
+        return HeirloomCore::HasTestEnchantment(item)
+            && HeirloomCore::GetEnchantmentStamina(player) == staminaBefore + HeirloomCore::TEST_ENCHANTMENT_STAMINA;
+    };
 
     HeirloomCore::EnchantTestItem(player, item);
-    results.push_back({ HeirloomCore::HasTestEnchantment(item)
-        && HeirloomCore::GetEnchantmentStamina(player) == staminaBefore + HeirloomCore::TEST_ENCHANTMENT_STAMINA,
+    results.push_back({ enchanted(),
         Acore::StringFormat("Test-Item verzaubert (+{} Ausdauer)", HeirloomCore::TEST_ENCHANTMENT_STAMINA) });
 
     ConvertInventoryItem(player, item, newEntry);
     results.push_back({ HeirloomCore::GetEntry(item) == newEntry && bonusesMatch(newEntry),
         Acore::StringFormat("Auf {} (Stufe {}) umgewandelt, Werte der neuen Stufe sind angewendet", newEntry,
             newLevel) });
-    results.push_back({ HeirloomCore::HasTestEnchantment(item)
-        && HeirloomCore::GetEnchantmentStamina(player) == staminaBefore + HeirloomCore::TEST_ENCHANTMENT_STAMINA,
-        "Verzauberung ist nach der Umwandlung noch da und wirkt" });
-
-    HeirloomCore::SaveTestItem(player, item);
-    uint32 const storedEntry = HeirloomCore::GetStoredEntry(guid);
-    results.push_back({ storedEntry == newEntry,
-        Acore::StringFormat("item_instance: Item {} hat den Eintrag {} (erwartet {})", guid, storedEntry, newEntry) });
+    results.push_back({ enchanted(), "Verzauberung ist nach der Umwandlung noch da und wirkt" });
+    HeirloomCore::SaveTestItem(player, item, saving);
 
     uint32 owned = 0;
-    HeirloomCore::ForEachInventoryItem(player, [&](Item* other) { owned += HeirloomCore::GetGuidLow(other) == guid; });
-    uint32 const oldStored = HeirloomCore::CountStoredItems(player, oldEntry) - oldStoredBefore;
-    uint32 const newStored = HeirloomCore::CountStoredItems(player, newEntry) - newStoredBefore;
-    results.push_back({ owned == 1 && !oldStored && newStored == 1,
-        Acore::StringFormat("Keine Duplikate: {}x im Inventar, item_instance +{} alte und +{} neue Stufe "
-            "(erwartet 1, 0, 1)", owned, int32(oldStored), int32(newStored)) });
+    HeirloomCore::ForEachInventoryItem(player, [&](Item* other)
+    {
+        if (HeirloomCore::GetGuidLow(other) == itemGuid)
+            ++owned;
+    });
 
-    HeirloomCore::DestroyTestItem(player, item);
+    // Removed at once, so that the player cannot move, trade or mail it while the database works
+    CharacterDatabaseTransaction const deleting = HeirloomCore::BeginTransaction();
+    HeirloomCore::DestroyTestItem(player, item, deleting);
     HeirloomCore::RestoreVitals(player, vitals);
-    results.push_back({ !HeirloomCore::GetStoredEntry(guid) && HeirloomCore::GetItemBonuses(player) == bonusesBefore
+    results.push_back({ HeirloomCore::GetItemBonuses(player) == bonusesBefore
         && HeirloomCore::GetEnchantmentStamina(player) == staminaBefore,
-        "Test-Item entfernt, Werte des Charakters wie vorher" });
-    return results;
+        "Test-Item abgelegt, Werte des Charakters wie vorher" });
+
+    _selfTestRunning = true;
+    ObjectGuid const playerGuid = HeirloomCore::GetGuid(player);
+    HeirloomCore::CommitTransaction(saving, [=, this](bool saved) mutable
+    {
+        uint32 const storedEntry = HeirloomCore::GetStoredEntry(itemGuid);
+        results.push_back({ saved && storedEntry == newEntry,
+            Acore::StringFormat("item_instance: Item {} hat den Eintrag {} (erwartet {})", itemGuid, storedEntry,
+                newEntry) });
+
+        uint32 const rows = HeirloomCore::CountStoredItems(playerGuid, itemGuid, oldEntry, newEntry);
+        results.push_back({ owned == 1 && rows == 1,
+            Acore::StringFormat("Keine Duplikate: {}x im Inventar, {}x in item_instance (erwartet 1 und 1)", owned,
+                rows) });
+
+        HeirloomCore::CommitTransaction(deleting, [=, this](bool deleted) mutable
+        {
+            results.push_back({ deleted && !HeirloomCore::GetStoredEntry(itemGuid),
+                "Test-Item aus der Datenbank gelöscht" });
+            _selfTestRunning = false;
+            finished(HeirloomCore::FindPlayer(playerGuid), results);
+        });
+    });
 }

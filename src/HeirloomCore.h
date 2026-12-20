@@ -18,7 +18,9 @@
 #ifndef MOD_CUSTOM_HEIRLOOM_CORE_H
 #define MOD_CUSTOM_HEIRLOOM_CORE_H
 
+#include "DatabaseEnvFwd.h"
 #include "Define.h"
+#include "ObjectGuid.h"
 #include <array>
 #include <functional>
 #include <string>
@@ -60,8 +62,17 @@ public:
     using Bonuses = std::array<int32, 6>;
 
     using ItemFunction = std::function<void(Item* item)>;
+    using CommitFunction = std::function<void(bool success)>;
     // Returns the new entry of a mailed item or 0 to leave it alone
     using MailItemFunction = std::function<uint32(Item const* item, uint32 mailId)>;
+
+    // ---- Character database ----
+    // The save functions of the core use statements that only exist on the asynchronous connection. Running them with
+    // DirectCommitTransaction or DirectExecute crashes the server, so every write has to be queued.
+    static CharacterDatabaseTransaction BeginTransaction();
+    // Queues the transaction. The function runs in the world thread once it is committed or has failed.
+    static void CommitTransaction(CharacterDatabaseTransaction trans, CommitFunction afterCommit);
+    static void ProcessCommitCallbacks();
 
     // ---- World data ----
     static std::vector<TierRow> LoadTierRows();
@@ -72,6 +83,9 @@ public:
     static std::vector<uint32> FindTiersWithoutItemDbcRow();
 
     // ---- Player and item ----
+    [[nodiscard]] static ObjectGuid GetGuid(Player const* player);
+    // Null if the player has logged out
+    [[nodiscard]] static Player* FindPlayer(ObjectGuid guid);
     [[nodiscard]] static uint8 GetLevel(Player const* player);
     [[nodiscard]] static std::string Describe(Player const* player);
     [[nodiscard]] static std::string Describe(Item const* item);
@@ -109,10 +123,10 @@ public:
     [[nodiscard]] static bool HasTestEnchantment(Item const* item);
     // Stamina that the player gets from enchantments and auras. The test enchantment adds TEST_ENCHANTMENT_STAMINA.
     [[nodiscard]] static int32 GetEnchantmentStamina(Player const* player);
-    // Writes only this item, at once and past the save queue of the player.
-    static void SaveTestItem(Player* player, Item* item);
-    // Takes the item off and deletes it, also from the database. The item is invalid afterwards.
-    static void DestroyTestItem(Player* player, Item* item);
+    // Adds only this item to the transaction, past the save queue of the player.
+    static void SaveTestItem(Player* player, Item* item, CharacterDatabaseTransaction trans);
+    // Takes the item off, frees it and adds the deletion of its row to the transaction.
+    static void DestroyTestItem(Player* player, Item* item, CharacterDatabaseTransaction trans);
 
     [[nodiscard]] static uint32 GetGuidLow(Item const* item);
     // What the player gets from worn items, and what an item template gives
@@ -120,8 +134,9 @@ public:
     [[nodiscard]] static Bonuses GetTemplateBonuses(uint32 entry);
     // Reads item_instance: entry of the item, 0 if there is no such row
     static uint32 GetStoredEntry(uint32 guidLow);
-    // Number of rows in item_instance with this owner and entry
-    static uint32 CountStoredItems(Player const* player, uint32 entry);
+    // Rows in item_instance with this owner and one of the entries, from the given item guid on. A copy of the test
+    // item would have a higher guid, older items of the player do not count.
+    static uint32 CountStoredItems(ObjectGuid owner, uint32 firstGuidLow, uint32 entry, uint32 otherEntry);
 
     static constexpr int32 TEST_ENCHANTMENT_STAMINA = 10;
 };

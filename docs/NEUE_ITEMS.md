@@ -108,7 +108,7 @@ Gefällt etwas nicht: YAML ändern, Schritt 2 wiederholen.
 python3 -m pytest tools/tests
 ```
 
-Am Ende muss `25 passed` stehen. Die Tests prüfen immer alle Sets der YAML, auch die nicht freigegebenen.
+Am Ende muss `passed` ohne `failed` stehen. Die Tests prüfen immer alle Sets der YAML, auch die nicht freigegebenen.
 
 ### Schritt 5: Unterschied ansehen
 

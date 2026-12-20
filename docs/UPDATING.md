@@ -8,7 +8,8 @@
 | Commit | `020e207d73eb66a1b69abce654df262aba905259` |
 | Zweig | `Playerbot` aus `mod-playerbots/azerothcore-wotlk` (AzerothCore mit Playerbots) |
 | Build | erfolgreich |
-| `.heirloom check` / `.heirloom selftest` | noch offen |
+| `.heirloom check` | OK (7 von 7) |
+| `.heirloom selftest` | noch offen (erster Versuch: Absturz, behoben, siehe `CHANGELOG.md`) |
 
 Nach jedem Update diese Tabelle anpassen. Commit ermitteln: `git -C /root/azerothcore-wotlk rev-parse HEAD`
 
@@ -27,7 +28,8 @@ Am besten zuerst auf einer Kopie der VM durchführen, der Live-Server kommt zule
    `/root/azerothcore-wotlk`. `modules/mod-playerbots` hat ein eigenes Repository und muss zum Kern passen, also
    ebenfalls aktualisieren.
 4. [ ] **Bauen:** `./acore.sh compiler build`. Bei Fehlern: [Was tun, wenn der Build bricht](#was-tun-wenn-der-build-bricht).
-5. [ ] Nur bei Änderungen an Welt-Daten interessant: `python3 -m pytest tools/tests`. Der Generator rechnet mit Items
+5. [ ] **Tests:** `python3 -m pytest tools/tests`. Sie vergleichen auch die Datenbankzugriffe des Moduls mit den
+   Statement-Definitionen des neuen Kerns. Der Generator rechnet mit Items
    aus `acore_world`, nach einem Datenbank-Update können sich berechnete Werte leicht verschieben. Das ist ungefährlich,
    solange nichts neu freigegeben wird.
 6. [ ] Worldserver starten, im Log auf `>> Loaded … custom heirloom tiers` achten.
@@ -55,11 +57,12 @@ Pfade relativ zu `src/server/` im AzerothCore-Quellcode, Signaturen vom oben gen
 | `void PlayerScript::OnPlayerAfterTakeItemFromMail(Player* player, Item* item, uint32 count)` | `game/Handlers/MailHandler.cpp` | wie oben |
 | `void WorldScript::OnAfterConfigLoad(bool reload)` | `game/World/World.cpp` | `game/Scripting/ScriptDefines/WorldScript.h` |
 | `void WorldScript::OnBeforeWorldInitialized()` | `game/World/World.cpp` (nach dem Laden der Items) | wie oben |
+| `void WorldScript::OnUpdate(uint32 diff)` | `game/World/World.cpp` (jeder Durchlauf, für den Selbsttest) | wie oben |
 | `ChatCommandTable CommandScript::GetCommands() const` | `game/Chat/ChatCommands/ChatCommand.cpp` | `game/Scripting/ScriptDefines/CommandScript.h` |
 
 Jeder Spieler- und Welt-Hook ist zusätzlich mit seiner Konstante angemeldet (`PLAYERHOOK_ON_LEVEL_CHANGED`,
 `PLAYERHOOK_ON_LOGIN`, `PLAYERHOOK_ON_STORE_NEW_ITEM`, `PLAYERHOOK_ON_AFTER_TAKE_ITEM_FROM_MAIL`,
-`WORLDHOOK_ON_AFTER_CONFIG_LOAD`, `WORLDHOOK_ON_BEFORE_WORLD_INITIALIZED`).
+`WORLDHOOK_ON_AFTER_CONFIG_LOAD`, `WORLDHOOK_ON_BEFORE_WORLD_INITIALIZED`, `WORLDHOOK_ON_UPDATE`).
 
 Die Ladefunktion `Addmod_custom_heirloomScripts()` ruft der beim Bauen erzeugte `ModulesLoader.cpp` auf
 (Vorlage: `modules/ModulesLoader.cpp.in.cmake` im AzerothCore-Ordner).
@@ -108,7 +111,9 @@ Die Ladefunktion `Addmod_custom_heirloomScripts()` ruft der beim Bauen erzeugte 
 |---|---|
 | `ItemTemplate const* ObjectMgr::GetItemTemplate(uint32 entry)` | `game/Globals/ObjectMgr.h` |
 | `sItemStore` (`Item.dbc` und `item_dbc`) | `game/DataStores/DBCStores.h` |
-| `Query`, `BeginTransaction`, `CommitTransaction`, `DirectCommitTransaction` | `database/Database/DatabaseWorkerPool.h` |
+| `Query`, `BeginTransaction`, `CommitTransaction`, `AsyncCommitTransaction` | `database/Database/DatabaseWorkerPool.h` |
+| `TransactionCallback`, `AsyncCallbackProcessor` | `database/Database/Transaction.h`, `src/common/Utilities/AsyncCallbackProcessor.h` |
+| Zuordnung der Statements zu `CONNECTION_ASYNC` / `_SYNCH` / `_BOTH` | `database/Database/Implementation/CharacterDatabase.cpp` |
 
 **Nur Selbsttest**
 
@@ -134,6 +139,8 @@ Selbsttest:
 - `Item::SaveToDB` schreibt im Zustand `ITEM_CHANGED` auch den Eintrag (`CHAR_UPD_ITEM_INSTANCE` in
   `database/Database/Implementation/CharacterDatabase.cpp`).
 - `Item::SaveToDB` im Zustand `ITEM_REMOVED` löscht die Zeile und gibt das Objekt frei.
+- Die Speicherfunktionen nutzen Statements, die nur asynchron vorbereitet sind. Synchron ausgeführt stürzt der Server ab,
+  siehe [Datenbankzugriffe](ARCHITECTURE.md#datenbankzugriffe).
 
 ### Tabellen
 

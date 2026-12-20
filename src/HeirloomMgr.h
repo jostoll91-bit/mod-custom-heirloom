@@ -19,6 +19,7 @@
 #define MOD_CUSTOM_HEIRLOOM_MGR_H
 
 #include "Define.h"
+#include <functional>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -36,6 +37,9 @@ public:
         bool Ok = false;
         std::string Text;
     };
+
+    // The player is null if the character has logged out in the meantime
+    using SelfTestFunction = std::function<void(Player* player, std::vector<CheckResult> const& results)>;
 
     static HeirloomMgr* instance();
 
@@ -64,8 +68,12 @@ public:
     // Compares the tier table with item_template and item_dbc, in the database and as loaded. Changes nothing.
     [[nodiscard]] std::vector<CheckResult> Check() const;
 
-    // Creates, enchants, converts and deletes a test item on the player. Needs one empty armor slot.
-    [[nodiscard]] std::vector<CheckResult> SelfTest(Player* player) const;
+    // Creates, enchants, converts and deletes a test item on the player. Needs one empty armor slot. The item is gone
+    // when this returns, the results follow once the database has saved and deleted it.
+    void SelfTest(Player* player, SelfTestFunction const& finished);
+
+    // Runs what waits for the database. Has to be called with every world update.
+    void Update();
 
 private:
     struct TierInfo
@@ -98,6 +106,7 @@ private:
     bool _teachWeaponSkill = false;
     bool _debug = false;
     bool _tiersValid = false;
+    bool _selfTestRunning = false;
 
     std::unordered_map<uint32 /*entry*/, TierInfo> _tierByEntry;
     std::unordered_map<uint64 /*set and slot*/, TierList> _entriesBySlot;

@@ -46,7 +46,11 @@ Vor Änderungen lesen und nach Änderungen aktuell halten:
 
 - Aufrufe interner Kern-Funktionen (Item, Player, Mail, Datenbank, DBC-Stores) gehören nur in `src/HeirloomCore.cpp`.
   Neue Aufrufe und Hooks in die Tabellen von `docs/UPDATING.md` eintragen.
-- Nach Änderungen am Generator oder an `sets.yaml`: `python3 -m pytest tools/tests` (rund 1 Minute).
+- Datenbank: schreiben nur über Transaktionen mit `CommitTransaction`/`AsyncCommitTransaction`, nie
+  `DirectCommitTransaction` oder `DirectExecute` (Serverabsturz). Regeln in `docs/ARCHITECTURE.md`, Abschnitt
+  Datenbankzugriffe.
+- Befehle, die einen Charakter brauchen, holen ihn über `GetPlayerOrRefuse`.
+- Nach Änderungen am Generator, an `sets.yaml` oder am C++-Code: `python3 -m pytest tools/tests` (rund 1 Minute).
 - `generate.py` immer mit allen freigegebenen Sets aufrufen (`--set`), sonst fehlen sie in SQL und Patch.
 - Item-Namen: Der englische Name (`name_en` + `slot_names_en` aus `tools/sets.yaml`) kommt nach `item_template.name`,
   der deutsche (`name_de` + `slot_names_de`) nach `item_template_locale` mit `locale` = `'deDE'`.

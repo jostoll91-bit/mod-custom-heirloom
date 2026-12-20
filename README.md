@@ -81,12 +81,13 @@ Parierchance, Blocken bis auf 0 %. Für vorhandene Charaktere hilft einmalig `.m
 
 ## GM-Befehle
 
-Beide Befehle brauchen GM-Level 3 und melden je Prüfpunkt **OK** oder **FEHLER**.
+Beide Befehle brauchen GM-Level 3. `selftest` geht nur im Spiel, die Serverkonsole antwortet „Nur im Spiel verwendbar“.
+Sie melden je Prüfpunkt **OK** oder **FEHLER**.
 
 | Befehl | Wirkung |
 |---|---|
 | `.heirloom check` | Ändert nichts. Prüft, ob jeder Eintrag der Zuordnungstabelle in `item_template` und `item_dbc` steht, in der Datenbank und im laufenden Server, und ob das Modul aktiv ist. Geht auch in der Serverkonsole (ohne Punkt: `heirloom check`). |
-| `.heirloom selftest` | Testet die Umwandlung am eigenen Charakter mit einem Test-Item und entfernt es danach wieder. |
+| `.heirloom selftest` | Testet die Umwandlung am eigenen Charakter mit einem Test-Item und entfernt es danach wieder. Das Ergebnis erscheint, sobald die Datenbank gespeichert hat. |
 
 Der Selbsttest braucht **einen leeren Rüstungsplatz**, zu dem es ein Erbstück gibt (z. B. Umhang ablegen). Eigene Items
 fasst er nicht an. Der Charakter muss leben und außerhalb des Kampfes sein, Klasse und Level sind egal. Den genauen

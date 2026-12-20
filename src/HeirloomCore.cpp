@@ -16,12 +16,14 @@
  */
 
 #include "HeirloomCore.h"
+#include "AsyncCallbackProcessor.h"
 #include "Bag.h"
 #include "Chat.h"
 #include "DBCStores.h"
 #include "DatabaseEnv.h"
 #include "Item.h"
 #include "Mail.h"
+#include "ObjectAccessor.h"
 #include "ObjectMgr.h"
 #include "Player.h"
 #include "SpellInfo.h"
@@ -30,11 +32,14 @@
 #include "WorldSession.h"
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace
 {
     // SpellItemEnchantment.dbc: "+10 Stamina", no level, skill or condition
     constexpr uint32 TEST_ENCHANTMENT = 361;
+
+    AsyncCallbackProcessor<TransactionCallback> commitCallbacks;
 
     // The item keeps its guid, so enchantments, gems, binding and everything else stored by guid stays untouched.
     // The core does the same when it wraps and unwraps gifts.
@@ -63,6 +68,21 @@ namespace
 
         return entries;
     }
+}
+
+CharacterDatabaseTransaction HeirloomCore::BeginTransaction()
+{
+    return CharacterDatabase.BeginTransaction();
+}
+
+void HeirloomCore::CommitTransaction(CharacterDatabaseTransaction trans, CommitFunction afterCommit)
+{
+    commitCallbacks.AddCallback(CharacterDatabase.AsyncCommitTransaction(trans)).AfterComplete(std::move(afterCommit));
+}
+
+void HeirloomCore::ProcessCommitCallbacks()
+{
+    commitCallbacks.ProcessReadyCallbacks();
 }
 
 std::vector<HeirloomCore::TierRow> HeirloomCore::LoadTierRows()
@@ -107,6 +127,16 @@ std::vector<uint32> HeirloomCore::FindTiersWithoutItemDbcRow()
 {
     return ReadEntries(WorldDatabase.Query("SELECT t.`entry` FROM `mod_custom_heirloom_tier` t "
         "LEFT JOIN `item_dbc` i ON i.`ID` = t.`entry` WHERE i.`ID` IS NULL ORDER BY t.`entry`"));
+}
+
+ObjectGuid HeirloomCore::GetGuid(Player const* player)
+{
+    return player->GetGUID();
+}
+
+Player* HeirloomCore::FindPlayer(ObjectGuid guid)
+{
+    return ObjectAccessor::FindConnectedPlayer(guid);
 }
 
 uint8 HeirloomCore::GetLevel(Player const* player)
@@ -330,26 +360,23 @@ int32 HeirloomCore::GetEnchantmentStamina(Player const* player)
     return int32(std::lround(player->GetFlatModifierValue(UNIT_MOD_STAT_STAMINA, TOTAL_VALUE)));
 }
 
-void HeirloomCore::SaveTestItem(Player* player, Item* item)
+void HeirloomCore::SaveTestItem(Player* player, Item* item, CharacterDatabaseTransaction trans)
 {
     // Item::SaveToDB marks the item as not queued, a pointer left in the queue would dangle later
     item->RemoveFromUpdateQueueOf(player);
-
-    CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
     item->SaveToDB(trans);
-    CharacterDatabase.DirectCommitTransaction(trans);
 }
 
-void HeirloomCore::DestroyTestItem(Player* player, Item* item)
+void HeirloomCore::DestroyTestItem(Player* player, Item* item, CharacterDatabaseTransaction trans)
 {
     // A new item that was never saved would already be freed by DestroyItem
     if (item->GetState() == ITEM_NEW)
-        SaveTestItem(player, item);
+        SaveTestItem(player, item, trans);
 
     player->DestroyItem(item->GetBagSlot(), item->GetSlot(), true);
 
     // Saving a removed item deletes its row and frees it
-    SaveTestItem(player, item);
+    SaveTestItem(player, item, trans);
 }
 
 uint32 HeirloomCore::GetGuidLow(Item const* item)
@@ -392,9 +419,10 @@ uint32 HeirloomCore::GetStoredEntry(uint32 guidLow)
     return result ? result->Fetch()[0].Get<uint32>() : 0;
 }
 
-uint32 HeirloomCore::CountStoredItems(Player const* player, uint32 entry)
+uint32 HeirloomCore::CountStoredItems(ObjectGuid owner, uint32 firstGuidLow, uint32 entry, uint32 otherEntry)
 {
     QueryResult result = CharacterDatabase.Query("SELECT COUNT(*) FROM `item_instance` "
-        "WHERE `owner_guid` = {} AND `itemEntry` = {}", player->GetGUID().GetCounter(), entry);
+        "WHERE `owner_guid` = {} AND `guid` >= {} AND `itemEntry` IN ({}, {})", owner.GetCounter(), firstGuidLow, entry,
+        otherEntry);
     return result ? uint32(result->Fetch()[0].Get<uint64>()) : 0;
 }

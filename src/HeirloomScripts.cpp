@@ -18,6 +18,8 @@
 #include "Chat.h"
 #include "CommandScript.h"
 #include "HeirloomMgr.h"
+#include "Log.h"
+#include "Player.h"
 #include "PlayerScript.h"
 #include "WorldScript.h"
 #include <algorithm>
@@ -30,7 +32,8 @@ public:
     CustomHeirloomWorldScript() : WorldScript("CustomHeirloomWorldScript",
     {
         WORLDHOOK_ON_AFTER_CONFIG_LOAD,
-        WORLDHOOK_ON_BEFORE_WORLD_INITIALIZED
+        WORLDHOOK_ON_BEFORE_WORLD_INITIALIZED,
+        WORLDHOOK_ON_UPDATE
     }) { }
 
     void OnAfterConfigLoad(bool /*reload*/) override
@@ -41,6 +44,11 @@ public:
     void OnBeforeWorldInitialized() override
     {
         sHeirloomMgr->LoadTiers();
+    }
+
+    void OnUpdate(uint32 /*diff*/) override
+    {
+        sHeirloomMgr->Update();
     }
 };
 
@@ -102,7 +110,8 @@ public:
         static ChatCommandTable heirloomCommandTable =
         {
             { "check",    HandleCheckCommand,    SEC_ADMINISTRATOR, Console::Yes },
-            { "selftest", HandleSelfTestCommand, SEC_ADMINISTRATOR, Console::No }
+            // Console::Yes only to answer there with a clear message instead of "unknown command"
+            { "selftest", HandleSelfTestCommand, SEC_ADMINISTRATOR, Console::Yes }
         };
 
         static ChatCommandTable commandTable =
@@ -113,6 +122,16 @@ public:
     }
 
 private:
+    // Every command that needs a character has to get it from here. Null in the console, the message is then sent.
+    static Player* GetPlayerOrRefuse(ChatHandler* handler)
+    {
+        Player* player = handler->IsConsole() ? nullptr : handler->GetPlayer();
+        if (!player)
+            handler->SendErrorMessage("Nur im Spiel verwendbar");
+
+        return player;
+    }
+
     static bool HandleCheckCommand(ChatHandler* handler)
     {
         Report(handler, "Erbstück-Prüfung", sHeirloomMgr->Check());
@@ -121,7 +140,23 @@ private:
 
     static bool HandleSelfTestCommand(ChatHandler* handler)
     {
-        Report(handler, "Erbstück-Selbsttest", sHeirloomMgr->SelfTest(handler->GetPlayer()));
+        Player* player = GetPlayerOrRefuse(handler);
+        if (!player)
+            return false;
+
+        sHeirloomMgr->SelfTest(player, [](Player* tester, std::vector<HeirloomMgr::CheckResult> const& results)
+        {
+            if (tester)
+            {
+                ChatHandler answer(tester->GetSession());
+                Report(&answer, "Erbstück-Selbsttest", results);
+                return;
+            }
+
+            for (HeirloomMgr::CheckResult const& result : results)
+                LOG_INFO("module.customheirloom", "mod-custom-heirloom: self test: {}: {}",
+                    result.Ok ? "OK" : "FEHLER", result.Text);
+        });
         return true;
     }
 

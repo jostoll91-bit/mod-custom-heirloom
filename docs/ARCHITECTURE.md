@@ -118,19 +118,53 @@ eigenen Tabellen an.
 
 `.heirloom selftest` nimmt das erste Erbstück, dessen Rüstungsplatz am Charakter leer ist, und prüft:
 
-1. Test-Item der untersten Stufe erzeugen, anlegen und speichern
+1. Test-Item der untersten Stufe erzeugen und anlegen
 2. Verzauberung +10 Ausdauer (ID 361) auftragen
 3. mit demselben Code wie beim Levelaufstieg auf die höchste Stufe umwandeln; Stärke, Beweglichkeit, Ausdauer,
    Intelligenz, Willenskraft und Rüstung müssen genau denen der neuen Stufe entsprechen
 4. Verzauberung noch vorhanden und wirksam
-5. `item_instance` enthält den neuen Eintrag
-6. keine Duplikate: genau ein Item mit dieser GUID im Inventar, in der Datenbank keine alte und eine neue Stufe mehr
-7. Test-Item löschen; Zeile weg, Werte des Charakters wie vorher
+5. Test-Item abgelegt, Werte des Charakters wie vorher
+6. `item_instance` enthält den neuen Eintrag
+7. keine Duplikate: genau ein Item mit dieser GUID im Inventar, in der Datenbank genau eine neue Zeile
+8. Test-Item aus der Datenbank gelöscht
 
-Alles läuft in einem Zug ab, andere Spieler oder Bots können nicht dazwischenkommen. Das Item wird ohne die Hooks fürs
-Erhalten und Anlegen angelegt, weil mod-transmog das Aussehen sonst dauerhaft in die Sammlung aufnimmt. Gespeichert wird
-nur das Test-Item, nicht das übrige Inventar.
+Die Schritte 1 bis 5 laufen in einem Zug ab, danach ist das Item schon wieder vom Charakter verschwunden. Niemand kann
+es also verschieben, handeln oder verschicken. Gespeichert wird im Hintergrund, erst nach der Bestätigung der Datenbank
+folgen die Schritte 6 bis 8 und die Meldung im Chat. Das dauert meist nur einen Augenblick. Loggt der Charakter vorher
+aus, wird trotzdem aufgeräumt, und das Ergebnis steht im Log.
+
+Das Item wird ohne die Hooks fürs Erhalten und Anlegen angelegt, weil mod-transmog das Aussehen sonst dauerhaft in die
+Sammlung aufnimmt. Gespeichert wird nur das Test-Item, nicht das übrige Inventar.
 
 **Nicht abgedeckt:** die Auslöser (Levelaufstieg, Login, Post), das Speichern des ganzen Inventars, Waffen und Schilde,
 Wertungen wie Trefferwertung, das Lernen von Fertigkeiten und alles, was der Client anzeigt. Dafür gibt es den
 Testplan im Spiel in [PLAN.md](PLAN.md).
+
+## Datenbankzugriffe
+
+Der Kern hat je Datenbank getrennte Verbindungen für asynchrone und synchrone Zugriffe. Jedes vorbereitete Statement ist
+fest einer davon (oder beiden) zugeordnet: `CONNECTION_ASYNC`, `CONNECTION_SYNCH`, `CONNECTION_BOTH`. Auf der falschen
+Verbindung **stürzt der Server ab** (`ASSERT` in `MySQLConnection::Execute`), der Compiler merkt davon nichts.
+
+Regeln für `HeirloomCore.cpp`:
+
+- **Schreiben** nur in einer Transaktion mit `CommitTransaction` oder `AsyncCommitTransaction`. Nie
+  `DirectCommitTransaction` oder `DirectExecute`: Die Speicherfunktionen des Kerns (`Item::SaveToDB`,
+  `Player::SaveInventoryAndGoldToDB`) nutzen Statements, die nur asynchron vorbereitet sind.
+- **Lesen** mit `Query("SELECT …")` als einfacher Text, das braucht keine Vorbereitung.
+- Wer das Ergebnis eines Schreibvorgangs lesen will, muss auf die Bestätigung warten
+  (`HeirloomCore::CommitTransaction` mit Callback).
+
+| Stelle | Zugriff | Statement | Verbindung |
+|---|---|---|---|
+| `LoadTierRows` (Start, `check`) | lesen, world | einfacher Text | synchron |
+| `FindTiersWithoutItemTemplateRow`, `…ItemDbcRow` (`check`) | lesen, world | einfacher Text | synchron |
+| `SaveInventory` (Level-Änderung, Login) | schreiben, characters | Inventar, Items und Gold des Kerns, u. a. `CHAR_REP_INVENTORY_ITEM`, `CHAR_REP_ITEM_INSTANCE`, `CHAR_UPD_ITEM_INSTANCE`, `CHAR_UDP_CHAR_MONEY` (alle `ASYNC`) | asynchron |
+| `ConvertMailItems` (Level-Änderung, Login) | schreiben, characters | `CHAR_UPD_ITEM_INSTANCE` (`ASYNC`) | asynchron |
+| `SaveTestItem` (`selftest`) | schreiben, characters | `CHAR_REP_ITEM_INSTANCE`, `CHAR_UPD_ITEM_INSTANCE` (`ASYNC`) | asynchron |
+| `DestroyTestItem` (`selftest`) | schreiben, characters | `CHAR_DEL_ITEM_INSTANCE` (`ASYNC`) | asynchron |
+| `GetStoredEntry`, `CountStoredItems` (`selftest`) | lesen, characters | einfacher Text | synchron |
+
+Die Hooks greifen nicht selbst auf die Datenbank zu. Umwandeln beim Erhalt und das Lernen von Fertigkeiten ändern nur den
+Speicher, geschrieben wird beim nächsten regulären Speichern des Kerns. `tools/tests/test_database_access.py` prüft den
+Quelltext des Moduls gegen die Statement-Definitionen im Kern.
