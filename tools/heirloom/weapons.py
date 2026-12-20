@@ -7,7 +7,8 @@ import re
 import struct
 from collections import namedtuple
 
-from .calibrate import GREEN, IDS_PER_SET, IDS_PER_SLOT, STAT_COLUMNS, STAT_NAME, Calibrator, make_reference
+from .calibrate import (ARMOR_SUBCLASS, GREEN, IDS_PER_SET, IDS_PER_SLOT, STAT_COLUMNS, STAT_NAME, Calibrator,
+                        make_reference)
 from .stats import build_stats, fixed_stats, norm
 
 CLASS_WEAPON, CLASS_ARMOR = 2, 4
@@ -15,6 +16,8 @@ SHIELD = 6
 EPIC = 4
 CANDIDATES = 5
 TWO_HAND = 17
+# Field of a shield -> field of the chest it follows. A chest has no block, its budget grows most like it.
+CHEST_FIELD = {"armor": "armor", "block": "budget", "budget": "budget"}
 ONE_HAND = (13, 21, 22)                 # either hand, main hand, off hand: same weapons, same models
 TWO_HAND_SPREAD, SPREAD = 0.2, 0.3      # like Player::_ApplyWeaponDamage
 UNUSABLE_NAME = re.compile(r"\b(test|deprecated|dep|old|monster|npc|ph|unused|placeholder)\b|[\[\]_]", re.I)
@@ -43,7 +46,14 @@ def read_models(path):
 
 
 def load_weapons(db, config, models):
-    """References (green and blue) and possible looks (blue and epic) of every weapon type."""
+    """References (green and blue) and possible looks of every weapon type.
+
+    Looks are blue and epic items, and all items that sets.yaml names itself."""
+    named = {entry for weapons in config["set_weapons"].values()
+             for choice in weapons.get("items", {}).values() for entry in choice.values()}
+    named.update(entry for weapons in config["set_weapons"].values()
+                 for choice in weapons.get("candidates", {}).values() for entries in choice.values()
+                 for entry in entries)
     blue = config["budget"]["reference_quality"]
     types = config["weapon_types"]
     names = {(d["class"], d["subclass"], d["inventory_type"]): name for name, d in types.items()}
@@ -56,18 +66,20 @@ def load_weapons(db, config, models):
         "displayid, itemset, Material, sheath, RandomProperty, RandomSuffix, spellid_1, "
         f"ROUND(ArmorDamageModifier) AS bonus_armor, {STAT_COLUMNS} FROM item_template "
         f"WHERE (class, subclass, InventoryType) IN ({', '.join(map(str, look_names))}) "
-        f"AND Quality IN ({GREEN}, {blue}, {EPIC}) AND RequiredLevel > 0 ORDER BY entry")
+        f"AND (Quality IN ({GREEN}, {blue}, {EPIC}) AND RequiredLevel > 0 "
+        f"OR entry IN ({', '.join(map(str, sorted(named) or [0]))})) ORDER BY entry")
     references, looks = [], {name: [] for name in types}
     for row in rows:
         item_name = row.pop("name")
         values = {key: int(value) for key, value in row.items()}
         kind = values["class"], values["subclass"], values["InventoryType"]
-        if kind in names and values["Quality"] in (GREEN, blue):
+        if kind in names and values["Quality"] in (GREEN, blue) and values["RequiredLevel"] > 0:
             reference = make_reference(values, names[kind], config["budget"])
             # Weapon budgets come from the original heirlooms and must not mix with those of shields and held items
             references.append(reference if values["class"] == CLASS_ARMOR
                               else reference._replace(budget=None, armor=None))
-        if values["Quality"] == GREEN or values["Material"] <= 0 or UNUSABLE_NAME.search(item_name):
+        if values["entry"] not in named and (
+                values["Quality"] == GREEN or values["Material"] <= 0 or UNUSABLE_NAME.search(item_name)):
             continue
         model = models.get(values["displayid"], "")
         stats = {STAT_NAME.get(values[f"stat_type{i}"]) for i in range(1, 11) if values[f"stat_value{i}"] > 0}
@@ -131,7 +143,8 @@ def dps_of(item):
     return (item["dmg_min"] + item["dmg_max"]) / 2 / (item["delay"] / 1000)
 
 
-def build_weapons(config, set_name, calibrator, originals, looks, tiers):
+def build_weapons(config, set_name, calibrator, originals, looks, tiers, chest_kind):
+    """chest_kind is the armor class at the maximum level and the main stat type of the fitting original heirlooms."""
     settings, budget = config["global"], config["budget"]
     definition, weapons = config["sets"][set_name], config["set_weapons"][set_name]
     player_class = config["classes"][definition["class"]]
@@ -139,6 +152,8 @@ def build_weapons(config, set_name, calibrator, originals, looks, tiers):
     active = [tier for tier in tiers if tier >= player_class["start_level"]]
     secondaries = split_secondaries(config, set_name)
     starts = [look["from"] for look in definition["looks"]]
+    chest_subclasses = {tier: ARMOR_SUBCLASS[[entry["type"] for entry in player_class["armor"] if entry["from"] <= max(
+        tier, player_class["start_level"])][-1]] for tier in tiers}
     items, candidates = [], {}
 
     for weapon in weapons["types"]:
@@ -156,7 +171,12 @@ def build_weapons(config, set_name, calibrator, originals, looks, tiers):
         else:
             delay = 0
             for field in ("budget", *(("armor", "block") if shield else ())):
-                curves[field] = dict(zip(tiers, calibrator.curve(field, weapon, subclasses)))
+                if shield and budget["reference"] == "heirloom":
+                    points = calibrator.chest_ratio_curve(field, weapon, kind["subclass"], CHEST_FIELD[field],
+                                                          chest_subclasses, *chest_kind)
+                else:
+                    points = calibrator.curve(field, weapon, subclasses)
+                curves[field] = dict(zip(tiers, points))
             budgets = {tier: point.value for tier, point in curves["budget"].items()}
         # One point is the least an item can have
         budgets = {tier: max(1.0, value * factor) for tier, value in budgets.items()}
@@ -167,7 +187,12 @@ def build_weapons(config, set_name, calibrator, originals, looks, tiers):
         chosen = {}
         for i, start in enumerate(starts):
             last = starts[i + 1] - 1 if i + 1 < len(starts) else settings["max_level"]
-            candidates[weapon, start] = suggest_looks(
+            picked = weapons.get("candidates", {}).get(start, {}).get(weapon)
+            by_entry = {look.entry: look for look in looks[weapon]}
+            missing = sorted(set(picked or []) - set(by_entry))
+            if missing:
+                raise SystemExit(f"{set_name}: keine passende Optik für {weapon}: {missing}")
+            candidates[weapon, start] = [by_entry[entry] for entry in picked] if picked else suggest_looks(
                 looks[weapon], definition["weights"], weapons["theme"], start, last)
             wanted = weapons.get("items", {}).get(start, {}).get(weapon)
             fitting = [look for look in looks[weapon] if look.entry == wanted] if wanted else candidates[weapon, start]

@@ -166,6 +166,23 @@ class Calibrator:
             points.append(Point(sum(values) / len(values), "Original" if own else "Slot-Verhältnis", 0))
         return self._monotonic(points)
 
+    def chest_ratio_curve(self, field, slot, subclass, chest_field, chest_subclasses, kind, stat_type):
+        """Curve of the original heirloom chest x the ratio slot/chest of blue (or scaled green) items.
+
+        Measured on every tier, then the median is used for all of them: so no step between two tiers is larger than
+        that of the original chest. chest_subclasses maps a tier to the armor subclass of the set."""
+        ratios = []
+        for tier in self._tiers:
+            ours = self._measure(field, tier, slot, subclass)
+            chest = self._measure(chest_field, tier, "chest", chest_subclasses[tier])
+            if ours and chest:
+                ratios.append(ours.value / chest.value)
+        if not ratios:
+            raise SystemExit(f"Kein Verhältnis {slot}/chest für {field} messbar")
+        ratio = median(ratios)
+        return [Point(point.value * ratio, f"Original-Brust x {ratio:.3f}", len(ratios))
+                for point in self.heirloom_curve(chest_field, "chest", kind, stat_type)]
+
     def _from_other_slots(self, field, slot, subclass, points):
         """Tiers outside the measured range, e.g. there are no low level helmets at all.
 

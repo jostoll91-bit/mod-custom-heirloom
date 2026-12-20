@@ -281,7 +281,8 @@ sets:
 #              Art (Vermerk "abgeleitet" im Bericht).
 #  delay     = Tempo in ms, nur nötig, wenn es vom reference-Item abweicht. Gilt für alle Stufen.
 #  dps       = andere DPS-Spalte aus ScalingStatValues als beim reference-Item
-#  Schild und Nebenhand haben kein Original. Sie werden an blauen und grünen Items gemessen, deshalb kein reference.
+#  Schild und Nebenhand haben kein Original. Deshalb kein reference: Der Schild folgt der
+#  Original-Erbstück-Brust (Verhältnis Schild/Brust bei blauen Items), die Nebenhand blauen und grünen Items.
 #  model     = Anfang des Modellnamens in ItemDisplayInfo.dbc, filtert artfremde Optiken aus
 #  sheath    = Position der weggesteckten Waffe (SheatheType)
 # ---------------------------------------------------------------------
@@ -320,13 +321,17 @@ weapon_types:
 #  Waffen je Set
 #  types = Waffenarten. Ein Schild oder eine Nebenhand bekommt zuerst seine Sekundärwerte, die Waffe die übrigen.
 #  theme = Stichworte (Wortanfänge in englischen Item-Namen) für die Optik-Vorschläge
+#  candidates = von Hand gewählte Optik-Vorschläge statt der automatischen: { <from>: { <Waffenart>: [<IDs>] } }
 #  items = gewählte Optik je looks-Bereich: { <from>: { <Waffenart>: <ID des Original-Items> } }
 #          Ohne Auswahl gilt der erste Vorschlag aus dem Bericht.
 # ---------------------------------------------------------------------
 set_weapons:
   warrior_tank:       { types: [sword_1h, shield],
                         theme: [bulwark, wall, aegis, guard, defen, protect, warden, sentinel, barricade, honor, valor,
-                                lion, keeper, champion, commander, justice, steel] }
+                                lion, keeper, champion, commander, justice, steel],
+                        # Scharlachroter Kreuzzug, passend zum Schild. 10825 und 38723 tragen dessen NPCs.
+                        candidates: { 1: { sword_1h: [10825, 9392, 754, 38723, 6829] } },
+                        items: { 1: { sword_1h: 10825, shield: 7726 }, 40: { sword_1h: 28749, shield: 32375 } } }
   warrior_dps:        { types: [sword_2h, axe_1h], theme: [war, battle, blood, rage, fury, slayer, execut, conquer] }
   paladin_tank:       { types: [mace_1h, shield], theme: [bastion, light, aegis, guard, defen, holy, argent, crusade] }
   paladin_dps:        { types: [mace_2h], theme: [crusade, light, holy, justice, argent, retribut, righteous] }

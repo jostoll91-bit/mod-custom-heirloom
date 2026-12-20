@@ -287,7 +287,11 @@ def report_weapons(config, name, items, candidates, originals):
                           + ". Jeweils unser Item / Original:", ""]
                 lines += table(["Stufe", "DPS", "Werte des Originals", "Punkte", "Budget"], rows)
         else:
-            lines += ["Kein Original-Erbstück vorhanden, an blauen und grünen Items gemessen.", ""]
+            lines += ["Kein Original-Erbstück vorhanden. " + (
+                "Kurve der Original-Erbstück-Brust x Verhältnis Schild/Brust (Median über alle Stufen). "
+                "Block folgt dem Werte-Budget der Brust."
+                if first["armor"] and config["budget"]["reference"] == "heirloom"
+                else "An blauen und grünen Items gemessen."), ""]
             lines += table(["ID", "Stufe", "Itemlevel", "Rüstung", "Block", "Werte", "Budget Ziel / Item",
                             "Quellen (" + " / ".join(first["sources"]) + ")"], [
                 [item["entry"], item["tier"], item["item_level"], item["armor"], item["block"], values(item["stats"]),
@@ -300,7 +304,7 @@ def report_weapons(config, name, items, candidates, originals):
             lines += [f"Optik-Vorschläge für Stufe {start}-{end}:", ""]
             lines += table(["Nr.", "Item", "Name", "Level", "Qualität", "DisplayID", "Modell", "genutzt"], [
                 [number, f"[{look.entry}](https://www.wowhead.com/wotlk/item={look.entry})", look.name, look.level,
-                 {3: "blau", 4: "episch"}[look.quality], look.display, look.model.rsplit(".", 1)[0],
+                 {3: "blau", 4: "episch"}.get(look.quality, "NPC/einfach"), look.display, look.model.rsplit(".", 1)[0],
                  "x" if look.entry == used else ""] for number, look in enumerate(candidates[slot, start], 1)])
     return lines
 
@@ -383,7 +387,8 @@ def calculate(config, names, arguments):
             check_items(sets[name], max_stats)
             own = {str(item["entry"]): item["name_en"] for item in sets[name]}
             if config["set_weapons"].get(name):
-                weapons[name] = build_weapons(config, name, held_calibrator, originals, looks, tiers)
+                weapons[name] = build_weapons(config, name, held_calibrator, originals, looks, tiers,
+                                              original_kind(config, name))
                 check_items(weapons[name][0], max_stats)
                 own.update((str(item["entry"]), item["name_en"]) for item in weapons[name][0])
             ranges.append(id_range)

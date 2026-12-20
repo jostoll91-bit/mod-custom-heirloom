@@ -17,7 +17,10 @@ sys.path.insert(0, TOOLS)
 
 import generate  # noqa: E402
 import release  # noqa: E402
+from heirloom.calibrate import STAT_COLUMNS, make_reference  # noqa: E402
+from heirloom.db import WorldDB  # noqa: E402
 from heirloom.output import write_sql  # noqa: E402
+from heirloom.stats import norm  # noqa: E402
 from heirloom.weapons import dps_of  # noqa: E402
 
 DBC = "/root/client-enUS/DBFilesClient"
@@ -111,6 +114,37 @@ class GeneratorTest(unittest.TestCase):
         for item in shields:
             self.assertTrue(item["armor"] > 0 and item["block"] > 0 and item["dmg_max"] == 0, item["entry"])
 
+    def test_tank_shield_follows_original_chest(self):
+        """No step between two tiers is larger than that of the original chest, apart from rounding to whole numbers."""
+        chest = self.originals.for_slot("chest", *generate.original_kind(self.config, "warrior_tank"))
+        costs, exponent = self.config["budget"]["stat_costs"], self.config["budget"]["stat_exponent"]
+        shields = [item for item in self.weapons["warrior_tank"][0] if item["slot"] == "shield"]
+        for low, high in zip(shields, shields[1:]):
+            (low_armor, low_stats), (high_armor, high_stats) = (
+                self.originals.at(chest, item["tier"]) for item in (low, high))
+            budget_step = norm(generate.points_of(high_stats, costs), exponent) / norm(
+                generate.points_of(low_stats, costs), exponent)
+            for field, step in (("armor", high_armor / low_armor), ("block", budget_step)):
+                self.assertLessEqual(high[field] - 0.5, (low[field] + 0.5) * step, (field, high["tier"]))
+            if low["budget"] > 1:
+                self.assertLessEqual(high["budget"] / low["budget"], budget_step + 1e-9, high["tier"])
+
+    def test_tank_shield_is_below_blue_shields_of_item_level_200(self):
+        with WorldDB(ARGUMENTS.conf) as db:
+            blue = [{key: int(value) for key, value in row.items()} for row in db.query(
+                "SELECT entry, Quality, subclass, RequiredLevel, ItemLevel, armor, block, displayid, itemset, "
+                f"RandomProperty, RandomSuffix, spellid_1, ROUND(ArmorDamageModifier) AS bonus_armor, {STAT_COLUMNS} "
+                "FROM item_template WHERE class = 4 AND subclass = 6 AND Quality = 3 AND ItemLevel = 200")]
+        item = next(item for item in self.weapons["warrior_tank"][0]
+                    if item["slot"] == "shield" and item["tier"] == 80)
+        budgets = [make_reference(row, "shield", self.config["budget"]).budget for row in blue]
+        budgets = [budget for budget in budgets if budget]
+        self.assertTrue(budgets)
+        self.assertLess(item["armor"], min(row["armor"] for row in blue))
+        self.assertLess(item["block"], min(row["block"] for row in blue))
+        self.assertLess(norm(generate.points_of(item["stats"], self.config["budget"]["stat_costs"]),
+                             self.config["budget"]["stat_exponent"]), min(budgets))
+
     def test_two_of_the_same_weapon(self):
         for item in self.all_weapons():
             if item["slot"] in ("sword_1h", "axe_1h", "mace_1h", "dagger"):
@@ -124,12 +158,13 @@ class GeneratorTest(unittest.TestCase):
             for (weapon, start), looks in candidates.items():
                 self.assertEqual(len(looks), 5, (name, weapon, start))
                 self.assertEqual(len({look.display for look in looks}), 5)
-                self.assertTrue(all(look.quality in (3, 4) and look.level >= start for look in looks))
+                if not self.config["set_weapons"][name].get("candidates", {}).get(start, {}).get(weapon):
+                    self.assertTrue(all(look.quality in (3, 4) and look.level >= start for look in looks))
 
     def test_chosen_look(self):
         config = copy.deepcopy(self.config)
         wanted = self.weapons["warrior_tank"][1]["sword_1h", 40][2]
-        config["set_weapons"]["warrior_tank"]["items"] = {40: {"sword_1h": wanted.entry}}
+        config["set_weapons"]["warrior_tank"]["items"][40]["sword_1h"] = wanted.entry
         items = generate.calculate(config, ["warrior_tank"], ARGUMENTS)[1]["warrior_tank"][0]
         for item, old in zip(items, self.weapons["warrior_tank"][0]):
             changed = item["slot"] == "sword_1h" and item["tier"] >= 40
