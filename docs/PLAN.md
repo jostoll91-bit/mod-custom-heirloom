@@ -109,3 +109,120 @@ Stand 2026-12-20: freigegeben, Entscheidungen des Nutzers sind eingearbeitet (si
 1. Generator und Modulcode schreiben, Generator laufen lassen, committen. Nichts bauen, nichts in die Datenbank einspielen.
 2. Bericht des Generators zeigen.
 3. Backup und Build sind freigegeben. Den Neustart macht der Nutzer.
+
+## Phase 2: Waffen (Recherche)
+Stand 2026-12-20. Geprüft wurden Kern-Quellcode, `item_template` und die DBCs, nichts davon im Spiel. Pfade relativ zu `src/server/game/Entities/`.
+
+### Kurzfassung
+- Die Umwandlung per `SetEntry` passt auch für Waffen, solange **Waffenart, InventoryType und Tempo über alle Stufen gleich bleiben**.
+- Anders als bei Platte gibt es **keine Ausnahme bei der Waffenfertigkeit**: Ohne gelernte Fertigkeit ist die Waffe nicht anlegbar.
+- Die größte Arbeit liegt im Generator (Schaden, Tempo, Waffenart je Set, Optik), nicht im Modul.
+
+### 1. Waffenfertigkeiten
+- Die Ausnahme in `Player::CanUseItem` (`Player/PlayerStorage.cpp:2325`) verlangt Qualität 7 **und** Klasse Rüstung und erlaubt nur Platte (Krieger, Paladin) und Kette (Jäger, Schamane). Waffen und Schilde fallen nicht darunter, eine andere Ausnahme gibt es im Kern nicht.
+- Folge: `EQUIP_ERR_NO_REQUIRED_PROFICIENCY`. Das Item bleibt in der Tasche, die Fertigkeit wird nicht angelegt. Fehlt sie beim Login, schickt der Kern die angelegte Waffe per Post.
+- Würde man die Prüfung umgehen, zählte der Fertigkeitswert als 0 und stiege nie: `UpdateSkill` bricht bei fehlender Fertigkeit ab.
+- Frisch gelernt startet sie bei 1 von 5 x Level. Gegen Kreaturen kostet jeder Punkt Rückstand ab dem elften 0,4 % Trefferchance (Verfehlen höchstens 60 %). Ein später Wechsel der Waffenart ist also spürbar.
+- Lernen: Waffenmeister, 10 Silber je Art, Stangenwaffen 1 Gold ab Level 20. `mod-learn-spells` lehrt nur Zauber der eigenen Klassenfamilie und damit keine Waffenfertigkeiten, aber Beidhändigkeit ab 20 (Krieger, Jäger).
+- `AlwaysMaxWeaponSkill` steht auf 0. Auf 1 hält es gelernte Fertigkeiten beim Levelaufstieg auf Maximum, gilt aber serverweit, auch für Bots.
+
+Lernbar je Klasse (`SkillRaceClassInfo.dbc`):
+- Krieger: alles außer Zauberstab
+- Paladin: Schwert, Axt, Streitkolben (je 1H/2H), Stangenwaffe, Schild
+- Jäger: Schwert, Axt (je 1H/2H), Stangenwaffe, Stab, Dolch, Faustwaffe, Bogen, Gewehr, Armbrust, Wurfwaffe
+- Schurke: Schwert, Axt, Streitkolben (1H), Dolch, Faustwaffe, Bogen, Gewehr, Armbrust, Wurfwaffe
+- Priester: Streitkolben (1H), Stab, Dolch, Zauberstab
+- Todesritter: Schwert, Axt, Streitkolben (je 1H/2H), Stangenwaffe
+- Schamane: Axt, Streitkolben (je 1H/2H), Stab, Dolch, Faustwaffe, Schild
+- Magier, Hexenmeister: Schwert (1H), Stab, Dolch, Zauberstab
+- Druide: Streitkolben (1H/2H), Stangenwaffe, Stab, Dolch, Faustwaffe
+
+### 2. Original-Erbstücke
+Qualität 7, alle Klasse 2 (Waffe). SSD = ScalingStatDistribution, SSV = ScalingStatValue.
+
+| Entry | Name | Unterklasse | InvType | Tempo | SSD | SSV |
+|---|---|---|---|---|---|---|
+| 42943 | Bloodied Arcanite Reaper | 1 Axt 2H | 17 | 3,8 | 1 | 1032 |
+| 42946 | Charmed Ancient Bone Bow | 2 Bogen | 15 | 2,8 | 4 | 8208 |
+| 44093 | Upgraded Dwarven Hand Cannon | 3 Gewehr | 26 | 2,9 | 294 | 8208 |
+| 48716 | Venerable Mass of McGowan | 4 Streitkolben 1H | 13 | 2,8 | 351 | 516 |
+| 42948 | Devout Aurastone Hammer | 4 Streitkolben 1H | 21 | 2,7 | 6 | 34820 |
+| 44094 | The Blessed Hammer of Grace | 4 Streitkolben 1H | 21 | 2,7 | 295 | 34820 |
+| 48718 | Repurposed Lava Dredger | 5 Streitkolben 2H | 17 | 2,9 | 352 | 1032 |
+| 44096 | Battleworn Thrash Blade | 7 Schwert 1H | 13 | 2,4 | 297 | 516 |
+| 42945 | Venerable Dal'Rend's Sacred Charge | 7 Schwert 1H | 21 | 2,8 | 3 | 516 |
+| 44092 | Reforged Truesilver Champion | 8 Schwert 2H | 17 | 3,6 | 293 | 1032 |
+| 38691 | Ancestral Claymore (ohne Skalierung, unbrauchbar) | 8 Schwert 2H | 17 | 3,5 | 221 | 0 |
+| 42947 | Dignified Headmaster's Charge | 10 Stab | 17 | 2,9 | 5 | 36872 |
+| 44095 | Grand Staff of Jordan | 10 Stab | 17 | 3,7 | 296 | 36872 |
+| 42944 | Balanced Heartseeker | 15 Dolch | 13 | 1,7 | 2 | 516 |
+| 44091 | Sharpened Scarlet Kris | 15 Dolch | 13 | 1,5 | 292 | 516 |
+
+- **Schilde und Nebenhände: kein einziges Original.** Ebenfalls ohne Referenz: 1H-Axt, Faustwaffe, Stangenwaffe, Armbrust, Wurfwaffe, Zauberstab, reine Nebenhandwaffe, Zauber-Dolch und Zauber-Schwert.
+- `ScalingStatValues.dbc` hat je Level sechs DPS-Spalten, `ScalingStatValue` wählt per Bit: 0x200 Einhand, 0x400 Zweihand, 0x800 Zauber-Einhand, 0x1000 Zauber-Zweihand, 0x2000 Fernkampf, 0x4000 Zauberstab. 0x8000 gibt zusätzlich Zaubermacht. Die Zauberstab-Spalte ist gefüllt, obwohl kein Item sie nutzt.
+- Schaden = DPS x Tempo, ±30 % (Zweihand ±20 %). Blaue Items streuen genauso.
+
+| Level | 1H | 2H | Zauber 1H | Zauber 2H | Fernkampf | Zauberstab |
+|---|---|---|---|---|---|---|
+| 1 | 6 | 8 | 6 | 8 | 6 | 8 |
+| 10 | 10 | 13 | 10 | 13 | 10 | 16 |
+| 20 | 16 | 21 | 16 | 21 | 16 | 25 |
+| 40 | 30 | 39 | 30 | 39 | 30 | 42 |
+| 55 | 39 | 51 | 39 | 51 | 39 | 59 |
+| 60 | 53 | 68 | 47 | 62 | 51 | 91 |
+| 70 | 95 | 124 | 72 | 94 | 86 | 175 |
+| 80 | 120 | 156 | 86 | 112 | 108 | 220 |
+
+- Vergleich mit blauen Waffen (Median, Stufe ± 2): 15–55 fast gleich. 1H: 42 (60), 72 (70), 130 (80). 2H: 54, 93, 169. Die Originale sind also bei 60–70 klar stärker, bei 80 schwächer.
+- Für die Stufen 1, 5 und 10 gibt es **keine** blauen Waffen mit `RequiredLevel` > 0. Armbrust, Faust-, Wurf- und Stangenwaffen haben auch darüber Lücken.
+- Vorschlag: DPS bis 55 aus der DBC-Spalte, ab 60 aus dem Median der Blauen über die ganze Waffengruppe, nie fallend. Schild (Rüstung, Blockwert) und Nebenhand wie die Rüstung aus `item_template`.
+- Unsere Items nutzen keine Skalierung, sondern feste `dmg_min1`/`dmg_max1`/`delay`. `_ApplyWeaponDamage` nimmt diese bei `ScalingStatValue = 0`.
+
+### 3. Zwei gleiche Einhandwaffen
+- Funktioniert laut Code: `UpdateInventory` geht nach Slots vor, jedes Item hat seine eigene GUID. Nötig sind `maxcount = 0`, kein Flag 0x80000 (einzigartig angelegt) und `InventoryType = 13`, sonst passt die Waffe nicht in beide Hände.
+- `_ApplyItemMods` setzt Grundschaden und Tempo je Hand und berechnet den Schaden im Charakterfenster neu.
+- Tempo über alle Stufen gleich halten: Es steuert Normalisierung, Auslösechance pro Minute und Spielgefühl.
+- Dauerhafte und temporäre Verzauberungen (Kreuzfahrer, Gifte, Waffenöle) hängen am Item und bleiben samt Restzeit erhalten.
+- „Nur für Zweihänder“ und Mindeststufe prüft der Kern nur beim Verzaubern. Mungo braucht ein Item ab Stufe 35, Berserker und Massaker ab 60 (`RequiredLevel`). Sinkt die Stufe danach, wirkt die Verzauberung weiter: Ein Twink könnte Mungo auf Stufe 1 tragen.
+- Auren, die eine Waffe verlangen, fallen beim Umwandeln weg, wenn keine zweite passende Waffe angelegt ist. Beim Levelaufstieg macht der Kern das in `GiveLevel` ohnehin. Passive kommen sofort zurück.
+- Entwaffnet beim Levelaufstieg: Der neue Schaden gilt, sobald die Entwaffnung endet.
+
+### 4. Titanengriff
+- Mit Titanengriff erlaubt der Kern 2H-Schwert, -Axt und -Streitkolben in der Nebenhand, keine Stangenwaffen oder Stäbe. Sobald eine Zweihandwaffe dabei ist, gelten -10 % Schaden (Aura 49152).
+- Ohne Titanengriff kann dort keine Zweihandwaffe liegen. `AutoUnequipOffhandIfNeed` legt sie bei Talentreset, Wechsel der Talentgruppe und Zonenwechsel in die Tasche oder schickt sie per Post.
+- Die Umwandlung prüft die Anlegbarkeit nicht und ändert die Waffenart nicht, also passiert dabei nichts Besonderes. Einhandwaffen in der Nebenhand werden normal umgewandelt.
+- Sinkt das Level und kostet das Talente, setzt der Kern sie zurück **bevor** unser Hook läuft. Die Waffe liegt dann schon in Tasche oder Post, beides durchsuchen wir.
+
+### 5. Fernkampf-Slot
+- Bogen = InvType 15, Gewehr/Armbrust/Zauberstab = 26, Wurfwaffe = 25.
+- Munition: Der Kern berechnet ihren Bonus bei jeder Umwandlung neu. Bei gleicher Waffenart bleibt alles erhalten. Ein Wechsel von Bogen zu Gewehr ergäbe 0 Munitionsschaden und „keine Munition“.
+- Munition skaliert nicht mit, der Jäger muss sie weiter selbst passend kaufen (`InfiniteAmmo.Enabled = 0`).
+- Automatischer Schuss und Zauberstab-Schießen brechen beim Umwandeln ab. Beim Levelaufstieg tut das schon der Kern.
+- Zauberstäbe: Die Schadensart (`dmg_type1`) muss je Set fest sein. Zielfernrohre haben teils ein eigenes Mindestlevel.
+- Wurfwaffen: nicht stapelbar mit Haltbarkeit 0 verbrauchen sich nicht.
+- Paladin, Schamane, Druide und Todesritter tragen hier Relikte. Dafür gibt es ebenfalls kein Original, Vorschlag: weglassen.
+
+### 6. Optik
+- `ItemDisplayInfo.dbc` (57.986 Zeilen) kennt nur Modell, Textur und Icon, keine Waffenart. Deshalb über `item_template` suchen: gleiche Klasse, Unterklasse und InventoryType, Qualität 3–4, Levelbereich. Alle so gefundenen DisplayIDs sind in der Client-DBC vorhanden.
+- Auswahl je Art: Dolch 276, 1H-Schwert 245, 1H-Streitkolben 241, Stab 221, Zauberstab 122, Axt 113 (1H) und 117 (2H), 2H-Schwert 114, 2H-Streitkolben 110, Faust 103, Stange 87, Gewehr 82, Bogen 79, Armbrust 46, Wurf 31.
+- Danach nach Modellname filtern (z. B. `Sword_1H`, `Stave_2H`). Einzelne Items tragen ein artfremdes Modell, etwa ein Stab mit `Polearm_2H`.
+- Bei Fernkampfwaffen steckt auch der Geschosseffekt in der DisplayID, also nie eine ID aus einer anderen Waffenart nehmen.
+- Klassenthema: Stichworte im Itemnamen liefern wenig (Bogen: 2 Treffer), der Texturname verrät nur die Farbe. Vorschlag: Der Generator listet 5–10 Kandidaten je Art und Levelbereich, der Nutzer wählt im Spiel, das Ergebnis steht fest als `display` in `sets.yaml`.
+- `Item.dbc` braucht zusätzlich `SheatheType` und `Material` vom Vorbild, sonst sitzt die weggesteckte Waffe falsch.
+
+### Risiken
+1. **Slot-Reihenfolge:** Der Generator leitet die Item-ID aus der Reihenfolge in `slots` ab. Neue Slots nur hinten anhängen, sonst verschieben sich vorhandene IDs. Platz ist für 41 weitere Slots je Set.
+2. **Rüstungswerte:** `assign_secondaries` verteilt Sekundärwerte über alle Slots. Waffen in derselben Liste würden vorhandene Rüstung verändern, deshalb getrennt rechnen.
+3. **Fehlende Fertigkeit:** Waffenart je Set so wählen, dass die Klasse sie kann oder früh lernt.
+4. **Client:** Wie er eine umgewandelte angelegte Waffe in der Hand anzeigt, belegt der Quellcode nicht. Zuerst testen.
+5. **Waffen-DPS wirkt stärker als Rüstungswerte.** `power_factor` 1.10 ergäbe bei 80 rund 143 DPS (1H) gegenüber 120 beim Original.
+
+### Offene Punkte (Entscheidung des Nutzers)
+1. Fertigkeit: selbst beim Waffenmeister lernen (Vorschlag), vom Modul lehren lassen oder `AlwaysMaxWeaponSkill = 1`?
+2. Welche Waffenarten je Set? Vorschlag: eine Hauptwahl je Set, dazu Schild bzw. Nebenhand, Fernkampfwaffe oder Zauberstab nur für Klassen, die sie nutzen.
+3. DPS-Quelle wie oben, und gilt `power_factor` auch für Waffen?
+4. Starke Verzauberungen auf abgesenkten Items hinnehmen (Vorschlag) oder unterbinden?
+5. Relikte und Wurfwaffen weglassen?
+
+### Vorschlag für den ersten Schritt
+`warrior_tank` mit einem 1H-Schwert (InvType 13) und einem Schild. Im Spiel prüfen: Anzeige in der Hand, Schaden und Tempo im Charakterfenster, zwei gleiche Schwerter, Kreuzfahrer über einen Stufenwechsel.
