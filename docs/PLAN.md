@@ -233,7 +233,7 @@ Qualität 7, alle Klasse 2 (Waffe). SSD = ScalingStatDistribution, SSV = Scaling
 ### Entscheidungen des Nutzers (2026-12-20)
 Sie ersetzen abweichende Vorschläge aus der Recherche oben.
 
-1. **Waffenfertigkeit:** Das Modul lehrt sie (`CustomHeirloom.TeachWeaponSkill`, Standard 1), wenn ein Charakter eine Erbstück-Waffe erhält (`OnPlayerStoreNewItem`, Entnehmen aus der Post) und beim Login, falls er eine besitzt und die Fertigkeit fehlt. Nur für Waffenarten, die die Klasse grundsätzlich lernen kann. `AlwaysMaxWeaponSkill = 1` setzt der Nutzer selbst, es steht als Empfehlung in der README.
+1. **Waffenfertigkeit:** Das Modul lehrt sie (`CustomHeirloom.TeachWeaponSkill`, Standard 1), wenn ein Charakter eine Erbstück-Waffe erhält (`OnPlayerStoreNewItem`, Entnehmen aus der Post) und beim Login, falls er eine besitzt und die Fertigkeit fehlt. Nur wenn die Klasse das Item laut `AllowableClass` benutzen darf und die Waffenart grundsätzlich lernen kann. `AlwaysMaxWeaponSkill = 1` setzt der Nutzer selbst, es steht als Empfehlung in der README.
 2. **Waffenarten je Set:** stehen in `sets.yaml` unter `set_weapons`, die Arten selbst unter `weapon_types`. Bestehende Slot-Nummern und IDs bleiben, neue kommen hinten an.
 3. **Kalibrierung:** Referenz sind die Original-Erbstück-Waffen, DPS aus `ScalingStatValues.dbc`, Faktor 1.0 (`budget.weapon_power_factor`). Arten ohne Original werden von der nächstverwandten abgeleitet, der Bericht vermerkt das. Der Schild rechnet wie die Rüstung (Nachtrag), die Nebenhand folgt blauen und grünen Items. Waffen werden getrennt gerechnet, die Rüstung ändert sich nicht (Test).
 4. **Verzauberungen** auf abgesenkten Items bleiben aktiv. **Relikte und Wurfwaffen** entfallen.
@@ -242,7 +242,10 @@ Sie ersetzen abweichende Vorschläge aus der Recherche oben.
 ### Umsetzung (warrior_tank: Einhandschwert, Schild)
 - **IDs:** Jeder Slot hat in `sets.yaml` eine feste Nummer (`index`): Rüstung 0–8, Waffenarten 9–22. Schwert 950180–950196, Schild 950200–950216. Eine Waffenart hat in jedem Set dieselbe Nummer, sie lässt sich also später ergänzen, ohne dass sich IDs verschieben.
 - **Schwert:** DPS und Werte-Budget von Venerable Dal'Rend's Sacred Charge (42945). Battleworn Thrash Blade (44096) taugt nicht als Referenz, weil ein Teil seiner Stärke in einem Zauber steckt. Tempo 2,8 wie das Original, InventoryType 13, damit zwei gleiche tragbar sind.
-- **Schild:** rechnet wie die Rüstung: Kurve der Original-Erbstück-Brust x Verhältnis Schild/Brust, Faktor 1.0. Das Verhältnis wird je Stufe an blauen Items gemessen (zu wenige Treffer: grüne x Faktor blau/grün), dann gilt der Median für alle Stufen. So ist kein Sprung größer als bei der Brust. Rüstung x 3,313, Werte-Budget x 0,557. Eine Brust hat keinen Block, deshalb folgt der Block ihrem Werte-Budget (x 1,126), das schwankt weniger als das Verhältnis zur Rüstung. Stufe 80: 6933 Rüstung, 161 Block, unter allen blauen Schilden mit Itemlevel 200 (7278 / 204). Nebenhände folgen weiter blauen und grünen Items.
+- **Schild:** rechnet wie die Rüstung: Kurve der Original-Erbstück-Brust x Verhältnis Schild/Brust, Faktor 1.0. Das Verhältnis wird je Stufe an blauen Items gemessen (zu wenige Treffer: grüne x Faktor blau/grün), dann gilt der Median.
+  - **Rüstung:** getrennt für die Phasen vor und ab dem Wechsel der Rüstungsklasse bei 40. Ab 40 gilt der Median dieser Phase (x 3,348). Unter 40 gilt das Verhältnis der jeweiligen Stufe, weil es dort von 2,2 auf 4,7 steigt. Ein Median (x 2,795) ergäbe auf Stufe 35 nur 707 und einen Sprung von x 2,27. So sind es 1197 und 1607 (x 1,34, blaue Schilde x 1,38). Gilt für alle Sets mit Schild (Krieger, Paladin, Schamane), Jäger haben keinen.
+  - **Werte-Budget** (x 0,557) und **Block** (x 1,126, folgt dem Werte-Budget der Brust, weil eine Brust keinen Block hat): ein Median über alle Stufen, denn das Budget springt beim Klassenwechsel nicht.
+  - Stufe 80: 7008 Rüstung, 161 Block, unter allen blauen Schilden mit Itemlevel 200 (7278 / 204). Nebenhände folgen weiter blauen und grünen Items.
 - **Abgeleitet:** Einhandaxt vom Einhandschwert, Stangenwaffe von der Zweihandaxt, Zauberstab mit eigener DPS-Spalte und den Werten des Bogens.
 - **Sekundärwerte:** Schild oder Nebenhand wählen zuerst (Schild immer mit Blockwert), die Waffe nimmt bevorzugt die übrigen.
 - **Zauberwaffen:** Die Originale haben zusätzlich zum Budget feste Zaubermacht (Flag 0x8000). Der Generator übernimmt sie.
@@ -254,8 +257,9 @@ Sie ersetzen abweichende Vorschläge aus der Recherche oben.
 ### Test im Spiel (nach Neustart und neuem Client-Patch)
 1. `.additem 950180` und `.additem 950200` auf Stufe 1: Name, Icon, Tooltip auf beiden Clients, Anzeige in der Hand und weggesteckt.
 2. Schaden und Tempo im Charakterfenster, dann `.levelup 4`: neue Stufe ohne Relog, Waffe bleibt in der Hand.
-3. Fertigkeit: Krieger können Schwert und Schild von Anfang an (`playercreateinfo_skills`), deshalb mit einem Magier oder Schurken ohne Schwertfertigkeit testen: 950180 per `.additem`, auf einem zweiten Charakter desselben Accounts per Post. Danach steht „Schwerter“ bei den Fertigkeiten, auch nach Relog. Das Erbstück selbst bleibt für sie wegen der Klasse nicht anlegbar, ein normales Einhandschwert ist es.
-4. Login: Option auf 0, Schwert geben, Option auf 1, neu einloggen: Fertigkeit ist da.
-5. Gegenprobe: Ein Magier bekommt durch ein Schild keine Schildfertigkeit.
+3. Fertigkeit, Gegenprobe: Ein Magier oder Schurke **ohne** Schwertfertigkeit bekommt 950180 per `.additem`, auf einem zweiten Charakter per Post. Er lernt nichts, weil `AllowableClass` nur Krieger erlaubt, auch nicht nach einem Relog.
+4. Fertigkeit, Positivfall: Mit `warrior_tank` nicht prüfbar, weil Krieger Schwert und Schild von Anfang an können (`playercreateinfo_skills`). Nachholen mit dem ersten Set, dessen Klasse die Waffenart erst lernen muss (z. B. Jäger und Stangenwaffe): per `.additem`, per Post und beim Login (Option auf 0, Waffe geben, Option auf 1, neu einloggen).
+5. Blocken: Nach `.levelup` einmal `.maxskill`, sonst bleibt die Verteidigung auf 1 und die Blockchance steht auf 0 %. Danach muss sie über 0 % liegen.
 6. Zwei gleiche Schwerter ab 20 mit Beidhändigkeit, `.levelup 5`: beide umgestellt, Schaden je Hand richtig.
 7. Kreuzfahrer auf das Schwert, Stufenwechsel nach oben und unten: Verzauberung bleibt.
+8. Schild von Stufe 35 auf 40: Rüstung steigt von 1197 auf 1607.

@@ -217,6 +217,7 @@ def build_weapons(config, set_name, calibrator, originals, looks, tiers, chest_k
                 "damage_type": kind.get("damage_type", 0), "ammo_type": kind.get("ammo_type", 0),
                 "ranged_mod": kind.get("ranged_mod", 0),
                 "sources": {name: curve[tier] for name, curve in curves.items()}, "original": original,
+                "blue_armor": calibrator.reference_value("armor", tier, weapon, kind["subclass"]) if shield else None,
             }
             if original:
                 item["dmg_min"], item["dmg_max"] = damage(

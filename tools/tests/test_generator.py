@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from argparse import Namespace
+from unittest import mock
 
 TOOLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, TOOLS)
@@ -66,7 +67,9 @@ class GeneratorTest(unittest.TestCase):
     def test_armor_does_not_depend_on_weapons(self):
         config = copy.deepcopy(self.config)
         config["set_weapons"] = {}
-        sets, weapons, *_ = generate.calculate(config, self.names, ARGUMENTS)
+        # Released weapons are already in the database and would count as foreign items here
+        with mock.patch.object(generate, "check_foreign_items"):
+            sets, weapons, *_ = generate.calculate(config, self.names, ARGUMENTS)
         self.assertEqual(weapons, {})
         self.assertEqual(sets, self.sets)
 
@@ -115,7 +118,9 @@ class GeneratorTest(unittest.TestCase):
             self.assertTrue(item["armor"] > 0 and item["block"] > 0 and item["dmg_max"] == 0, item["entry"])
 
     def test_tank_shield_follows_original_chest(self):
-        """No step between two tiers is larger than that of the original chest, apart from rounding to whole numbers."""
+        """No step is larger than that of the original chest, apart from rounding to whole numbers.
+
+        Armor only from the change to plate on, below it follows blue shields."""
         chest = self.originals.for_slot("chest", *generate.original_kind(self.config, "warrior_tank"))
         costs, exponent = self.config["budget"]["stat_costs"], self.config["budget"]["stat_exponent"]
         shields = [item for item in self.weapons["warrior_tank"][0] if item["slot"] == "shield"]
@@ -124,10 +129,23 @@ class GeneratorTest(unittest.TestCase):
                 self.originals.at(chest, item["tier"]) for item in (low, high))
             budget_step = norm(generate.points_of(high_stats, costs), exponent) / norm(
                 generate.points_of(low_stats, costs), exponent)
-            for field, step in (("armor", high_armor / low_armor), ("block", budget_step)):
+            steps = [("block", budget_step)] + ([("armor", high_armor / low_armor)] if low["tier"] >= 40 else [])
+            for field, step in steps:
                 self.assertLessEqual(high[field] - 0.5, (low[field] + 0.5) * step, (field, high["tier"]))
             if low["budget"] > 1:
                 self.assertLessEqual(high["budget"] / low["budget"], budget_step + 1e-9, high["tier"])
+
+    def test_shields_do_not_jump_with_the_armor_class(self):
+        """Holds for every set with a shield: they all change their armor class at 40."""
+        sets = [name for name in self.weapons if "shield" in self.config["set_weapons"][name]["types"]]
+        self.assertEqual(len(sets), 5)
+        for name in sets:
+            shields = {item["tier"]: item for item in self.weapons[name][0] if item["slot"] == "shield"}
+            for tier in range(10, 41, 5):
+                self.assertAlmostEqual(shields[tier]["armor"] / shields[tier]["blue_armor"], 1, delta=0.05,
+                                       msg=(name, tier))
+            self.assertLessEqual(shields[40]["armor"] / shields[35]["armor"],
+                                 shields[40]["blue_armor"] / shields[35]["blue_armor"], name)
 
     def test_tank_shield_is_below_blue_shields_of_item_level_200(self):
         with WorldDB(ARGUMENTS.conf) as db:

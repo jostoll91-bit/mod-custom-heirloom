@@ -301,6 +301,9 @@ void HeirloomMgr::TeachWeaponSkill(Player* player, Item const* item) const
     if (!proto->IsWeapon() && (proto->Class != ITEM_CLASS_ARMOR || proto->SubClass != ITEM_SUBCLASS_ARMOR_SHIELD))
         return;
 
+    if (!(proto->AllowableClass & player->getClassMask()))
+        return;
+
     uint32 const skill = proto->GetSkill();
     if (!skill || player->HasSkill(skill) || !GetSkillRaceClassInfo(skill, player->getRace(), player->getClass()))
         return;

@@ -68,8 +68,9 @@ CustomHeirloom.Announce = 1
 #    CustomHeirloom.TeachWeaponSkill
 #        Description: Teach the matching weapon or shield skill when a character receives a custom heirloom
 #                     weapon or shield (new item or taken from mail), and at login if the character has one in
-#                     the inventory, bags or bank. Only skills the class can learn, but without the level and
-#                     cost of the weapon master. Learned skills stay after disabling this.
+#                     the inventory, bags or bank. Only if the class may use the item and can learn the skill,
+#                     but without the level and cost of the weapon master. Learned skills stay after
+#                     disabling this.
 #        Default:     1 - Enabled
 #                     0 - Disabled
 #

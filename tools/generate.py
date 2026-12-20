@@ -288,13 +288,16 @@ def report_weapons(config, name, items, candidates, originals):
                 lines += table(["Stufe", "DPS", "Werte des Originals", "Punkte", "Budget"], rows)
         else:
             lines += ["Kein Original-Erbstück vorhanden. " + (
-                "Kurve der Original-Erbstück-Brust x Verhältnis Schild/Brust (Median über alle Stufen). "
+                "Kurve der Original-Erbstück-Brust x Verhältnis Schild/Brust (Median). Nur die Rüstung vor dem "
+                "Wechsel der Rüstungsklasse nutzt das Verhältnis der eigenen Stufe. "
                 "Block folgt dem Werte-Budget der Brust."
                 if first["armor"] and config["budget"]["reference"] == "heirloom"
                 else "An blauen und grünen Items gemessen."), ""]
-            lines += table(["ID", "Stufe", "Itemlevel", "Rüstung", "Block", "Werte", "Budget Ziel / Item",
+            lines += table(["ID", "Stufe", "Itemlevel", "Rüstung", "Rüstung blau", "Block", "Werte",
+                            "Budget Ziel / Item",
                             "Quellen (" + " / ".join(first["sources"]) + ")"], [
-                [item["entry"], item["tier"], item["item_level"], item["armor"], item["block"], values(item["stats"]),
+                [item["entry"], item["tier"], item["item_level"], item["armor"],
+                 round(item["blue_armor"]) if item["blue_armor"] else "-", item["block"], values(item["stats"]),
                  f"{item['budget']:.0f} / {norm(points_of(item['stats'], costs), exponent):.0f}",
                  " / ".join(map(source, item["sources"].values()))] for item in pieces])
 
@@ -366,6 +369,14 @@ def load_config():
         return yaml.safe_load(source)
 
 
+def check_foreign_items(db, id_range, own):
+    """The ID range of a set may only contain items that the generator creates itself."""
+    rows = db.query(f"SELECT entry, name FROM item_template WHERE entry BETWEEN {id_range[0]} AND {id_range[1]}")
+    foreign = [row for row in rows if own.get(row["entry"]) != row["name"]]
+    if foreign:
+        raise SystemExit(f"ID-Bereich {id_range} enthält fremde Items: {foreign[:3]}")
+
+
 def calculate(config, names, arguments):
     """Everything that needs the database: armor and weapons per set, ID ranges and what the report needs."""
     validate(config, names)
@@ -392,11 +403,7 @@ def calculate(config, names, arguments):
                 check_items(weapons[name][0], max_stats)
                 own.update((str(item["entry"]), item["name_en"]) for item in weapons[name][0])
             ranges.append(id_range)
-            foreign = db.query(f"SELECT entry, name FROM item_template WHERE entry BETWEEN {id_range[0]} AND "
-                               f"{id_range[1]}")
-            foreign = [row for row in foreign if own.get(row["entry"]) != row["name"]]
-            if foreign:
-                raise SystemExit(f"ID-Bereich {id_range} enthält fremde Items: {foreign[:3]}")
+            check_foreign_items(db, id_range, own)
     return sets, weapons, ranges, calibrator, originals
 
 

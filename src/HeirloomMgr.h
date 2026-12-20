@@ -46,7 +46,8 @@ public:
     // Same for one item in the player's inventory. Does not write to the database, the next regular save does.
     void UpdateInventoryItem(Player* player, Item* item);
 
-    // Teaches the weapon (or shield) skill of a set item if it is missing and the player's class can learn it.
+    // Teaches the weapon (or shield) skill of a set item if it is missing. Only for items and skills that the
+    // player's class can use.
     void TeachWeaponSkill(Player* player, Item const* item) const;
 
     // Same for every set item in the inventory, bags and bank.

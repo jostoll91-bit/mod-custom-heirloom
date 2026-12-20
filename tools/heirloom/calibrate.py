@@ -169,19 +169,37 @@ class Calibrator:
     def chest_ratio_curve(self, field, slot, subclass, chest_field, chest_subclasses, kind, stat_type):
         """Curve of the original heirloom chest x the ratio slot/chest of blue (or scaled green) items.
 
-        Measured on every tier, then the median is used for all of them: so no step between two tiers is larger than
-        that of the original chest. chest_subclasses maps a tier to the armor subclass of the set."""
-        ratios = []
+        chest_subclasses maps a tier to the armor subclass of the set. The median ratio of all tiers is used, so no step
+        between two tiers is larger than that of the original chest. Armor is different if the set changes its armor
+        class: the chest jumps there, a shield does not. Below the change the ratio rises from tier to tier, so each of
+        those tiers uses its own one, and the median only covers the tiers from the change on."""
+        ratios = {}
         for tier in self._tiers:
             ours = self._measure(field, tier, slot, subclass)
             chest = self._measure(chest_field, tier, "chest", chest_subclasses[tier])
             if ours and chest:
-                ratios.append(ours.value / chest.value)
-        if not ratios:
+                ratios[tier] = ours.value / chest.value
+        last = chest_subclasses[self._tiers[-1]]
+        early = [tier for tier in self._tiers if field == "armor" and chest_subclasses[tier] != last]
+        late = [ratio for tier, ratio in ratios.items() if tier not in early]
+        if not late or (early and not any(tier in ratios for tier in early)):
             raise SystemExit(f"Kein Verhältnis {slot}/chest für {field} messbar")
-        ratio = median(ratios)
-        return [Point(point.value * ratio, f"Original-Brust x {ratio:.3f}", len(ratios))
-                for point in self.heirloom_curve(chest_field, "chest", kind, stat_type)]
+
+        points = []
+        for tier, point in zip(self._tiers, self.heirloom_curve(chest_field, "chest", kind, stat_type)):
+            if tier in early:
+                # Tiers without items take the ratio of the nearest measured one
+                nearest = min((other for other in early if other in ratios), key=lambda other: abs(other - tier))
+                ratio, count = ratios[nearest], 1
+            else:
+                ratio, count = median(late), len(late)
+            points.append(Point(point.value * ratio, f"Original-Brust x {ratio:.3f}", count))
+        return self._monotonic(points)
+
+    def reference_value(self, field, tier, slot, subclass):
+        """Median of blue (or scaled green) items, None without enough of them."""
+        point = self._measure(field, tier, slot, subclass)
+        return point.value if point else None
 
     def _from_other_slots(self, field, slot, subclass, points):
         """Tiers outside the measured range, e.g. there are no low level helmets at all.
