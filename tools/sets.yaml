@@ -1,13 +1,14 @@
 # =====================================================================
-#  mod-custom-heirlooms – Set-Definition (Entwurf v0.3)
+#  mod-custom-heirloom – Set-Definition (Entwurf v0.4)
 #  Zentrale Quelle für den Generator (tools/generate.py).
 #  Aus dieser Datei werden erzeugt: item_template (Name enUS) + item_template_locale (deDE),
-#  Item.dbc-Einträge, Händler-SQL und die Upgrade-Tabelle des Moduls.
+#  Item.dbc-Einträge (Server: Tabelle item_dbc, Client: Patch) und die Upgrade-Tabelle des Moduls.
 #
 #  v0.2: klassenspezifische Sets statt geteilter Rollen-Sets,
 #        Trefferwertung (und Waffenkunde) bei allen Tanks.
 #  v0.3: englische Namen (name_en, slot_names_en) für enUS-Clients;
 #        Patch wird als patch-enUS-4.MPQ und patch-deDE-4.MPQ gebaut.
+#  v0.4: id_index je Set für dauerhaft stabile Item-IDs.
 # =====================================================================
 
 global:
@@ -86,6 +87,8 @@ classes:
 
 # ---------------------------------------------------------------------
 #  Sets – eines pro Klasse und Spielstil
+#  id_index = feste Nummer des Sets im ID-Bereich (item_id_start + id_index * 1000).
+#            Nie ändern oder neu vergeben: die Item-IDs stehen in der Charakter-Datenbank.
 #  weights = relative Verteilung des Budgets (wird normiert).
 #  looks   = Optik je Levelbereich; display: null -> Platzhalter,
 #            der Generator wählt eine passende vorhandene DisplayID.
@@ -95,6 +98,7 @@ sets:
 
   # ---------------- Krieger ----------------
   warrior_tank:
+    id_index: 0
     class: warrior
     name_en: "of the Bulwark"
     name_de: "des Bollwerks"
@@ -102,6 +106,7 @@ sets:
     looks: [ { from: 1, display: null }, { from: 40, display: null } ]
 
   warrior_dps:
+    id_index: 1
     class: warrior
     name_en: "of the Battle Cry"
     name_de: "des Schlachtrufs"
@@ -110,6 +115,7 @@ sets:
 
   # ---------------- Paladin ----------------
   paladin_tank:
+    id_index: 2
     class: paladin
     name_en: "of the Bastion"
     name_de: "der Bastion"
@@ -117,6 +123,7 @@ sets:
     looks: [ { from: 1, display: null }, { from: 40, display: null } ]
 
   paladin_dps:
+    id_index: 3
     class: paladin
     name_en: "of the Crusader"
     name_de: "des Kreuzfahrers"
@@ -124,6 +131,7 @@ sets:
     looks: [ { from: 1, display: null }, { from: 40, display: null } ]
 
   paladin_heal:
+    id_index: 4
     class: paladin
     name_en: "of the Lightbringer"
     name_de: "des Lichtbringers"
@@ -132,6 +140,7 @@ sets:
 
   # ---------------- Todesritter (ab 55) ----------------
   deathknight_tank:
+    id_index: 5
     class: deathknight
     name_en: "of the Deathwatch"
     name_de: "der Totenwacht"
@@ -139,6 +148,7 @@ sets:
     looks: [ { from: 55, display: null } ]
 
   deathknight_dps:
+    id_index: 6
     class: deathknight
     name_en: "of Damnation"
     name_de: "der Verdammnis"
@@ -147,6 +157,7 @@ sets:
 
   # ---------------- Jäger ----------------
   hunter:
+    id_index: 7
     class: hunter
     name_en: "of the Pathfinder"
     name_de: "des Fährtensuchers"
@@ -155,6 +166,7 @@ sets:
 
   # ---------------- Schamane ----------------
   shaman_enhancement:
+    id_index: 8
     class: shaman
     name_en: "of the Stormstrike"
     name_de: "des Sturmschlags"
@@ -162,6 +174,7 @@ sets:
     looks: [ { from: 1, display: null }, { from: 40, display: null } ]
 
   shaman_elemental:
+    id_index: 9
     class: shaman
     name_en: "of the Thundercaller"
     name_de: "des Donnerrufers"
@@ -169,6 +182,7 @@ sets:
     looks: [ { from: 1, display: null }, { from: 40, display: null } ]
 
   shaman_restoration:
+    id_index: 10
     class: shaman
     name_en: "of the Tides"
     name_de: "der Gezeiten"
@@ -177,6 +191,7 @@ sets:
 
   # ---------------- Schurke ----------------
   rogue:
+    id_index: 11
     class: rogue
     name_en: "of the Shadowwalker"
     name_de: "des Schattenläufers"
@@ -185,6 +200,7 @@ sets:
 
   # ---------------- Druide ----------------
   druid_feral:
+    id_index: 12
     class: druid
     name_en: "of the Wild"
     name_de: "der Wildnis"          # Katze und Bär gemeinsam; bei Bedarf später teilen
@@ -192,6 +208,7 @@ sets:
     looks: [ { from: 1, display: null } ]
 
   druid_balance:
+    id_index: 13
     class: druid
     name_en: "of Starfall"
     name_de: "des Sternenfalls"
@@ -199,6 +216,7 @@ sets:
     looks: [ { from: 1, display: null } ]
 
   druid_restoration:
+    id_index: 14
     class: druid
     name_en: "of the Grove"
     name_de: "des Hains"
@@ -207,6 +225,7 @@ sets:
 
   # ---------------- Priester ----------------
   priest_shadow:
+    id_index: 15
     class: priest
     name_en: "of the Void"
     name_de: "der Leere"
@@ -214,6 +233,7 @@ sets:
     looks: [ { from: 1, display: null } ]
 
   priest_heal:
+    id_index: 16
     class: priest
     name_en: "of Grace"
     name_de: "der Gnade"
@@ -222,6 +242,7 @@ sets:
 
   # ---------------- Magier ----------------
   mage:
+    id_index: 17
     class: mage
     name_en: "of the Arcanist"
     name_de: "des Arkanisten"
@@ -230,6 +251,7 @@ sets:
 
   # ---------------- Hexenmeister ----------------
   warlock:
+    id_index: 18
     class: warlock
     name_en: "of Corruption"
     name_de: "der Verderbnis"

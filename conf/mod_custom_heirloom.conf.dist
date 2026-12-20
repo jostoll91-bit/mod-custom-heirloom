@@ -1,0 +1,74 @@
+#
+# This file is part of the AzerothCore Project. See AUTHORS file for Copyright information
+#
+
+[worldserver]
+
+########################################
+# mod-custom-heirloom
+########################################
+#
+#    CustomHeirloom.Enable
+#        Description: Adjust custom heirloom items to the level of their owner. While disabled the
+#                     items stay usable, but keep their current tier.
+#        Default:     1 - Enabled
+#                     0 - Disabled
+#
+
+CustomHeirloom.Enable = 1
+
+#
+#    CustomHeirloom.UpgradeOnLevelChange
+#        Description: Adjust all items of a character (equipped, bags, bank, mail) when its level changes.
+#        Default:     1 - Enabled
+#                     0 - Disabled
+#
+
+CustomHeirloom.UpgradeOnLevelChange = 1
+
+#
+#    CustomHeirloom.UpgradeOnLogin
+#        Description: Adjust all items of a character at login.
+#        Default:     1 - Enabled
+#                     0 - Disabled
+#
+
+CustomHeirloom.UpgradeOnLogin = 1
+
+#
+#    CustomHeirloom.IncludeMail
+#        Description: Level change and login also adjust items in the mailbox. Items taken from the
+#                     mailbox are always adjusted.
+#        Default:     1 - Enabled
+#                     0 - Disabled
+#
+
+CustomHeirloom.IncludeMail = 1
+
+#
+#    CustomHeirloom.AllowDowngrade
+#        Description: Lower the tier of an item if its owner's level is below it, e.g. after mailing it to
+#                     a lower character of the account. While disabled such an item cannot be equipped.
+#        Default:     1 - Enabled
+#                     0 - Disabled
+#
+
+CustomHeirloom.AllowDowngrade = 1
+
+#
+#    CustomHeirloom.Announce
+#        Description: Tell the player in chat how many items a level change or login adjusted.
+#        Default:     1 - Enabled
+#                     0 - Disabled
+#
+
+CustomHeirloom.Announce = 1
+
+#
+#    CustomHeirloom.Debug
+#        Description: Log every adjusted item with guid, old and new entry (logger "module").
+#        Default:     0 - Disabled
+#                     1 - Enabled
+#
+
+CustomHeirloom.Debug = 0

@@ -1,0 +1,208 @@
+"""Budget, armor and item level curves derived from existing items of the world database."""
+
+from collections import namedtuple
+from statistics import median
+
+ARMOR_SUBCLASS = {"cloth": 1, "leather": 2, "mail": 3, "plate": 4}
+STAT_TYPE = {
+    "agility": 3, "strength": 4, "intellect": 5, "spirit": 6, "stamina": 7, "defense": 12, "dodge": 13, "parry": 14,
+    "block": 15, "hit": 31, "crit": 32, "haste": 36, "expertise": 37, "attack_power": 38, "mp5": 43,
+    "armor_penetration": 44, "spell_power": 45, "block_value": 48,
+}
+STAT_NAME = {number: name for name, number in STAT_TYPE.items()}
+MIN_SAMPLES = 3
+GREEN = 2
+
+Ref = namedtuple("Ref", "entry quality subclass slot level item_level armor budget display itemset")
+Point = namedtuple("Point", "value source count")
+
+
+def load_references(db, config):
+    """Green and blue armor. Budget is None if the fixed stats do not describe the whole item."""
+    blue = config["budget"]["reference_quality"]
+    inventory_types = {slot["inventory_type"]: name for name, slot in config["slots"].items()}
+    stat_columns = ", ".join(f"stat_type{i}, stat_value{i}" for i in range(1, 11))
+    rows = db.query(
+        "SELECT entry, Quality, subclass, InventoryType, RequiredLevel, ItemLevel, armor, displayid, itemset, "
+        f"RandomProperty, RandomSuffix, spellid_1, {stat_columns} FROM item_template "
+        f"WHERE class = 4 AND Quality IN ({GREEN}, {blue}) AND subclass BETWEEN 1 AND 4 AND RequiredLevel > 0 "
+        f"AND InventoryType IN ({', '.join(map(str, inventory_types))}) ORDER BY entry")
+
+    costs = config["budget"]["stat_costs"]
+    references = []
+    for row in rows:
+        values = {key: int(value) for key, value in row.items()}
+        budget = 0.0
+        for i in range(1, 11):
+            if values[f"stat_value{i}"] > 0:
+                name = STAT_NAME.get(values[f"stat_type{i}"], "default")
+                budget += values[f"stat_value{i}"] * costs.get(name, costs["default"])
+        # Random stats are missing in the template, equip spells carry stats on many old items
+        if values["RandomProperty"] or values["RandomSuffix"] or values["spellid_1"] or not budget:
+            budget = None
+        references.append(Ref(
+            values["entry"], values["Quality"], values["subclass"], inventory_types[values["InventoryType"]],
+            values["RequiredLevel"], values["ItemLevel"], values["armor"] or None, budget, values["displayid"],
+            values["itemset"]))
+    return references
+
+
+class Calibrator:
+    def __init__(self, references, config, tiers):
+        self._references = references
+        self._blue = config["budget"]["reference_quality"]
+        self._window = config["budget"]["reference_level_window"]
+        self._slots = list(config["slots"])
+        self._tiers = tiers
+        self._factors = {}
+
+    def _samples(self, field, tier, quality, slot=None, subclass=None):
+        return [getattr(ref, field) for ref in self._references
+                if ref.quality == quality and abs(ref.level - tier) <= self._window
+                and getattr(ref, field) is not None and (slot is None or ref.slot == slot)
+                and (subclass is None or ref.subclass == subclass)
+                and (ref.subclass == ARMOR_SUBCLASS["cloth"] or ref.slot != "back")]
+
+    def green_factor(self, field, subclass=None):
+        """Median of blue/green over all tiers and slots where both have enough samples."""
+        key = (field, subclass)
+        if key not in self._factors:
+            ratios = []
+            for tier in self._tiers:
+                for slot in self._slots:
+                    blue = self._samples(field, tier, self._blue, slot, subclass)
+                    green = self._samples(field, tier, GREEN, slot, subclass)
+                    if len(blue) >= MIN_SAMPLES and len(green) >= MIN_SAMPLES:
+                        ratios.append(median(blue) / median(green))
+            # e.g. cloth armor only exists on the back slot of this set, but the ratio is measured on all slots
+            self._factors[key] = Point(median(ratios) if ratios else 1.0, "", len(ratios))
+        return self._factors[key]
+
+    def _measure(self, field, tier, slot, subclass):
+        samples = self._samples(field, tier, self._blue, slot, subclass)
+        if len(samples) >= MIN_SAMPLES:
+            return Point(median(samples), "blau", len(samples))
+
+        # Armor depends on the armor class, stats and item level do not
+        wide = subclass if field == "armor" else None
+        if wide is None:
+            samples = self._samples(field, tier, self._blue, slot)
+            if len(samples) >= MIN_SAMPLES:
+                return Point(median(samples), "blau/alle", len(samples))
+
+        samples = self._samples(field, tier, GREEN, slot, wide)
+        if len(samples) >= MIN_SAMPLES:
+            return Point(median(samples) * self.green_factor(field, wide).value, "grün", len(samples))
+        return None
+
+    def curve(self, field, slot, subclass_of_tier):
+        """One point per tier, never falling. subclass_of_tier maps a tier to the armor subclass of the set."""
+        measured = {}
+        for subclass in set(subclass_of_tier.values()):
+            points = {tier: self._measure(field, tier, slot, subclass) for tier in self._tiers}
+            points.update(self._from_other_slots(field, slot, subclass, points))
+            measured.update({(tier, subclass): point for tier, point in points.items()})
+
+        points = []
+        for tier in self._tiers:
+            subclass = subclass_of_tier[tier]
+            point = measured[tier, subclass]
+            if point is None:
+                point = self._interpolate({t: measured[t, subclass].value for t in self._tiers
+                                           if measured[t, subclass]}, tier)
+            points.append(point)
+        return self._monotonic(points)
+
+    def _from_other_slots(self, field, slot, subclass, points):
+        """Tiers outside the measured range, e.g. there are no low level helmets at all.
+
+        Extending the line of the slot itself would be far too strong there, so take the other slots of the
+        same tier and scale them by the ratio between the slots on the tiers both have."""
+        known = [tier for tier in self._tiers if points[tier]]
+        missing = [tier for tier in self._tiers if known and not known[0] <= tier <= known[-1]]
+        estimates = {tier: [] for tier in missing}
+        for other in self._slots:
+            if not missing or other in (slot, "back"):
+                continue
+            theirs = {tier: self._measure(field, tier, other, subclass) for tier in self._tiers}
+            ratios = [points[tier].value / theirs[tier].value for tier in known if theirs[tier]]
+            for tier in missing:
+                if ratios and theirs[tier]:
+                    estimates[tier].append(theirs[tier].value * median(ratios))
+        return {tier: Point(median(values), "andere Slots", len(values))
+                for tier, values in estimates.items() if values}
+
+    @staticmethod
+    def _interpolate(known, tier):
+        below = sorted(t for t in known if t < tier)
+        above = sorted(t for t in known if t > tier)
+        if below and above:
+            low, high = below[-1], above[0]
+        elif len(above) >= 2:
+            low, high = above[:2]
+        elif len(below) >= 2:
+            low, high = below[-2:]
+        else:
+            raise SystemExit(f"Zu wenige Referenz-Items für Stufe {tier}")
+        value = known[low] + (known[high] - known[low]) * (tier - low) / (high - low)
+        # Extrapolating below the first measured tier must not reach zero
+        return Point(max(value, known[min(known)] * tier / min(known)) if not below else value, "interpoliert", 0)
+
+    @staticmethod
+    def _monotonic(points):
+        """Pool adjacent violators: falling stretches are replaced by their mean, weighted by sample count."""
+        blocks = []
+        for point in points:
+            blocks.append([point.value, max(point.count, 1), 1])
+            while len(blocks) > 1 and blocks[-2][0] > blocks[-1][0]:
+                value, weight, size = blocks.pop()
+                last = blocks[-1]
+                last[0] = (last[0] * last[1] + value * weight) / (last[1] + weight)
+                last[1] += weight
+                last[2] += size
+        values = [value for value, _, size in blocks for _ in range(size)]
+        return [point._replace(value=value, source=point.source + ("*" if abs(value - point.value) > 1e-9 else ""))
+                for point, value in zip(points, values)]
+
+
+def distribute(budget, weights, costs, tier, min_levels):
+    """Splits the budget by weight into whole stat values, largest remainders first."""
+    active = {name: weight for name, weight in weights.items() if tier >= min_levels.get(name, 1)}
+    total = sum(active.values())
+    exact = {name: budget * weight / total / costs.get(name, costs["default"]) for name, weight in active.items()}
+    values = {name: int(value) for name, value in exact.items()}
+    spent = sum(value * costs.get(name, costs["default"]) for name, value in values.items())
+    for name in sorted(exact, key=lambda n: values[n] - exact[n]):
+        cost = costs.get(name, costs["default"])
+        if spent + cost <= budget + cost / 2:
+            values[name] += 1
+            spent += cost
+    if not any(values.values()):
+        values[max(active, key=active.get)] = 1
+    return {name: value for name, value in values.items() if value}
+
+
+def choose_displays(references, slots, subclass, first, last, blue):
+    """One display per slot for the levels first..last, if possible from one item set so that the pieces match."""
+    middle = (first + last) / 2
+    candidates = [ref for ref in references if first <= ref.level <= last]
+    sets = {}
+    for ref in candidates:
+        if ref.itemset and ref.subclass == subclass and ref.slot != "back":
+            sets.setdefault(ref.itemset, {}).setdefault(ref.slot, ref)
+
+    def rank(pieces):
+        distance = abs(median(ref.level for ref in pieces.values()) - middle)
+        return -len(pieces), distance, min(ref.entry for ref in pieces.values())
+
+    chosen = dict(min(sets.values(), key=rank)) if sets else {}
+    for slot in slots:
+        if slot in chosen:
+            continue
+        wanted = ARMOR_SUBCLASS["cloth"] if slot == "back" else subclass
+        fitting = [ref for ref in candidates if ref.slot == slot and ref.subclass == wanted and ref.display]
+        if not fitting:
+            raise SystemExit(f"Keine Optik für {slot} ({first}-{last}) gefunden")
+        target = median(ref.level for ref in chosen.values()) if chosen else middle
+        chosen[slot] = min(fitting, key=lambda ref: (abs(ref.level - target), ref.quality != blue, ref.entry))
+    return chosen
