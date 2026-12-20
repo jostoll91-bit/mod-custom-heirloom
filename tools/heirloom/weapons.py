@@ -86,7 +86,8 @@ def load_weapons(db, config, models):
         look = Look(values["entry"], item_name, values["Quality"], values["RequiredLevel"], values["displayid"],
                     values["Material"], values["sheath"], model, stats - {None})
         for name in look_names[kind]:
-            if look.sheath == types[name]["sheath"] and re.match(types[name]["model"], model, re.I):
+            # Looks chosen by hand may be carried differently, the item keeps the sheath of its weapon type
+            if (look.entry in named or look.sheath == types[name]["sheath"]) and re.match(types[name]["model"], model, re.I):
                 looks[name].append(look)
     return references, looks
 
@@ -200,6 +201,9 @@ def build_weapons(config, set_name, calibrator, originals, looks, tiers, chest_k
                 raise SystemExit(f"{set_name}: keine passende Optik für {weapon} ab {start}"
                                  + (f" (Item {wanted})" if wanted else ""))
             chosen[start] = fitting[0]
+            if fitting[0] not in candidates[weapon, start]:
+                others = [look for look in candidates[weapon, start] if look.display != fitting[0].display]
+                candidates[weapon, start] = [fitting[0], *others][:CANDIDATES]
 
         for tier in active:
             look = chosen[max(start for start in starts if start <= tier)]

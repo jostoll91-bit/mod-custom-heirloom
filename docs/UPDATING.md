@@ -89,6 +89,13 @@ Die Ladefunktion `Addmod_custom_heirloomScripts()` ruft der beim Bauen erzeugte 
 | `EQUIPMENT_SLOT_START` bis `BUYBACK_SLOT_START` (lückenlose Slot-Nummern) | `game/Entities/Player/Player.h` |
 | `SetHealth`, `SetPower`, `GetMaxHealth`, `GetMaxPower`, `IsFullHealth` | `game/Entities/Unit/Unit.h` |
 
+**Befehl give**
+
+| Funktion | Datei im Kern |
+|---|---|
+| `bool Player::StoreNewItemInBestSlots(uint32 item_id, uint32 item_count)` | `game/Entities/Player/Player.cpp` |
+| `INVTYPE_SHIELD`, `INVTYPE_WEAPON` (`ItemTemplate::InventoryType`) | `game/Entities/Item/ItemTemplate.h` |
+
 **Post**
 
 | Funktion | Datei im Kern |
@@ -148,6 +155,7 @@ Selbsttest:
 | Tabelle | Datenbank | Zugriff | Struktur im Kern (`data/sql/base/`) |
 |---|---|---|---|
 | `mod_custom_heirloom_tier` | world | eigene Tabelle, liest | keine, kommt aus dem Modul-SQL |
+| `mod_custom_heirloom_set` | world | eigene Tabelle, liest | keine, kommt aus dem Modul-SQL |
 | `item_template` | world | Modul-SQL schreibt, `check` liest | `db_world/item_template.sql`, gelesen in `game/Globals/ObjectMgr.cpp` |
 | `item_dbc` | world | Modul-SQL schreibt, `check` liest | `db_world/item_dbc.sql`, gelesen in `game/DataStores/DBCStores.cpp` |
 | `item_template_locale` | world | Modul-SQL schreibt | `db_world/item_template_locale.sql` |
@@ -221,6 +229,7 @@ Von harmlos bis endgültig:
       DELETE FROM `item_template` WHERE `entry` BETWEEN 950000 AND 999999;
       DELETE FROM `item_dbc` WHERE `ID` BETWEEN 950000 AND 999999;
       DROP TABLE `mod_custom_heirloom_tier`;
+      DROP TABLE `mod_custom_heirloom_set`;
       ```
    6. Beim nächsten Login räumt der Server übrige Items selbst ab. Danach die Patches aus den Clients entfernen und
       `Cache` löschen.

@@ -9,8 +9,8 @@ import os
 
 import yaml
 
-from heirloom.calibrate import (ARMOR_SUBCLASS, IDS_PER_SET, IDS_PER_SLOT, STAT_TYPE, Calibrator, choose_displays,
-                                load_look_items, load_references)
+from heirloom.calibrate import (ARMOR_SUBCLASS, IDS_PER_SET, IDS_PER_SLOT, ROBE, STAT_TYPE, Calibrator,
+                                choose_displays, load_look_items, load_references)
 from heirloom.db import WorldDB
 from heirloom.output import write_dbc, write_mpq, write_sql
 from heirloom.scaling import OriginalHeirlooms
@@ -29,7 +29,7 @@ MATERIAL = {"cloth": 7, "leather": 8, "mail": 5, "plate": 6}
 def parse_arguments():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--set", action="append", dest="sets",
-                        help="Set-Name, mehrfach möglich (Standard: prototype_set)")
+                        help="nur dieses Set, mehrfach möglich (Standard: alle Sets, nötig zum Freigeben)")
     parser.add_argument("--check", action="store_true",
                         help="nur rechnen und Bericht ausgeben, keine Dateien schreiben")
     parser.add_argument("--conf", default=os.path.join(CORE, "env/dist/etc/worldserver.conf"))
@@ -95,12 +95,12 @@ def build_set(config, name, calibrator, references, look_items, tiers):
     for i, look in enumerate(definition["looks"]):
         last = starts[i + 1] - 1 if i + 1 < len(starts) else settings["max_level"]
         if look["display"]:
-            looks[look["from"]] = {slot: (look["display"][slot], None) for slot in config["slots"]}
+            looks[look["from"]] = {slot: (look["display"][slot], None, False) for slot in config["slots"]}
         else:
             chosen = choose_displays(references, look_items, config["slots"], ARMOR_SUBCLASS[armor_class[max(
                 tier for tier in tiers if tier <= last)]], look["from"], last, budget["reference_quality"],
                 look)
-            looks[look["from"]] = {slot: (ref.display, ref.entry) for slot, ref in chosen.items()}
+            looks[look["from"]] = {slot: (ref.display, ref.entry, ref.robe) for slot, ref in chosen.items()}
 
     active_tiers = [tier for tier in tiers if tier >= player_class["start_level"]]
     set_kind, main_stat = original_kind(config, name)
@@ -133,14 +133,14 @@ def build_set(config, name, calibrator, references, look_items, tiers):
             sources = [curves[field, slot, tier] for field in ("budget", "armor", "item_level")]
             names_en, names_de = (config[key]["back"] if slot == "back" else config[key][kind][slot]
                                   for key in ("slot_names_en", "slot_names_de"))
-            display, display_source = looks[at_level(definition["looks"], tier)["from"]][slot]
+            display, display_source, robe = looks[at_level(definition["looks"], tier)["from"]][slot]
             items.append({
                 "entry": first_id + slot_definition["index"] * IDS_PER_SLOT + tier_index,
                 "set_id": definition["id_index"],
                 "slot": slot, "slot_index": slot_definition["index"], "tier": tier, "kind": kind,
                 "name_en": f"{names_en} {definition['name_en']}", "name_de": f"{names_de} {definition['name_de']}",
                 "display": display, "display_source": display_source, "class_mask": player_class["mask"],
-                "inventory_type": slot_definition["inventory_type"], "quality": settings["quality"],
+                "inventory_type": ROBE if robe else slot_definition["inventory_type"], "quality": settings["quality"],
                 "account_bound": settings["account_bound"],
                 "item_level": max(1, round(sources[2].value)), "armor": max(1, round(sources[1].value * factor)),
                 "stats": stats[slot, tier], "budget": budgets[slot, tier], "sources": sources,
@@ -412,7 +412,7 @@ def main():
     arguments = parse_arguments()
     config = load_config()
     sets, weapons, ranges, calibrator, originals = calculate(
-        config, arguments.sets or [config["prototype_set"]], arguments)
+        config, arguments.sets or list(config["sets"]), arguments)
 
     items = [item for pieces in sets.values() for item in pieces]
     factors = {"Werte": ("budget", None), "Itemlevel": ("item_level", None)}
@@ -427,6 +427,8 @@ def main():
     templates = [template_row(item) for item in items]
     tier_rows = [{"entry": item["entry"], "set_id": item["set_id"], "slot": item["slot_index"],
                   "tier_level": item["tier"]} for item in items]
+    set_rows = [{"set_id": config["sets"][name]["id_index"], "name": name,
+                 "class_mask": config["classes"][config["sets"][name]["class"]]["mask"]} for name in sets]
     output = os.path.join(TOOLS, "output")
     os.makedirs(output, exist_ok=True)
 
@@ -437,7 +439,7 @@ def main():
         write_mpq(dbc, patch)
 
     sql = os.path.join(output, "mod_custom_heirloom_items.sql")
-    write_sql(sql, templates, tier_rows, {item["entry"]: item["name_de"] for item in items}, ranges)
+    write_sql(sql, templates, tier_rows, {item["entry"]: item["name_de"] for item in items}, ranges, set_rows)
     report_path = os.path.join(output, "bericht.md")
     with open(report_path, "w", encoding="utf-8") as target:
         target.write(report)

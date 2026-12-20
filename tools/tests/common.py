@@ -23,6 +23,16 @@ def read_dbc(name, directory=DBC):
     return [struct.unpack_from(f"<{fields}I", data, 20 + i * size) for i in range(records)]
 
 
+def read_displays():
+    """DisplayID -> all texts of ItemDisplayInfo.dbc: models, textures and icons."""
+    with open(os.path.join(DBC, "ItemDisplayInfo.dbc"), "rb") as dbc:
+        data = dbc.read()
+    _, records, fields, size, _ = struct.unpack_from("<4s4I", data)
+    strings = 20 + records * size
+    return {row[0]: [data[strings + row[i]:data.index(b"\0", strings + row[i])].decode("latin-1")
+                     for i in (*range(1, 7), *range(15, 23))] for row in read_dbc("ItemDisplayInfo.dbc")}
+
+
 @cache
 def calculated():
     """Config and the result of generate.calculate for every set. Tests must not change it."""

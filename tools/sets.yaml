@@ -1,5 +1,5 @@
 # =====================================================================
-#  mod-custom-heirloom – Set-Definition (Entwurf v0.6)
+#  mod-custom-heirloom – Set-Definition (v0.8)
 #  Zentrale Quelle für den Generator (tools/generate.py).
 #  Aus dieser Datei werden erzeugt: item_template (Name enUS) + item_template_locale (deDE),
 #  Item.dbc-Einträge (Server: Tabelle item_dbc, Client: Patch) und die Upgrade-Tabelle des Moduls.
@@ -11,6 +11,7 @@
 #  v0.5: max_stats_per_item, stat_exponent und itemset (Optik aus einem Original-Set).
 #  v0.6: budget.reference (Kalibrierung gegen Original-Erbstücke), power_factor 1.0, Tank-Sets mit mehr Stärke.
 #  v0.7: weapon_types und set_weapons (Waffen, Schilde, Nebenhände), feste Slot-Nummern (index).
+#  v0.8: Optik aller 19 Sets in fünf Abschnitten (Todesritter drei), Waffen je Abschnitt, Roben.
 #  v0.4: id_index je Set für dauerhaft stabile Item-IDs.
 # =====================================================================
 
@@ -108,6 +109,8 @@ classes:
 #            itemset: <Nummer> -> Optik aus diesem Original-Set (item_template.itemset), Qualität egal.
 #            items: { <Slot>: <ID des Original-Items> } -> einzelne Teile, gehen vor itemset.
 #            Leitlinie: frühe Stufen schlicht, späte episch.
+#            Roben sind als chest erlaubt, der Generator übernimmt dann ihren InventoryType 20.
+#            Regeln und Vorschläge: docs/looks-vorschlag.md, keine Fraktionswappen.
 #  Klassen mit Rüstungswechsel bei 40 brauchen mindestens zwei Optiken.
 # ---------------------------------------------------------------------
 sets:
@@ -136,7 +139,19 @@ sets:
     name_en: "of the Battle Cry"
     name_de: "des Schlachtrufs"
     weights: { strength: 35, stamina: 18, crit: 15, hit: 12, expertise: 8, armor_penetration: 12 }
-    looks: [ { from: 1, display: null }, { from: 40, display: null } ]
+    looks:
+      # Hulking …
+      - { from: 1, display: null, items: { head: 15540, shoulders: 14749, chest: 14744, waist: 14746,
+          legs: 14748, feet: 14742, wrists: 14743, hands: 14747, back: 14745 } }
+      # Ravager …
+      - { from: 20, display: null, items: { head: 14774, shoulders: 14776, chest: 14768, waist: 14773,
+          legs: 14775, feet: 14769, wrists: 14770, hands: 14772, back: 14771 } }
+      # Battlegear of Heroism
+      - { from: 40, display: null, itemset: 511, items: { back: 13340 } }
+      # Battlegear of Might
+      - { from: 60, display: null, itemset: 209, items: { back: 17107 } }
+      # Warbringer Battlegear
+      - { from: 70, display: null, itemset: 655, items: { waist: 28566, feet: 30641, wrists: 28502, back: 24259 } }
 
   # ---------------- Paladin ----------------
   paladin_tank:
@@ -146,7 +161,19 @@ sets:
     name_de: "der Bastion"
     weights: { stamina: 27.4, strength: 16, defense: 15.5, dodge: 10, parry: 9.1,
                block_value: 5.5, hit: 8.2, expertise: 8.2 }
-    looks: [ { from: 1, display: null }, { from: 40, display: null } ]
+    looks:
+      # Defender …
+      - { from: 1, display: null, items: { head: 13127, shoulders: 6579, chest: 6580, waist: 6576, legs: 6578,
+          feet: 6573, wrists: 6574, hands: 6577, back: 6575 } }
+      # Knight's …
+      - { from: 20, display: null, items: { head: 7456, shoulders: 7459, chest: 7454, waist: 7462, legs: 7455,
+          feet: 7458, wrists: 7461, hands: 7457, back: 7460 } }
+      # Lightforge Armor
+      - { from: 40, display: null, itemset: 188, items: { back: 13386 } }
+      # Judgement Armor
+      - { from: 60, display: null, itemset: 217, items: { back: 21397 } }
+      # Justicar Armor
+      - { from: 70, display: null, itemset: 625, items: { waist: 28733, feet: 28569, wrists: 28512, back: 24253 } }
 
   paladin_dps:
     id_index: 3
@@ -154,7 +181,19 @@ sets:
     name_en: "of the Crusader"
     name_de: "des Kreuzfahrers"
     weights: { strength: 35, stamina: 18, crit: 15, hit: 12, haste: 8, expertise: 7, intellect: 5 }
-    looks: [ { from: 1, display: null }, { from: 40, display: null } ]
+    looks:
+      # Fortified …
+      - { from: 1, display: null, items: { head: 10408, shoulders: 9817, chest: 9818, waist: 9814, legs: 9815,
+          feet: 9810, wrists: 9811, hands: 9813, back: 9812 } }
+      # Jazeraint …
+      - { from: 20, display: null, items: { head: 9902, shoulders: 9904, chest: 9897, waist: 9901, legs: 9903,
+          feet: 9895, wrists: 9896, hands: 9900, back: 9898 } }
+      # Soulforge Armor
+      - { from: 40, display: null, itemset: 516, items: { back: 13376 } }
+      # Avenger's Battlegear
+      - { from: 60, display: null, itemset: 505, items: { waist: 21606, wrists: 21587, hands: 21623, back: 21621 } }
+      # Lightbringer Battlegear
+      - { from: 70, display: null, itemset: 680, items: { back: 32331 } }
 
   paladin_heal:
     id_index: 4
@@ -162,7 +201,20 @@ sets:
     name_en: "of the Lightbringer"
     name_de: "des Lichtbringers"
     weights: { intellect: 30, spell_power: 30, stamina: 10, crit: 15, haste: 10, mp5: 5 }
-    looks: [ { from: 1, display: null }, { from: 40, display: null } ]
+    looks:
+      # Burnished …
+      - { from: 1, display: null, items: { head: 6389, shoulders: 4694, chest: 2989, waist: 4697, legs: 2990,
+          feet: 2991, wrists: 3211, hands: 2992, back: 4695 } }
+      # Golden Scale …
+      - { from: 20, display: null, items: { head: 3837, shoulders: 3841, chest: 3845, waist: 4712, legs: 3843,
+          feet: 3847, wrists: 6040, hands: 9366, back: 4711 } }
+      # Freethinker's Armor
+      - { from: 40, display: null, itemset: 475, items: { head: 10168, shoulders: 12625, legs: 20266,
+          feet: 20265, hands: 20264, back: 18413 } }
+      # Lawbringer Armor
+      - { from: 60, display: null, itemset: 208, items: { back: 18208 } }
+      # Crystalforge Raiment
+      - { from: 70, display: null, itemset: 627, items: { waist: 29965, feet: 30033, wrists: 28512, back: 29989 } }
 
   # ---------------- Todesritter (ab 55) ----------------
   deathknight_tank:
@@ -171,7 +223,16 @@ sets:
     name_en: "of the Deathwatch"
     name_de: "der Totenwacht"
     weights: { stamina: 29.5, strength: 16, defense: 16.6, dodge: 11.1, parry: 10.2, hit: 8.3, expertise: 8.3 }
-    looks: [ { from: 55, display: null } ]
+    looks:
+      # Acherus Knight's …
+      - { from: 55, display: null, items: { head: 34652, shoulders: 34655, chest: 34650, waist: 34651,
+          legs: 34656, feet: 34648, wrists: 34653, hands: 34649, back: 13340 } }
+      # Deathbone Guardian
+      - { from: 60, display: null, itemset: 124, items: { head: 22411, shoulders: 13405, wrists: 18533,
+          back: 23050 } }
+      # Scourgeborne Plate (T7, 10er-Version, violett)
+      - { from: 70, display: null, items: { head: 39625, shoulders: 39627, chest: 39623, waist: 37241,
+          legs: 39626, feet: 41392, wrists: 37668, hands: 39624, back: 39272 } }
 
   deathknight_dps:
     id_index: 6
@@ -179,7 +240,15 @@ sets:
     name_en: "of Damnation"
     name_de: "der Verdammnis"
     weights: { strength: 35, stamina: 18, crit: 13, hit: 12, haste: 8, expertise: 6, armor_penetration: 8 }
-    looks: [ { from: 55, display: null } ]
+    looks:
+      # Acherus Knight's …
+      - { from: 55, display: null, items: { head: 34652, shoulders: 34655, chest: 34650, waist: 34651,
+          legs: 34656, feet: 34648, wrists: 34653, hands: 34649, back: 12967 } }
+      # Dreadnaught's Battlegear
+      - { from: 60, display: null, itemset: 523, items: { back: 23045 } }
+      # Scourgeborne Battlegear (T7, 25er-Version, schwarz)
+      - { from: 70, display: null, items: { head: 40554, shoulders: 40557, chest: 40550, waist: 37171,
+          legs: 40556, feet: 40742, wrists: 37620, hands: 40552, back: 39415 } }
 
   # ---------------- Jäger ----------------
   hunter:
@@ -188,7 +257,19 @@ sets:
     name_en: "of the Pathfinder"
     name_de: "des Fährtensuchers"
     weights: { agility: 35, stamina: 18, intellect: 7, attack_power: 13, crit: 13, hit: 14 }
-    looks: [ { from: 1, display: null }, { from: 40, display: null } ]
+    looks:
+      # Wrangler's …
+      - { from: 1, display: null, items: { head: 15339, shoulders: 15338, chest: 15337, waist: 15329,
+          legs: 15336, feet: 15330, wrists: 15331, hands: 15334, back: 15333 } }
+      # Huntsman's …
+      - { from: 20, display: null, items: { head: 9889, shoulders: 9894, chest: 9887, waist: 9891, legs: 9893,
+          feet: 9885, wrists: 9886, hands: 9892, back: 9890 } }
+      # Beaststalker Armor
+      - { from: 40, display: null, itemset: 186, items: { back: 18510 } }
+      # Dragonstalker Armor
+      - { from: 60, display: null, itemset: 215, items: { back: 20579 } }
+      # Demon Stalker Armor
+      - { from: 70, display: null, itemset: 651, items: { waist: 28656, feet: 28746, wrists: 28454, back: 28777 } }
 
   # ---------------- Schamane ----------------
   shaman_enhancement:
@@ -197,7 +278,19 @@ sets:
     name_en: "of the Stormstrike"
     name_de: "des Sturmschlags"
     weights: { agility: 25, strength: 8, stamina: 18, intellect: 6, attack_power: 12, crit: 11, hit: 12, haste: 8 }
-    looks: [ { from: 1, display: null }, { from: 40, display: null } ]
+    looks:
+      # Prospector's …
+      - { from: 1, display: null, items: { head: 7413, shoulders: 14566, chest: 14562, waist: 14559,
+          legs: 14565, feet: 14560, wrists: 14561, hands: 14564, back: 14563 } }
+      # Dokebi …
+      - { from: 20, display: null, items: { head: 14584, shoulders: 14587, chest: 14581, waist: 14578,
+          legs: 14585, feet: 14579, wrists: 14580, hands: 14583, back: 14582 } }
+      # The Five Thunders
+      - { from: 40, display: null, itemset: 519, items: { back: 19907 } }
+      # Stormcaller's Garb
+      - { from: 60, display: null, itemset: 501, items: { waist: 21607, wrists: 21588, hands: 21624, back: 21403 } }
+      # Cataclysm Harness
+      - { from: 70, display: null, itemset: 636, items: { waist: 30030, feet: 30043, wrists: 30047, back: 29994 } }
 
   shaman_elemental:
     id_index: 9
@@ -205,7 +298,19 @@ sets:
     name_en: "of the Thundercaller"
     name_de: "des Donnerrufers"
     weights: { intellect: 25, spell_power: 32, stamina: 13, crit: 10, haste: 10, hit: 10 }
-    looks: [ { from: 1, display: null }, { from: 40, display: null } ]
+    looks:
+      # Feral …
+      - { from: 1, display: null, items: { head: 6204, shoulders: 15313, chest: 15311, waist: 15308,
+          legs: 15312, feet: 15305, wrists: 15306, hands: 15310, back: 15309 } }
+      # Warden's …
+      - { from: 20, display: null, items: { head: 15373, shoulders: 14603, chest: 14601, waist: 14598,
+          legs: 14605, feet: 14599, wrists: 14600, hands: 14606, back: 14602 } }
+      # The Elements
+      - { from: 40, display: null, itemset: 187, items: { back: 12905 } }
+      # The Ten Storms
+      - { from: 60, display: null, itemset: 216, items: { back: 18811 } }
+      # Skyshatter Regalia
+      - { from: 70, display: null, itemset: 684, items: { back: 32323 } }
 
   shaman_restoration:
     id_index: 10
@@ -213,7 +318,20 @@ sets:
     name_en: "of the Tides"
     name_de: "der Gezeiten"
     weights: { intellect: 30, spell_power: 30, stamina: 12, crit: 10, haste: 11, mp5: 7 }
-    looks: [ { from: 1, display: null }, { from: 40, display: null } ]
+    looks:
+      # Warped Leather (blau)
+      - { from: 1, display: null, items: { head: 6688, shoulders: 10405, chest: 1509, waist: 1502, legs: 1507,
+          feet: 1503, wrists: 1504, hands: 1506, back: 3511 } }
+      # Trickster's …
+      - { from: 20, display: null, items: { head: 15363, shoulders: 15368, chest: 15359, waist: 15361,
+          legs: 15366, feet: 15362, wrists: 15360, hands: 15365, back: 15364 } }
+      # Augur's Regalia
+      - { from: 40, display: null, itemset: 476, items: { head: 18870, shoulders: 21454, legs: 20260,
+          feet: 20262, hands: 20257, back: 18510 } }
+      # The Earthfury
+      - { from: 60, display: null, itemset: 207, items: { back: 22658 } }
+      # Cyclone Raiment
+      - { from: 70, display: null, itemset: 631, items: { waist: 28567, feet: 30682, wrists: 28503, back: 28765 } }
 
   # ---------------- Schurke ----------------
   rogue:
@@ -222,7 +340,18 @@ sets:
     name_en: "of the Shadowwalker"
     name_de: "des Schattenläufers"
     weights: { agility: 35, stamina: 18, attack_power: 12, crit: 12, hit: 13, expertise: 6, haste: 4 }
-    looks: [ { from: 1, display: null } ]
+    looks:
+      # Bandit …
+      - { from: 1, display: null, items: { head: 5753, shoulders: 10405, chest: 9782, waist: 9775, legs: 9781,
+          feet: 9776, wrists: 9777, hands: 9780, back: 9779 } }
+      # Defias Leather
+      - { from: 20, display: null, itemset: 161, items: { head: 22718, shoulders: 2264, wrists: 4795, back: 5193 } }
+      # Shadowcraft Armor
+      - { from: 40, display: null, itemset: 184, items: { back: 18689 } }
+      # Bloodfang Armor
+      - { from: 60, display: null, itemset: 213, items: { back: 19398 } }
+      # Netherblade
+      - { from: 70, display: null, itemset: 621, items: { waist: 28750, feet: 28669, wrists: 28514, back: 28672 } }
 
   # ---------------- Druide ----------------
   druid_feral:
@@ -231,7 +360,19 @@ sets:
     name_en: "of the Wild"
     name_de: "der Wildnis"          # Katze und Bär gemeinsam; bei Bedarf später teilen
     weights: { agility: 30, stamina: 22, attack_power: 10, crit: 10, hit: 10, expertise: 10, dodge: 8 }
-    looks: [ { from: 1, display: null } ]
+    looks:
+      # Bristlebark …
+      - { from: 1, display: null, items: { head: 4052, shoulders: 14573, chest: 14570, waist: 14567,
+          legs: 14574, feet: 14568, wrists: 14569, hands: 14572, back: 14571 } }
+      # Wolf Rider's …
+      - { from: 20, display: null, items: { head: 8345, shoulders: 15375, chest: 15376, waist: 15369,
+          legs: 15374, feet: 15370, wrists: 15377, hands: 15372, back: 15371 } }
+      # Feralheart Raiment
+      - { from: 40, display: null, itemset: 513, items: { back: 19907 } }
+      # Cenarion Raiment
+      - { from: 60, display: null, itemset: 205, items: { back: 18541 } }
+      # Malorne Harness
+      - { from: 70, display: null, itemset: 640, items: { waist: 28655, feet: 28752, wrists: 28453, back: 28764 } }
 
   druid_balance:
     id_index: 13
@@ -239,7 +380,19 @@ sets:
     name_en: "of Starfall"
     name_de: "des Sternenfalls"
     weights: { intellect: 25, spell_power: 32, stamina: 13, crit: 10, haste: 10, hit: 10 }
-    looks: [ { from: 1, display: null } ]
+    looks:
+      # Bard's …
+      - { from: 1, display: null, items: { head: 4048, shoulders: 5404, chest: 6552, waist: 6558, legs: 6553,
+          feet: 6557, wrists: 6556, hands: 6554, back: 4701 } }
+      # Ghostwalker …
+      - { from: 20, display: null, items: { head: 15146, shoulders: 15150, chest: 15144, waist: 15148,
+          legs: 15151, feet: 15142, wrists: 15143, hands: 15149, back: 15147 } }
+      # Wildheart Raiment
+      - { from: 40, display: null, itemset: 185, items: { back: 18496 } }
+      # Genesis Raiment
+      - { from: 60, display: null, itemset: 493, items: { waist: 21609, wrists: 21594, hands: 21617, back: 21409 } }
+      # Thunderheart Regalia
+      - { from: 70, display: null, itemset: 677, items: { back: 32524 } }
 
   druid_restoration:
     id_index: 14
@@ -247,7 +400,20 @@ sets:
     name_en: "of the Grove"
     name_de: "des Hains"
     weights: { intellect: 26, spirit: 12, spell_power: 30, stamina: 12, haste: 12, crit: 8 }
-    looks: [ { from: 1, display: null } ]
+    looks:
+      # Forest Leather …
+      - { from: 1, display: null, items: { head: 3011, shoulders: 4709, chest: 3055, waist: 6382, legs: 3056,
+          feet: 3057, wrists: 3202, hands: 3058, back: 4710 } }
+      # Embrace of the Viper
+      - { from: 20, display: null, itemset: 162, items: { head: 15353, shoulders: 15357, wrists: 15351,
+          back: 15354 } }
+      # Haruspex's Garb
+      - { from: 40, display: null, itemset: 479, items: { head: 14686, shoulders: 19928, legs: 19877,
+          feet: 19892, hands: 10149, back: 19907 } }
+      # Stormrage Raiment
+      - { from: 60, display: null, itemset: 214, items: { back: 20579 } }
+      # Nordrassil Raiment
+      - { from: 70, display: null, itemset: 642, items: { waist: 29984, feet: 30041, wrists: 30062, back: 29994 } }
 
   # ---------------- Priester ----------------
   priest_shadow:
@@ -256,7 +422,19 @@ sets:
     name_en: "of the Void"
     name_de: "der Leere"
     weights: { intellect: 22, spirit: 6, stamina: 14, spell_power: 32, crit: 8, haste: 10, hit: 8 }
-    looks: [ { from: 1, display: null } ]
+    looks:
+      # Silver-thread …
+      - { from: 1, display: null, items: { head: 3556, shoulders: 6395, chest: 4035, waist: 4714, legs: 4037,
+          feet: 6394, wrists: 4036, hands: 6393, back: 4713 } }
+      # Darkmist …
+      - { from: 20, display: null, items: { head: 14246, shoulders: 14243, chest: 14244, waist: 14245,
+          legs: 14242, feet: 14238, wrists: 14240, hands: 14241, back: 14239 } }
+      # Necropile Raiment
+      - { from: 40, display: null, itemset: 122, items: { head: 22302, waist: 22306, hands: 22304, back: 18689 } }
+      # Vestments of Prophecy
+      - { from: 60, display: null, itemset: 202, items: { back: 18208 } }
+      # Absolution Regalia
+      - { from: 70, display: null, itemset: 674, items: { back: 32590 } }
 
   priest_heal:
     id_index: 16
@@ -264,7 +442,19 @@ sets:
     name_en: "of Grace"
     name_de: "der Gnade"
     weights: { intellect: 28, spirit: 15, spell_power: 32, stamina: 10, crit: 7, haste: 8 }
-    looks: [ { from: 1, display: null } ]
+    looks:
+      # Seer's …
+      - { from: 1, display: null, items: { head: 7048, shoulders: 4698, chest: 2981, waist: 4699, legs: 2982,
+          feet: 2983, wrists: 3645, hands: 2984, back: 6378 } }
+      # Aurora …
+      - { from: 20, display: null, items: { head: 4041, shoulders: 4729, chest: 6415, waist: 6418, legs: 4044,
+          feet: 6416, wrists: 4043, hands: 4042, back: 6417 } }
+      # Vestments of the Devout
+      - { from: 40, display: null, itemset: 182, items: { back: 13386 } }
+      # Vestments of Transcendence
+      - { from: 60, display: null, itemset: 211, items: { back: 19430 } }
+      # Avatar Raiment
+      - { from: 70, display: null, itemset: 665, items: { waist: 30036, feet: 30035, wrists: 32516, back: 29989 } }
 
   # ---------------- Magier ----------------
   mage:
@@ -273,7 +463,19 @@ sets:
     name_en: "of the Arcanist"
     name_de: "des Arkanisten"
     weights: { intellect: 25, stamina: 14, spirit: 3, spell_power: 32, crit: 9, haste: 9, hit: 8 }
-    looks: [ { from: 1, display: null } ]
+    looks:
+      # Mystic's …
+      - { from: 1, display: null, items: { head: 3345, shoulders: 4314, chest: 14371, waist: 14025, legs: 14370,
+          feet: 14364, wrists: 14366, hands: 14367, back: 14365 } }
+      # Regal …
+      - { from: 20, display: null, items: { head: 7470, shoulders: 7473, chest: 7468, waist: 7476, legs: 7469,
+          feet: 7472, wrists: 7475, hands: 7471, back: 7474 } }
+      # Magister's Regalia
+      - { from: 40, display: null, itemset: 181, items: { back: 13376 } }
+      # Netherwind Regalia
+      - { from: 60, display: null, itemset: 210, items: { back: 22731 } }
+      # Tirisfal Regalia
+      - { from: 70, display: null, itemset: 649, items: { waist: 30020, feet: 30067, wrists: 29918, back: 28766 } }
 
   # ---------------- Hexenmeister ----------------
   warlock:
@@ -282,7 +484,19 @@ sets:
     name_en: "of Corruption"
     name_de: "der Verderbnis"
     weights: { intellect: 20, stamina: 18, spirit: 4, spell_power: 32, crit: 7, haste: 11, hit: 8 }
-    looks: [ { from: 1, display: null } ]
+    looks:
+      # Ritual …
+      - { from: 1, display: null, items: { head: 4322, shoulders: 3748, chest: 14127, waist: 14131, legs: 14125,
+          feet: 14129, wrists: 14122, hands: 14124, back: 14123 } }
+      # Vital …
+      - { from: 20, display: null, items: { head: 14178, shoulders: 14212, chest: 14213, waist: 14209,
+          legs: 14207, feet: 14214, wrists: 14206, hands: 14211, back: 14210 } }
+      # Dreadmist Raiment
+      - { from: 40, display: null, itemset: 183, items: { back: 18496 } }
+      # Nemesis Raiment
+      - { from: 60, display: null, itemset: 212, items: { back: 19378 } }
+      # Corruptor Raiment
+      - { from: 70, display: null, itemset: 646, items: { waist: 30064, feet: 30050, wrists: 28515, back: 28672 } }
 
 # ---------------------------------------------------------------------
 #  Waffenarten
@@ -344,24 +558,81 @@ set_weapons:
                         items: { 1: { sword_1h: 10825, shield: 4263 }, 20: { sword_1h: 10825, shield: 7726 },
                                  40: { sword_1h: 19555, shield: 1203 }, 60: { sword_1h: 18348, shield: 19349 },
                                  70: { sword_1h: 28749, shield: 32375 } } }
-  warrior_dps:        { types: [sword_2h, axe_1h], theme: [war, battle, blood, rage, fury, slayer, execut, conquer] }
-  paladin_tank:       { types: [mace_1h, shield], theme: [bastion, light, aegis, guard, defen, holy, argent, crusade] }
-  paladin_dps:        { types: [mace_2h], theme: [crusade, light, holy, justice, argent, retribut, righteous] }
-  paladin_heal:       { types: [caster_mace, shield], theme: [light, holy, dawn, bless, grace, redempt, sun] }
-  deathknight_tank:   { types: [sword_2h], theme: [death, frost, rune, bone, grave, doom, ebon, scourge] }
-  deathknight_dps:    { types: [axe_2h, sword_1h], theme: [death, frost, rune, damn, doom, ebon, scourge, soul] }
-  hunter:             { types: [bow, polearm], theme: [hunt, wild, stalk, track, beast, ranger, scout, wind] }
-  shaman_enhancement: { types: [axe_1h], theme: [storm, thunder, wind, earth, totem, lightning] }
-  shaman_elemental:   { types: [caster_mace, shield], theme: [storm, thunder, lightning, flame, earth, elemental] }
-  shaman_restoration: { types: [caster_mace, shield], theme: [tide, water, sea, wave, spirit, ancest, earth] }
-  rogue:              { types: [dagger, sword_1h], theme: [shadow, night, assassin, thie, silent, venom, dark] }
-  druid_feral:        { types: [polearm], theme: [wild, beast, claw, fang, nature, feral, grove] }
-  druid_balance:      { types: [staff], theme: [star, moon, lunar, astral, nature, celest] }
-  druid_restoration:  { types: [caster_mace, offhand], theme: [grove, nature, life, leaf, root, bloom, living] }
-  priest_shadow:      { types: [staff, wand], theme: [shadow, void, dark, twilight, night, soul] }
-  priest_heal:        { types: [caster_mace, offhand, wand], theme: [grace, light, holy, bless, divine, prayer] }
-  mage:               { types: [staff, wand], theme: [arcan, mage, magi, wizard, sorcer, frost, fire, crystal] }
-  warlock:            { types: [staff, wand], theme: [corrupt, demon, fel, soul, shadow, doom, infern] }
+  warrior_dps:        { types: [sword_2h, axe_1h], theme: [war, battle, blood, rage, fury, slayer, execut, conquer],
+                        items: { 1: { sword_2h: 3417, axe_1h: 5196 }, 20: { sword_2h: 1982, axe_1h: 7761 },
+                                 40: { sword_2h: 12790, axe_1h: 12621 }, 60: { sword_2h: 17076, axe_1h: 17068 },
+                                 70: { sword_2h: 28429, axe_1h: 28767 } } }
+  paladin_tank:       { types: [mace_1h, shield], theme: [bastion, light, aegis, guard, defen, holy, argent, crusade],
+                        items: { 1: { mace_1h: 2194, shield: 5443 }, 20: { mace_1h: 7721, shield: 7787 },
+                                 40: { mace_1h: 11684, shield: 12602 }, 60: { mace_1h: 19335, shield: 19348 },
+                                 70: { mace_1h: 28771, shield: 28825 } } }
+  paladin_dps:        { types: [mace_2h], theme: [crusade, light, holy, justice, argent, retribut, righteous],
+                        items: { 1: { mace_2h: 7230 }, 20: { mace_2h: 7723 }, 40: { mace_2h: 18717 },
+                                 60: { mace_2h: 21806 }, 70: { mace_2h: 32332 } } }
+  paladin_heal:       { types: [caster_mace, shield], theme: [light, holy, dawn, bless, grace, redempt, sun],
+                        items: { 1: { caster_mace: 6323, shield: 6320 },
+                                 20: { caster_mace: 13026, shield: 4975 },
+                                 40: { caster_mace: 22713, shield: 19915 },
+                                 60: { caster_mace: 17105, shield: 17106 },
+                                 70: { caster_mace: 30108, shield: 29458 } } }
+  deathknight_tank:   { types: [sword_2h], theme: [death, frost, rune, bone, grave, doom, ebon, scourge],
+                        items: { 55: { sword_2h: 38632 }, 60: { sword_2h: 22691 }, 70: { sword_2h: 40343 } } }
+  deathknight_dps:    { types: [axe_2h, sword_1h], theme: [death, frost, rune, damn, doom, ebon, scourge, soul],
+                        items: { 55: { axe_2h: 38633, sword_1h: 14576 }, 60: { axe_2h: 22815, sword_1h: 23577 },
+                                 70: { axe_2h: 40384, sword_1h: 39291 } } }
+  hunter:             { types: [bow, polearm], theme: [hunt, wild, stalk, track, beast, ranger, scout, wind],
+                        items: { 1: { bow: 6469, polearm: 12989 }, 20: { bow: 2825, polearm: 7758 },
+                                 40: { bow: 12653, polearm: 12583 }, 60: { bow: 18713, polearm: 21635 },
+                                 70: { bow: 28772, polearm: 28774 } } }
+  shaman_enhancement: { types: [axe_1h], theme: [storm, thunder, wind, earth, totem, lightning],
+                        items: { 1: { axe_1h: 1481 }, 20: { axe_1h: 6692 }, 40: { axe_1h: 12798 },
+                                 60: { axe_1h: 21242 }, 70: { axe_1h: 29924 } } }
+  shaman_elemental:   { types: [caster_mace, shield], theme: [storm, thunder, lightning, flame, earth, elemental],
+                        items: { 1: { caster_mace: 2256, shield: 13245 },
+                                 20: { caster_mace: 7687, shield: 6694 },
+                                 40: { caster_mace: 12794, shield: 11785 },
+                                 60: { caster_mace: 19360, shield: 19348 },
+                                 70: { caster_mace: 32500, shield: 30909 } } }
+  shaman_restoration: { types: [caster_mace, shield], theme: [tide, water, sea, wave, spirit, ancest, earth],
+                        items: { 1: { caster_mace: 2194, shield: 5443 },
+                                 20: { caster_mace: 6804, shield: 7787 },
+                                 40: { caster_mace: 19890, shield: 19862 },
+                                 60: { caster_mace: 17105, shield: 17066 },
+                                 70: { caster_mace: 30058, shield: 28754 } } }
+  rogue:              { types: [dagger, sword_1h], theme: [shadow, night, assassin, thie, silent, venom, dark],
+                        items: { 1: { dagger: 4446, sword_1h: 2011 }, 20: { dagger: 2163, sword_1h: 5191 },
+                                 40: { dagger: 12590, sword_1h: 12940 }, 60: { dagger: 18816, sword_1h: 19352 },
+                                 70: { dagger: 28768, sword_1h: 28729 } } }
+  druid_feral:        { types: [polearm], theme: [wild, beast, claw, fang, nature, feral, grove],
+                        items: { 1: { polearm: 6679 }, 20: { polearm: 1726 }, 40: { polearm: 19874 },
+                                 60: { polearm: 17074 }, 70: { polearm: 32248 } } }
+  druid_balance:      { types: [staff], theme: [star, moon, lunar, astral, nature, celest],
+                        items: { 1: { staff: 6631 }, 20: { staff: 9517 }, 40: { staff: 11932 },
+                                 60: { staff: 21128 }, 70: { staff: 30908 } } }
+  druid_restoration:  { types: [caster_mace, offhand], theme: [grove, nature, life, leaf, root, bloom, living],
+                        items: { 1: { caster_mace: 3414, offhand: 5183 },
+                                 20: { caster_mace: 6472, offhand: 13031 },
+                                 40: { caster_mace: 22713, offhand: 19922 },
+                                 60: { caster_mace: 20580, offhand: 17067 },
+                                 70: { caster_mace: 30108, offhand: 30049 } } }
+  priest_shadow:      { types: [staff, wand], theme: [shadow, void, dark, twilight, night, soul],
+                        items: { 1: { staff: 890, wand: 5198 }, 20: { staff: 937, wand: 7001 },
+                                 40: { staff: 22335, wand: 13938 }, 60: { staff: 18609, wand: 17077 },
+                                 70: { staff: 32374, wand: 34347 } } }
+  priest_heal:        { types: [caster_mace, offhand, wand], theme: [grace, light, holy, bless, divine, prayer],
+                        items: { 1: { caster_mace: 1483, offhand: 6341, wand: 12984 },
+                                 20: { caster_mace: 868, offhand: 7515, wand: 13063 },
+                                 40: { caster_mace: 11923, offhand: 18523, wand: 22254 },
+                                 60: { caster_mace: 21839, offhand: 23049, wand: 19367 },
+                                 70: { caster_mace: 28771, offhand: 29923, wand: 30080 } } }
+  mage:               { types: [staff, wand], theme: [arcan, mage, magi, wizard, sorcer, frost, fire, crystal],
+                        items: { 1: { staff: 6318, wand: 5243 }, 20: { staff: 873, wand: 13064 },
+                                 40: { staff: 13937, wand: 18483 }, 60: { staff: 22589, wand: 22820 },
+                                 70: { staff: 29988, wand: 29982 } } }
+  warlock:            { types: [staff, wand], theme: [corrupt, demon, fel, soul, shadow, doom, infern],
+                        items: { 1: { staff: 5201, wand: 13062 }, 20: { staff: 7713, wand: 7708 },
+                                 40: { staff: 23124, wand: 13396 }, 60: { staff: 19356, wand: 22821 },
+                                 70: { staff: 28658, wand: 28783 } } }
 
 # Englische Slot-Namen für "<Slot> <Set-Suffix>", z.B. "Breastplate of the Bulwark".
 slot_names_en:
@@ -379,7 +650,3 @@ slot_names_de:
   leather: { head: Kapuze, shoulders: Schultern, chest: Weste, waist: Gürtel, legs: Hose, feet: Stiefel, wrists: Armbinden, hands: Handschuhe }
   cloth:   { head: Kappe, shoulders: Mantelschultern, chest: Robe, waist: Schärpe, legs: Beinkleider, feet: Schuhe, wrists: Manschetten, hands: Handlappen }
   back:    Umhang
-
-# Prototyp: nur dieses Set generieren, bis Tausch, Tooltip und Patch im Spiel funktionieren.
-# warrior_tank ist ideal, weil es den Rüstungswechsel Kette -> Platte bei 40 mittestet.
-prototype_set: warrior_tank

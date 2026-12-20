@@ -16,9 +16,10 @@ MIN_SAMPLES = 3
 IDS_PER_SET = 1000
 IDS_PER_SLOT = 20
 GREEN = 2
+CHEST, ROBE = 5, 20                     # InventoryType
 
-Ref = namedtuple("Ref", "entry quality subclass slot level item_level armor budget display itemset block",
-                 defaults=(None,))
+Ref = namedtuple("Ref", "entry quality subclass slot level item_level armor budget display itemset block robe",
+                 defaults=(None, False))
 Point = namedtuple("Point", "value source count")
 STAT_COLUMNS = ", ".join(f"stat_type{i}, stat_value{i}" for i in range(1, 11))
 
@@ -54,11 +55,13 @@ def load_look_items(db, config):
     itemsets = sorted({look["itemset"] for look in looks if look.get("itemset")})
     entries = sorted({entry for look in looks for entry in look.get("items", {}).values()})
     return load_armor(db, config, f"(itemset IN ({', '.join(map(str, itemsets or [-1]))}) "
-                                  f"OR entry IN ({', '.join(map(str, entries or [-1]))}))")
+                                  f"OR entry IN ({', '.join(map(str, entries or [-1]))}))", robes=True)
 
 
-def load_armor(db, config, condition):
+def load_armor(db, config, condition, robes=False):
     inventory_types = {slot["inventory_type"]: name for name, slot in config["slots"].items()}
+    if robes:
+        inventory_types[ROBE] = inventory_types[CHEST]
     rows = db.query(
         "SELECT entry, Quality, subclass, InventoryType, RequiredLevel, ItemLevel, armor, displayid, itemset, "
         "RandomProperty, RandomSuffix, spellid_1, ROUND(ArmorDamageModifier) AS bonus_armor, "
@@ -68,7 +71,8 @@ def load_armor(db, config, condition):
     references = []
     for row in rows:
         values = {key: int(value) for key, value in row.items()}
-        references.append(make_reference(values, inventory_types[values["InventoryType"]], config["budget"]))
+        reference = make_reference(values, inventory_types[values["InventoryType"]], config["budget"])
+        references.append(reference._replace(robe=values["InventoryType"] == ROBE))
     return references
 
 

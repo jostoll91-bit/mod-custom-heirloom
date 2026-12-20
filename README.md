@@ -4,11 +4,13 @@ AzerothCore-Modul (WotLK 3.3.5a) für eigene Erbstück-Sets. Ein Erbstück wäch
 nächste Stufe, mit festen, an den Original-Erbstücken kalibrierten Werten. Verzauberungen, Sockel, Bindung und
 Transmogrifikation bleiben dabei erhalten. Einen XP-Bonus gibt es bewusst nicht.
 
-Stand: Set `warrior_tank` (9 Rüstungsteile, Einhandschwert, Schild) mit je 17 Stufen. 18 weitere Sets sind in
-`tools/sets.yaml` vorbereitet, aber noch nicht freigegeben.
+Stand: 19 Sets für alle Klassen und Spielweisen, jeweils 9 Rüstungsteile und die passenden Waffen, zusammen 3254 Items.
+Die Optik wechselt in fünf Abschnitten (ab Stufe 1, 20, 40, 60 und 70, Todesritter ab 55, 60 und 70).
 
 | Dokument | Inhalt |
 |---|---|
+| [docs/PLAYTEST.md](docs/PLAYTEST.md) | **Playtest: Sets holen und Optik-Abschnitte durchschalten** |
+| [docs/UEBERSICHT.md](docs/UEBERSICHT.md) | Optik und Waffen aller Sets, Waffen-DPS im Vergleich |
 | [docs/NEUE_ITEMS.md](docs/NEUE_ITEMS.md) | **Anleitung: selbst Items und Sets hinzufügen, mit Beispiel** |
 | [docs/SETS.md](docs/SETS.md) | Nachschlagewerk zu allen Feldern der `sets.yaml` |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Funktionsweise und Designentscheidungen |
@@ -33,7 +35,7 @@ Stand: Set `warrior_tank` (9 Rüstungsteile, Einhandschwert, Schild) mit je 17 S
 3. Bauen: `./acore.sh compiler build` im AzerothCore-Ordner.
 4. Optional `env/dist/etc/modules/mod_custom_heirloom.conf.dist` als `mod_custom_heirloom.conf` kopieren und anpassen.
 5. Worldserver starten. Er spielt `data/sql/db-world/mod_custom_heirloom_items.sql` selbst ein. Im Log steht
-   `>> Loaded 187 custom heirloom tiers for 11 set slots`.
+   `>> Loaded 3254 custom heirloom tiers for 205 set slots`.
 6. Client-Patches verteilen (nächster Abschnitt).
 7. Im Spiel `.heirloom check` und `.heirloom selftest` ausführen.
 
@@ -81,13 +83,17 @@ Parierchance, Blocken bis auf 0 %. Für vorhandene Charaktere hilft einmalig `.m
 
 ## GM-Befehle
 
-Beide Befehle brauchen GM-Level 3. `selftest` geht nur im Spiel, die Serverkonsole antwortet „Nur im Spiel verwendbar“.
-Sie melden je Prüfpunkt **OK** oder **FEHLER**.
+Alle Befehle brauchen GM-Level 3. `selftest` und `give` gehen nur im Spiel, die Serverkonsole antwortet „Nur im Spiel
+verwendbar“. `check` und `selftest` melden je Prüfpunkt **OK** oder **FEHLER**.
 
 | Befehl | Wirkung |
 |---|---|
 | `.heirloom check` | Ändert nichts. Prüft, ob jeder Eintrag der Zuordnungstabelle in `item_template` und `item_dbc` steht, in der Datenbank und im laufenden Server, und ob das Modul aktiv ist. Geht auch in der Serverkonsole (ohne Punkt: `heirloom check`). |
 | `.heirloom selftest` | Testet die Umwandlung am eigenen Charakter mit einem Test-Item und entfernt es danach wieder. Das Ergebnis erscheint, sobald die Datenbank gespeichert hat. |
+| `.heirloom give <Set>` | Gibt dem eigenen Charakter das ganze Set samt Waffen in der Stufe seines Levels, z. B. `.heirloom give mage`. Ohne Namen listet er die Sets der eigenen Klasse. |
+
+`give` lehrt die Waffenfertigkeiten, legt an, was auf einen leeren Platz passt, und legt den Rest in den Rucksack (nicht
+in weitere Taschen). Einhandwaffen gibt es doppelt, wenn das Set keinen Schild hat. Sets anderer Klassen lehnt er ab.
 
 Der Selbsttest braucht **einen leeren Rüstungsplatz**, zu dem es ein Erbstück gibt (z. B. Umhang ablegen). Eigene Items
 fasst er nicht an. Der Charakter muss leben und außerhalb des Kampfes sein, Klasse und Level sind egal. Den genauen

@@ -111,7 +111,8 @@ public:
         {
             { "check",    HandleCheckCommand,    SEC_ADMINISTRATOR, Console::Yes },
             // Console::Yes only to answer there with a clear message instead of "unknown command"
-            { "selftest", HandleSelfTestCommand, SEC_ADMINISTRATOR, Console::Yes }
+            { "selftest", HandleSelfTestCommand, SEC_ADMINISTRATOR, Console::Yes },
+            { "give",     HandleGiveCommand,     SEC_ADMINISTRATOR, Console::Yes }
         };
 
         static ChatCommandTable commandTable =
@@ -136,6 +137,21 @@ private:
     {
         Report(handler, "Erbstück-Prüfung", sHeirloomMgr->Check());
         return true;
+    }
+
+    static bool HandleGiveCommand(ChatHandler* handler, Optional<std::string> name)
+    {
+        Player* player = GetPlayerOrRefuse(handler);
+        if (!player)
+            return false;
+
+        HeirloomMgr::CheckResult const result = sHeirloomMgr->GiveSet(player, name.value_or(""));
+        if (result.Ok)
+            handler->SendSysMessage(result.Text);
+        else
+            handler->SendErrorMessage("{}", result.Text);
+
+        return result.Ok;
     }
 
     static bool HandleSelfTestCommand(ChatHandler* handler)

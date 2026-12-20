@@ -18,7 +18,8 @@ tools/output/
       |                                                                     |
       |                                                         Worldserver-Start (DB-Updater)
       |                                                                     v
-      |                                     acore_world: mod_custom_heirloom_tier, item_dbc,
+      |                                     acore_world: mod_custom_heirloom_tier,
+      |                                                  mod_custom_heirloom_set, item_dbc,
       |                                                  item_template, item_template_locale
       +-- Item.dbc --> patch-enUS-4.MPQ, patch-deDE-4.MPQ --> Data/<Sprache>/ der Clients
       +-- bericht.md                 Werte, Quellen und Vergleiche zum Durchlesen
@@ -114,6 +115,24 @@ Der Worldserver spielt `data/sql/db-world/` beim nächsten Start ungefragt ein. 
 Sie liegt in `acore_world` und entsteht komplett aus dem Modul-SQL. In der Charakter-Datenbank legt das Modul keine
 eigenen Tabellen an.
 
+## Tabelle mod_custom_heirloom_set
+
+| Spalte | Bedeutung |
+|---|---|
+| `set_id` | `id_index` des Sets, Primärschlüssel |
+| `name` | Name des Sets in der YAML, für `.heirloom give` |
+| `class_mask` | Klassen-Bit wie `AllowableClass` |
+
+Fehlt sie, arbeitet das Modul normal weiter, nur `.heirloom give` findet keine Sets.
+
+## Befehl give
+
+`.heirloom give <Set>` geht die Slots des Sets in der Reihenfolge ihrer Nummern durch (Rüstung vor Waffen), wählt je Slot
+die Stufe zum Level des Charakters, lehrt die Waffenfertigkeit und erzeugt das Item mit `Player::StoreNewItemInBestSlots`.
+Diese Funktion des Kerns legt an, was auf einen leeren Platz passt, und nutzt sonst den Rucksack. Einhandwaffen
+(`INVTYPE_WEAPON`) gibt es doppelt, wenn das Set keinen Schild hat. Angelegte Items ruft der Kern ohne den Hook fürs
+Erhalten auf, deshalb wählt der Befehl die Stufe selbst.
+
 ## Selbsttest
 
 `.heirloom selftest` nimmt das erste Erbstück, dessen Rüstungsplatz am Charakter leer ist, und prüft:
@@ -157,7 +176,7 @@ Regeln für `HeirloomCore.cpp`:
 
 | Stelle | Zugriff | Statement | Verbindung |
 |---|---|---|---|
-| `LoadTierRows` (Start, `check`) | lesen, world | einfacher Text | synchron |
+| `LoadTierRows`, `LoadSetRows` (Start, `check`) | lesen, world | einfacher Text | synchron |
 | `FindTiersWithoutItemTemplateRow`, `…ItemDbcRow` (`check`) | lesen, world | einfacher Text | synchron |
 | `SaveInventory` (Level-Änderung, Login) | schreiben, characters | Inventar, Items und Gold des Kerns, u. a. `CHAR_REP_INVENTORY_ITEM`, `CHAR_REP_ITEM_INSTANCE`, `CHAR_UPD_ITEM_INSTANCE`, `CHAR_UDP_CHAR_MONEY` (alle `ASYNC`) | asynchron |
 | `ConvertMailItems` (Level-Änderung, Login) | schreiben, characters | `CHAR_UPD_ITEM_INSTANCE` (`ASYNC`) | asynchron |

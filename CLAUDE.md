@@ -13,6 +13,8 @@ Vor Änderungen lesen und nach Änderungen aktuell halten:
   Modul sicher abschalten
 - `docs/SETS.md`: alle Felder der `sets.yaml` und die festen Regeln
 - `docs/NEUE_ITEMS.md`: Anleitung des Nutzers für neue Items und Sets
+- `docs/UEBERSICHT.md`: Optik und Waffen aller Sets, Waffen-DPS im Vergleich. `docs/looks-vorschlag.md`: Vorgaben des Nutzers dazu
+- `docs/PLAYTEST.md`: Anleitung des Nutzers zum Testen aller Sets im Spiel
 - `docs/PLAN.md`: Planung, Recherche, Testplan im Spiel
 - `CHANGELOG.md`: bei jeder Änderung ergänzen, die Spieler, Daten oder Bedienung betrifft
 
@@ -51,12 +53,12 @@ Vor Änderungen lesen und nach Änderungen aktuell halten:
   Datenbankzugriffe.
 - Befehle, die einen Charakter brauchen, holen ihn über `GetPlayerOrRefuse`.
 - Nach Änderungen am Generator, an `sets.yaml` oder am C++-Code: `python3 -m pytest tools/tests` (rund 1 Minute).
-- `generate.py` immer mit allen freigegebenen Sets aufrufen (`--set`), sonst fehlen sie in SQL und Patch.
+- Vor dem Freigeben `generate.py` ohne `--set` aufrufen (baut alle Sets), sonst fehlen Sets in SQL und Patch.
 - Item-Namen: Der englische Name (`name_en` + `slot_names_en` aus `tools/sets.yaml`) kommt nach `item_template.name`,
   der deutsche (`name_de` + `slot_names_de`) nach `item_template_locale` mit `locale` = `'deDE'`.
 - Für DBCs ohne Texte (wie `Item.dbc`) reicht eine gemeinsame Grundlage: `/root/client-enUS/DBFilesClient/Item.dbc`.
   Für DBCs mit Texten bräuchte jede Sprache ihre eigene Grundlage und ihren eigenen Patch.
-  Das kommt im Prototyp nicht vor.
+  Das kommt bisher nicht vor.
 - Keine Passwörter oder Zugangsdaten in dieses Repository schreiben, es landet auf GitHub.
 
 ## Generieren und Freigeben

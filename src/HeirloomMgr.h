@@ -20,6 +20,7 @@
 
 #include "Define.h"
 #include <functional>
+#include <map>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -72,6 +73,10 @@ public:
     // when this returns, the results follow once the database has saved and deleted it.
     void SelfTest(Player* player, SelfTestFunction const& finished);
 
+    // Gives the player one item per slot of the set, in the tier of the player's level, and two of each one-handed
+    // weapon if the set has no shield. Empty equipment slots are filled, the rest goes into the backpack.
+    CheckResult GiveSet(Player* player, std::string const& name) const;
+
     // Runs what waits for the database. Has to be called with every world update.
     void Update();
 
@@ -83,16 +88,27 @@ private:
         uint8 TierLevel = 0;
     };
 
+    struct SetInfo
+    {
+        uint32 SetId = 0;
+        uint32 ClassMask = 0;
+    };
+
     using TierList = std::vector<std::pair<uint8 /*tierLevel*/, uint32 /*entry*/>>;
 
     HeirloomMgr() = default;
 
     static uint64 MakeKey(uint32 setId, uint32 slot) { return (uint64(setId) << 32) | slot; }
 
+    // Entry of the highest tier that is not above the level, the first tier if all of them are.
+    [[nodiscard]] static TierList::value_type const& GetTier(TierList const& tiers, uint8 level);
+
     // Returns 0 if the entry is no set item or already has the right tier.
     [[nodiscard]] uint32 GetNewEntry(uint32 entry, uint8 level) const;
 
     void ConvertInventoryItem(Player* player, Item* item, uint32 newEntry) const;
+
+    void TeachWeaponSkill(Player* player, uint32 entry) const;
 
     uint32 UpdateInventory(Player* player) const;
     uint32 UpdateMail(Player* player) const;
@@ -110,6 +126,7 @@ private:
 
     std::unordered_map<uint32 /*entry*/, TierInfo> _tierByEntry;
     std::unordered_map<uint64 /*set and slot*/, TierList> _entriesBySlot;
+    std::map<std::string /*name*/, SetInfo> _sets;
 };
 
 #define sHeirloomMgr HeirloomMgr::instance()

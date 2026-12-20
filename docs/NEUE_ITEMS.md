@@ -11,16 +11,16 @@ der Werte und Optik fest. Die genauen Zahlen berechnet der Generator, immer für
 ## Drei goldene Regeln
 
 1. **`id_index` und `index` nie ändern**, wenn ein Set einmal freigegeben ist.
-2. **Immer alle freigegebenen Sets generieren**, nicht nur das neue. Fehlt ein altes Set im Befehl, fehlt es danach im
-   SQL und im Client-Patch.
-3. Zeigt `release.py` die Meldung **„ACHTUNG: Items fallen weg“**, nicht freigeben. Meist wurde Regel 2 vergessen.
+2. **Vor dem Freigeben immer alle Sets generieren**, also `generate.py` ohne `--set`. Mit `--set <Name>` fehlen die übrigen
+   Sets im SQL und im Client-Patch, das ist nur zum Ausprobieren.
+3. Zeigt `release.py` die Meldung **„ACHTUNG: Items fallen weg“**, nicht freigeben. Meist wurde mit `--set` generiert.
 
 ## Der Ablauf in Kurzform
 
 ```bash
 cd /root/azerothcore-wotlk/modules/mod-custom-heirloom
 nano tools/sets.yaml                                                  # 1. Set eintragen oder ändern
-python3 tools/generate.py --set warrior_tank --set <neues Set>        # 2. berechnen
+python3 tools/generate.py                                             # 2. berechnen
 less tools/output/bericht.md                                          # 3. Ergebnis ansehen
 python3 -m pytest tools/tests                                         # 4. prüfen (rund 1 Minute)
 python3 tools/release.py                                              # 5. Unterschied ansehen
@@ -31,17 +31,14 @@ python3 tools/release.py --yes                                        # 6. freig
 Bis Schritt 5 kann nichts kaputtgehen: Server und Datenbank bleiben unberührt, beliebig oft wiederholen ist erlaubt.
 Schritt 6 wirkt beim nächsten Serverstart.
 
-## Beispiel 1: ein vorbereitetes Set freischalten
+## Beispiel 1: ein vorhandenes Set ansehen
 
-In der `sets.yaml` stehen schon 18 weitere Sets. Für den Schaden-Krieger (`warrior_dps`) ist nichts einzutragen,
-es beginnt direkt bei Schritt 2:
+Alle 19 Sets sind freigegeben. Was sie tragen, steht in [UEBERSICHT.md](UEBERSICHT.md), die Zahlen eines Sets im Bericht.
+Nur ein Set zu berechnen geht schneller und schreibt mit `--check` keine Dateien:
 
 ```bash
-python3 tools/generate.py --set warrior_tank --set warrior_dps
+python3 tools/generate.py --set warrior_dps --check | less
 ```
-
-Weiter mit [Schritt 3](#schritt-3-bericht-ansehen). Vorher lohnt ein Blick auf die Optik, siehe
-[Beispiel 3](#beispiel-3-optik-ändern).
 
 ## Beispiel 2: ein ganz neues Set
 
@@ -85,11 +82,11 @@ Ein Stab (`staff`) ginge hier nicht: Er bringt immer Zaubermacht mit, und der Ge
 ### Schritt 2: Berechnen
 
 ```bash
-python3 tools/generate.py --set warrior_tank --set druid_bear
+python3 tools/generate.py
 ```
 
-Ausgabe: `357 Items, Item.dbc 46096 -> 46453 Einträge` und die Liste der Dateien in `tools/output/`. Das sind 187 Items
-von `warrior_tank` und 170 neue (9 Rüstungsteile und 1 Waffe, je 17 Stufen).
+Ausgabe: `3424 Items, Item.dbc 46096 -> 49520 Einträge` und die Liste der Dateien in `tools/output/`. Das sind die 3254
+vorhandenen Items und 170 neue (9 Rüstungsteile und 1 Waffe, je 17 Stufen).
 
 ### Schritt 3: Bericht ansehen
 
@@ -117,14 +114,14 @@ python3 tools/release.py | tail -5
 ```
 
 ```
-Zeilen: 0 geändert, 680 neu, 0 entfernt
+Zeilen: 0 geändert, 681 neu, 0 entfernt
 Neuer Client-Patch nötig: item_dbc ändert sich, die MPQs liegen in tools/output/.
 
 Nichts freigegeben. Mit --yes freigeben.
 ```
 
-Genau so soll es aussehen: **0 geändert, 0 entfernt**, also bleibt `warrior_tank` unberührt. 680 sind 170 Items in je 4
-Tabellen. Ohne `| tail -5` erscheint jede einzelne Zeile.
+Genau so soll es aussehen: **0 geändert, 0 entfernt**, also bleiben die vorhandenen Sets unberührt. 681 sind 170 Items in je
+4 Tabellen und eine Zeile für das Set selbst. Ohne `| tail -5` erscheint jede einzelne Zeile.
 
 ### Schritt 6: Freigeben
 
@@ -139,7 +136,7 @@ mysqldump -u <Benutzer> -p --single-transaction acore_characters | gzip > /root/
 ```
 
 Danach den Worldserver neu starten. Bauen ist nicht nötig, es hat sich kein C++-Code geändert. Im Log muss jetzt
-`>> Loaded 357 custom heirloom tiers for 21 set slots` stehen.
+`>> Loaded 3424 custom heirloom tiers for 215 set slots` stehen.
 
 ### Schritt 8: Patches verteilen
 
@@ -150,7 +147,7 @@ auf jedem Client den Ordner `Cache` löschen. Genauer in der [README](../README.
 
 1. `.heirloom check`: alles OK?
 2. `.heirloom selftest`: alles OK? (vorher einen Rüstungsplatz leeren)
-3. Items holen. Die ID rechnet sich so: **950000 + id_index x 1000 + index x 20**. Für `druid_bear` (19) beginnt der Bereich
+3. Items holen: `.heirloom give druid_bear` gibt das ganze Set. Einzeln mit `.additem`, die ID rechnet sich so: **950000 + id_index x 1000 + index x 20**. Für `druid_bear` (19) beginnt der Bereich
    bei 969000:
 
    | Teil | index | Befehl |
@@ -177,7 +174,7 @@ git commit -m "Neues Set druid_bear"
 git push origin main
 ```
 
-Vorher im `CHANGELOG.md` eine Zeile ergänzen. Ab jetzt gehört `--set druid_bear` in **jeden** Generator-Aufruf.
+Vorher im `CHANGELOG.md` eine Zeile ergänzen.
 
 ## Beispiel 3: Optik ändern
 
@@ -206,7 +203,7 @@ Mehr Ausweichen: in `weights` `dodge` erhöhen. Alle Teile stärker oder schwäc
 alle Sets. Danach ab Schritt 2 weiter, ein Patch ist nicht nötig, nur `Cache` löschen. Spieler behalten ihre Items, die
 Werte ändern sich mit.
 
-Bei gewollten Änderungen an der Rüstung von `warrior_tank` schlägt `test_armor_matches_released_sql` fehl, bis sie
+Bei gewollten Änderungen an `warrior_tank` schlägt `test_tank_matches_released_sql` fehl, bis sie
 freigegeben ist. Das ist Absicht: Der Test schützt vor versehentlichen Änderungen.
 
 ## Beispiel 5: einem Set eine Waffe hinzufügen

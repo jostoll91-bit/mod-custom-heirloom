@@ -5,12 +5,14 @@ python3 -m pytest tools/tests
 """
 
 import copy
+import itertools
 import os
+import re
 import tempfile
 import unittest
 from unittest import mock
 
-from common import ARGUMENTS, all_items, calculated, generate, read_dbc
+from common import ARGUMENTS, all_items, calculated, generate, read_dbc, read_displays
 
 import release
 from heirloom.calibrate import STAT_COLUMNS, make_reference
@@ -26,6 +28,7 @@ SPELL_EFFECT_PROFICIENCY = 60
 # ItemTemplate::GetSkill
 WEAPON_SKILL = {0: 44, 1: 172, 2: 45, 4: 54, 5: 160, 6: 229, 7: 43, 8: 55, 10: 136, 15: 173, 19: 228}
 SHIELD_SKILL = 433
+FACTION = re.compile("pvp|stormpike|frostwolf|arathi|warsong", re.I)
 
 
 def sql_rows(items):
@@ -35,7 +38,7 @@ def sql_rows(items):
         write_sql(path, [generate.template_row(item) for item in items],
                   [{"entry": item["entry"], "set_id": item["set_id"], "slot": item["slot_index"],
                     "tier_level": item["tier"]} for item in items],
-                  {item["entry"]: item["name_de"] for item in items}, [(950000, 999999)])
+                  {item["entry"]: item["name_de"] for item in items}, [(950000, 999999)], [])
         with open(path, encoding="utf-8") as sql:
             return release.parse(sql.read())[0]
 
@@ -58,16 +61,13 @@ class GeneratorTest(unittest.TestCase):
         self.assertEqual(weapons, {})
         self.assertEqual(sets, self.sets)
 
-    def test_armor_matches_released_sql(self):
-        """Fails after an intended change of the armor, until that is released."""
+    def test_tank_matches_released_sql(self):
+        """Fails after an intended change of the first released set, until that is released."""
         with open(release.RELEASED, encoding="utf-8") as sql:
             released = release.parse(sql.read())[0]
-        first = 950000
-        armor = {key: row for key, row in released.items() if int(key[1]) < first + 9 * 20}
-        self.assertEqual(len(armor), 4 * 153)
-        name = self.config["prototype_set"]
-        rows = sql_rows(self.sets[name] + self.weapons[name][0])
-        self.assertEqual({key: row for key, row in rows.items() if int(key[1]) < first + 9 * 20}, armor)
+        released = {key: row for key, row in released.items() if 950000 <= int(key[1]) < 951000}
+        self.assertEqual(len(released), 4 * (153 + 2 * 17))
+        self.assertEqual(sql_rows(self.sets["warrior_tank"] + self.weapons["warrior_tank"][0]), released)
 
     def test_fixed_ids(self):
         self.assertEqual({name: slot["index"] for name, slot in self.config["slots"].items()}, ARMOR_INDEX)
@@ -156,14 +156,15 @@ class GeneratorTest(unittest.TestCase):
                 self.assertNotIn("maxcount", row)
 
     def test_looks(self):
+        named = {entry for weapons in self.config["set_weapons"].values()
+                 for choice in weapons.get("items", {}).values() for entry in choice.values()}
         for name, (_, candidates) in self.weapons.items():
             for (weapon, start), looks in candidates.items():
-                self.assertEqual(len(looks), 5, (name, weapon, start))
-                self.assertEqual(len({look.display for look in looks}), 5)
+                # There are few polearms and held items
+                self.assertTrue(1 <= len(looks) <= 5, (name, weapon, start))
+                self.assertEqual(len({look.display for look in looks}), len(looks), (name, weapon, start))
                 if not self.config["set_weapons"][name].get("candidates", {}).get(start, {}).get(weapon):
-                    named = {choice.get(weapon) for choice in
-                             self.config["set_weapons"][name].get("items", {}).values()}
-                    self.assertTrue(all(look.level >= start and (look.quality in (3, 4) or look.entry in named)
+                    self.assertTrue(all(look.entry in named or look.level >= start and look.quality in (3, 4)
                                         for look in looks), (name, weapon, start))
 
     def test_tank_armor_looks(self):
@@ -186,6 +187,50 @@ class GeneratorTest(unittest.TestCase):
         def values(pieces):
             return [{key: value for key, value in item.items() if not key.startswith("display")} for item in pieces]
         self.assertEqual(values(items), values(plain))
+
+    def test_looks_are_complete(self):
+        """Every range of every set names its weapons, shows them, and differs from the range before it."""
+        for name, definition in self.config["sets"].items():
+            starts = [look["from"] for look in definition["looks"]]
+            self.assertEqual(starts, [55, 60, 70] if definition["class"] == "deathknight" else [1, 20, 40, 60, 70])
+            weapons = self.config["set_weapons"][name]
+            for items in (self.sets[name], self.weapons[name][0]):
+                for slot in dict.fromkeys(item["slot"] for item in items):
+                    shown = [next(item for item in items if item["slot"] == slot and item["tier"] >= start)
+                             for start in starts]
+                    if slot in weapons["types"]:
+                        self.assertEqual([item["look"].entry for item in shown],
+                                         [weapons["items"][start][slot] for start in starts], (name, slot))
+                    if (name, slot) != ("warrior_tank", "sword_1h"):
+                        for low, high in zip(shown, shown[1:]):
+                            self.assertNotEqual(low["display"], high["display"], (name, slot, high["tier"]))
+
+    def test_looks_exist_without_faction_crests(self):
+        displays = read_displays()
+        for item in all_items(self.sets, self.weapons):
+            self.assertIn(item["display"], displays, item["entry"])
+            self.assertIsNone(FACTION.search(" ".join(displays[item["display"]])), item["entry"])
+
+    def test_robes(self):
+        """A robe needs its own inventory type, or the client draws it as a short shirt."""
+        with WorldDB(ARGUMENTS.conf) as db:
+            robes = {int(row["entry"]) for row in db.query("SELECT entry FROM item_template WHERE InventoryType = 20")}
+        armor = [item for items in self.sets.values() for item in items]
+        self.assertTrue(any(item["inventory_type"] == 20 for item in armor))
+        for item in armor:
+            self.assertEqual(item["inventory_type"] == 20, item["display_source"] in robes, item["entry"])
+
+    def test_specs_of_a_class_look_different(self):
+        """Death knights share the starting equipment of Acherus until 60 and differ there by cloak and weapons."""
+        for first, second in itertools.combinations(self.config["sets"], 2):
+            if self.config["sets"][first]["class"] != self.config["sets"][second]["class"]:
+                continue
+            for look in self.config["sets"][first]["looks"]:
+                pieces = [{item["display"] for item in self.sets[name] if item["slot"] in ("head", "shoulders", "chest")
+                           and item["tier"] == max(look["from"], 1)} for name in (first, second)]
+                if look["from"] == 55:
+                    continue
+                self.assertFalse(pieces[0] & pieces[1], (first, second, look["from"]))
 
     def test_chosen_look(self):
         config = copy.deepcopy(self.config)

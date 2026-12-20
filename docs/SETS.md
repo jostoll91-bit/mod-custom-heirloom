@@ -66,13 +66,15 @@ Eintrag allein, dafür fehlen Referenz, Namen und Optik-Suche im Code.
 ## sets
 
 ```yaml
-  warrior_dps:                       # interner Name, für --set und set_weapons
+  warrior_dps:                       # interner Name, für set_weapons und .heirloom give
     id_index: 1
     class: warrior
     name_en: "of the Battle Cry"
     name_de: "des Schlachtrufs"
     weights: { strength: 35, stamina: 18, crit: 15, hit: 12, expertise: 8, armor_penetration: 12 }
-    looks: [ { from: 1, display: null }, { from: 40, display: null } ]
+    looks:
+      - { from: 1, display: null }
+      - { from: 40, display: null, itemset: 511, items: { back: 13340 } }
 ```
 
 | Feld | Bedeutung |
@@ -102,7 +104,9 @@ die Rüstungsklasse, muss bei 40 ein neuer Eintrag beginnen.
 | `items` | optional: einzelne Teile nach ID des Original-Items, `{ back: 18495 }`. Geht vor `itemset` |
 
 Rüstungsklasse und Slot der Vorlage müssen passen (ein Platten-Helm für den Platten-Bereich), Umhänge sind immer Stoff.
-Es wird nur das Aussehen übernommen, nie die Werte.
+Es wird nur das Aussehen übernommen, nie die Werte. Roben gelten als `chest`: Das Item bekommt dann auf diesen Stufen
+`InventoryType` 20 (Robe) statt 5, sonst zeigt der Client nur ein Oberteil. Der Platz am Charakter ist derselbe.
+Optiken mit Allianz- oder Horde-Texturen lehnen die Tests ab (`test_looks_exist_without_faction_crests`).
 
 ## weapon_types
 
@@ -125,18 +129,18 @@ Zauberwerte sind sie ungeeignet.
 |---|---|
 | `types` | Waffenarten des Sets. Später ergänzen ist erlaubt, entfernen nicht |
 | `theme` | englische Wortanfänge, die bei den Optik-Vorschlägen bevorzugt werden |
-| `items` | gewählte Optik: `{ <from>: { <Waffenart>: <ID des Original-Items> } }`. Ohne Auswahl gilt der erste Vorschlag |
+| `items` | gewählte Optik: `{ <from>: { <Waffenart>: <ID des Original-Items> } }`. Ohne Auswahl gilt der erste Vorschlag. Die Trageposition der Vorlage darf abweichen, das Item behält die seiner Waffenart |
 | `candidates` | eigene Vorschlagsliste statt der automatischen, gleicher Aufbau mit Listen von IDs |
 
 `<from>` muss ein `from` aus den `looks` des Sets sein. Sets ohne Waffen dürfen hier fehlen.
 
-## slot_names_en, slot_names_de, prototype_set
+## slot_names_en, slot_names_de
 
-Slot-Namen je Rüstungsklasse. `prototype_set` ist das Set, das `generate.py` ohne `--set` baut.
+Slot-Namen je Rüstungsklasse.
 
 ## Nach jeder Änderung
 
-1. Generieren, mit **allen** freigegebenen Sets: `python3 tools/generate.py --set warrior_tank --set …`
+1. Generieren: `python3 tools/generate.py` (baut **alle** Sets, `--set` nur zum Ausprobieren)
 2. `tools/output/bericht.md` ansehen
 3. Tests: `python3 -m pytest tools/tests`
 4. Unterschied ansehen: `python3 tools/release.py`

@@ -48,6 +48,7 @@ void HeirloomMgr::LoadTiers()
     _tiersValid = false;
     _tierByEntry.clear();
     _entriesBySlot.clear();
+    _sets.clear();
 
     std::vector<HeirloomCore::TierRow> const rows = HeirloomCore::LoadTierRows();
     if (rows.empty())
@@ -86,9 +87,22 @@ void HeirloomMgr::LoadTiers()
         return;
     }
 
+    for (HeirloomCore::SetRow const& row : HeirloomCore::LoadSetRows())
+        _sets[row.Name] = { row.SetId, row.ClassMask };
+
     _tiersValid = true;
     LOG_INFO("module.customheirloom", ">> Loaded {} custom heirloom tiers for {} set slots in {} ms",
         _tierByEntry.size(), _entriesBySlot.size(), GetMSTimeDiffToNow(oldMSTime));
+}
+
+HeirloomMgr::TierList::value_type const& HeirloomMgr::GetTier(TierList const& tiers, uint8 level)
+{
+    auto itr = std::upper_bound(tiers.begin(), tiers.end(), level,
+        [](uint8 value, TierList::value_type const& tier) { return value < tier.first; });
+    if (itr != tiers.begin())
+        --itr;
+
+    return *itr;
 }
 
 uint32 HeirloomMgr::GetNewEntry(uint32 entry, uint8 level) const
@@ -98,18 +112,11 @@ uint32 HeirloomMgr::GetNewEntry(uint32 entry, uint8 level) const
         return 0;
 
     TierInfo const& info = current->second;
-    TierList const& tiers = _entriesBySlot.at(MakeKey(info.SetId, info.Slot));
-
-    // Highest tier that is not above the level. Below the first tier the item stays on the first one.
-    auto itr = std::upper_bound(tiers.begin(), tiers.end(), level,
-        [](uint8 value, TierList::value_type const& tier) { return value < tier.first; });
-    if (itr != tiers.begin())
-        --itr;
-
-    if (itr->second == entry || (itr->first < info.TierLevel && !_allowDowngrade))
+    auto const& [tierLevel, tierEntry] = GetTier(_entriesBySlot.at(MakeKey(info.SetId, info.Slot)), level);
+    if (tierEntry == entry || (tierLevel < info.TierLevel && !_allowDowngrade))
         return 0;
 
-    return itr->second;
+    return tierEntry;
 }
 
 void HeirloomMgr::ConvertInventoryItem(Player* player, Item* item, uint32 newEntry) const
@@ -188,13 +195,19 @@ void HeirloomMgr::UpdateInventoryItem(Player* player, Item* item)
 
 void HeirloomMgr::TeachWeaponSkill(Player* player, Item const* item) const
 {
-    if (!_teachWeaponSkill || !item || !_tierByEntry.contains(HeirloomCore::GetEntry(item)))
+    if (item)
+        TeachWeaponSkill(player, HeirloomCore::GetEntry(item));
+}
+
+void HeirloomMgr::TeachWeaponSkill(Player* player, uint32 entry) const
+{
+    if (!_teachWeaponSkill || !_tierByEntry.contains(entry))
         return;
 
-    HeirloomCore::LearnedSkill const learned = HeirloomCore::LearnWeaponSkill(player, item);
+    HeirloomCore::LearnedSkill const learned = HeirloomCore::LearnWeaponSkill(player, entry);
     if (learned.SpellId && _debug)
         LOG_INFO("module.customheirloom", "mod-custom-heirloom: {} learned spell {} (skill {}) for item {}",
-            HeirloomCore::Describe(player), learned.SpellId, learned.SkillId, HeirloomCore::GetEntry(item));
+            HeirloomCore::Describe(player), learned.SpellId, learned.SkillId, entry);
 }
 
 void HeirloomMgr::TeachWeaponSkills(Player* player) const
@@ -249,6 +262,56 @@ std::vector<HeirloomMgr::CheckResult> HeirloomMgr::Check() const
         ? "Modul ist inaktiv: Daten waren beim Serverstart ungültig, siehe Log"
         : "Modul ist inaktiv: CustomHeirloom.Enable = 0" });
     return results;
+}
+
+HeirloomMgr::CheckResult HeirloomMgr::GiveSet(Player* player, std::string const& name) const
+{
+    if (!IsActive())
+        return { false, "Modul ist inaktiv, siehe .heirloom check" };
+
+    auto const set = _sets.find(name);
+    if (set == _sets.end() || !HeirloomCore::MatchesClass(player, set->second.ClassMask))
+    {
+        std::string text = set != _sets.end() ? "Dieses Set ist für eine andere Klasse." :
+            name.empty() ? "Bitte ein Set angeben." : "Dieses Set gibt es nicht.";
+        text += " Sets für diese Klasse:";
+        for (auto const& [other, info] : _sets)
+            if (HeirloomCore::MatchesClass(player, info.ClassMask))
+                text += " " + other;
+
+        return { false, text };
+    }
+
+    uint8 const level = HeirloomCore::GetLevel(player);
+    std::map<uint64, uint32> entries;                       // sorted, so that armor comes before the weapons
+    bool hasShield = false;
+    for (auto const& [key, tiers] : _entriesBySlot)
+    {
+        if (uint32(key >> 32) != set->second.SetId)
+            continue;
+
+        uint32 const entry = GetTier(tiers, level).second;
+        entries.emplace(key, entry);
+        hasShield = hasShield || HeirloomCore::IsShield(entry);
+    }
+
+    uint32 given = 0;
+    uint32 missing = 0;
+    for (auto const& [key, entry] : entries)
+    {
+        TeachWeaponSkill(player, entry);
+
+        uint32 const count = !hasShield && HeirloomCore::IsOneHandWeapon(entry) ? 2 : 1;
+        for (uint32 i = 0; i < count; ++i)
+            ++(HeirloomCore::GiveItem(player, entry) ? given : missing);
+    }
+
+    if (missing)
+        return { false, Acore::StringFormat("{}: {} Items erhalten, für {} war kein Platz im Rucksack", name, given,
+            missing) };
+
+    return { true, Acore::StringFormat("{}: {} Items erhalten. Was nicht angelegt ist, liegt im Rucksack.", name,
+        given) };
 }
 
 void HeirloomMgr::Update()

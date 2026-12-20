@@ -107,6 +107,27 @@ std::vector<HeirloomCore::TierRow> HeirloomCore::LoadTierRows()
     return rows;
 }
 
+std::vector<HeirloomCore::SetRow> HeirloomCore::LoadSetRows()
+{
+    std::vector<SetRow> rows;
+    QueryResult result = WorldDatabase.Query("SELECT `set_id`, `name`, `class_mask` FROM `mod_custom_heirloom_set` "
+        "ORDER BY `set_id`");
+    if (!result)
+        return rows;
+
+    do
+    {
+        Field* fields = result->Fetch();
+        SetRow row;
+        row.SetId = fields[0].Get<uint32>();
+        row.Name = fields[1].Get<std::string>();
+        row.ClassMask = fields[2].Get<uint32>();
+        rows.push_back(row);
+    } while (result->NextRow());
+
+    return rows;
+}
+
 bool HeirloomCore::HasItemTemplate(uint32 entry)
 {
     return sObjectMgr->GetItemTemplate(entry) != nullptr;
@@ -115,6 +136,18 @@ bool HeirloomCore::HasItemTemplate(uint32 entry)
 bool HeirloomCore::HasItemDbc(uint32 entry)
 {
     return sItemStore.LookupEntry(entry) != nullptr;
+}
+
+bool HeirloomCore::IsShield(uint32 entry)
+{
+    ItemTemplate const* proto = sObjectMgr->GetItemTemplate(entry);
+    return proto && proto->InventoryType == INVTYPE_SHIELD;
+}
+
+bool HeirloomCore::IsOneHandWeapon(uint32 entry)
+{
+    ItemTemplate const* proto = sObjectMgr->GetItemTemplate(entry);
+    return proto && proto->InventoryType == INVTYPE_WEAPON;
 }
 
 std::vector<uint32> HeirloomCore::FindTiersWithoutItemTemplateRow()
@@ -142,6 +175,11 @@ Player* HeirloomCore::FindPlayer(ObjectGuid guid)
 uint8 HeirloomCore::GetLevel(Player const* player)
 {
     return player->GetLevel();
+}
+
+bool HeirloomCore::MatchesClass(Player const* player, uint32 classMask)
+{
+    return (player->getClassMask() & classMask) != 0;
 }
 
 std::string HeirloomCore::Describe(Player const* player)
@@ -280,9 +318,12 @@ void HeirloomCore::RestoreVitals(Player* player, Vitals const& vitals)
     player->SetPower(POWER_MANA, vitals.FullMana ? maxMana : std::min(vitals.Mana, maxMana));
 }
 
-HeirloomCore::LearnedSkill HeirloomCore::LearnWeaponSkill(Player* player, Item const* item)
+HeirloomCore::LearnedSkill HeirloomCore::LearnWeaponSkill(Player* player, uint32 entry)
 {
-    ItemTemplate const* proto = item->GetTemplate();
+    ItemTemplate const* proto = sObjectMgr->GetItemTemplate(entry);
+    if (!proto)
+        return {};
+
     if (!proto->IsWeapon() && (proto->Class != ITEM_CLASS_ARMOR || proto->SubClass != ITEM_SUBCLASS_ARMOR_SHIELD))
         return {};
 
@@ -308,6 +349,11 @@ HeirloomCore::LearnedSkill HeirloomCore::LearnWeaponSkill(Player* player, Item c
     }
 
     return {};
+}
+
+bool HeirloomCore::GiveItem(Player* player, uint32 entry)
+{
+    return player->StoreNewItemInBestSlots(entry, 1);
 }
 
 bool HeirloomCore::CanSelfTest(Player const* player)

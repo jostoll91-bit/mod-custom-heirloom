@@ -2,6 +2,20 @@
 
 Neueste zuerst. Jeder Eintrag nennt, ob ein Neubau, ein neuer Client-Patch oder nur ein Neustart nötig ist.
 
+## 2026-12-20: Alle 19 Sets mit Waffen und Optik
+
+Nötig: Neubau, Neustart und **neuer Client-Patch**, danach `Cache` löschen.
+
+- 18 weitere Sets freigegeben, zusammen 3254 Items. `warrior_tank` ist unverändert, mit denselben IDs.
+- Optik in fünf Abschnitten (Todesritter drei) nach `docs/looks-vorschlag.md`, Waffen, Schilde und Nebenhände je Abschnitt.
+  Keine Fraktionswappen. Übersicht mit allen Abweichungen: `docs/UEBERSICHT.md`
+- Neuer Befehl `.heirloom give <Set>`: ganzes Set samt Waffen in der Stufe des eigenen Levels, dazu die neue Tabelle
+  `mod_custom_heirloom_set`
+- Roben: Der Generator übernimmt `InventoryType` 20, vorher waren sie als Optik nicht wählbar.
+- `generate.py` ohne `--set` baut alle Sets statt nur `warrior_tank`. `prototype_set` entfällt.
+- Neue Tests: keine Fraktionswappen, Abschnitte und Spielweisen unterscheiden sich sichtbar, Roben, vollständige Waffenwahl
+- Anleitung für den Playtest: `docs/PLAYTEST.md`
+
 ## 2026-12-20: Absturz in `.heirloom selftest` behoben
 
 Nötig: Neubau und Neustart. Kein neuer Client-Patch, keine geänderten Items.

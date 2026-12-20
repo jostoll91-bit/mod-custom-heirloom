@@ -43,6 +43,13 @@ public:
         uint8 TierLevel = 0;
     };
 
+    struct SetRow
+    {
+        uint32 SetId = 0;
+        std::string Name;
+        uint32 ClassMask = 0;
+    };
+
     struct Vitals
     {
         bool Alive = false;
@@ -76,8 +83,12 @@ public:
 
     // ---- World data ----
     static std::vector<TierRow> LoadTierRows();
+    static std::vector<SetRow> LoadSetRows();
     [[nodiscard]] static bool HasItemTemplate(uint32 entry);
     [[nodiscard]] static bool HasItemDbc(uint32 entry);
+    [[nodiscard]] static bool IsShield(uint32 entry);
+    // True for weapons that fit into either hand
+    [[nodiscard]] static bool IsOneHandWeapon(uint32 entry);
     // Entries of the tier table without a row in the given table of the world database
     static std::vector<uint32> FindTiersWithoutItemTemplateRow();
     static std::vector<uint32> FindTiersWithoutItemDbcRow();
@@ -87,6 +98,7 @@ public:
     // Null if the player has logged out
     [[nodiscard]] static Player* FindPlayer(ObjectGuid guid);
     [[nodiscard]] static uint8 GetLevel(Player const* player);
+    [[nodiscard]] static bool MatchesClass(Player const* player, uint32 classMask);
     [[nodiscard]] static std::string Describe(Player const* player);
     [[nodiscard]] static std::string Describe(Item const* item);
     [[nodiscard]] static uint32 GetEntry(Item const* item);
@@ -110,7 +122,10 @@ public:
     static void RestoreVitals(Player* player, Vitals const& vitals);
 
     // Teaches the weapon (or shield) skill of the item if it is missing and the player's class can have it.
-    static LearnedSkill LearnWeaponSkill(Player* player, Item const* item);
+    static LearnedSkill LearnWeaponSkill(Player* player, uint32 entry);
+
+    // Creates one item and equips it if its slot is empty, otherwise it goes into the backpack. False without space.
+    static bool GiveItem(Player* player, uint32 entry);
 
     // ---- Self test ----
     // In the world, alive and out of combat
