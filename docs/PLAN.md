@@ -237,8 +237,18 @@ Sie ersetzen abweichende Vorschläge aus der Recherche oben.
 2. **Waffenarten je Set:** stehen in `sets.yaml` unter `set_weapons`, die Arten selbst unter `weapon_types`. Bestehende Slot-Nummern und IDs bleiben, neue kommen hinten an.
 3. **Kalibrierung:** Referenz sind die Original-Erbstück-Waffen, DPS aus `ScalingStatValues.dbc`, Faktor 1.0 (`budget.weapon_power_factor`). Arten ohne Original werden von der nächstverwandten abgeleitet, der Bericht vermerkt das. Der Schild rechnet wie die Rüstung (Nachtrag), die Nebenhand folgt blauen und grünen Items. Waffen werden getrennt gerechnet, die Rüstung ändert sich nicht (Test).
 4. **Verzauberungen** auf abgesenkten Items bleiben aktiv. **Relikte und Wurfwaffen** entfallen.
-5. **Optik:** Der Generator schlägt je Waffe und `looks`-Bereich 5 Kandidaten vor. Bis zur Auswahl gilt der erste. Gewählt für `warrior_tank`: Schwert 40–80 King's Defender (28749), Schild 1–39 Aegis of the Scarlet Commander (7726), Schild 40–80 Bulwark of Azzinoth (32375). Schwert 1–39 das rote Langschwert der Scharlachroten Wächter (10825), vom Nutzer bestätigt.
-   **Leitlinie für alle Sets:** schlichte Looks auf den frühen Stufen, epische auf den späten, passend zur Entwicklung des Charakters. Dafür bekommen die Sets mehr als zwei `looks`-Bereiche. Die Aufteilung für `warrior_tank` ist noch offen.
+5. **Optik:** Der Generator schlägt je Waffe und `looks`-Bereich 5 Kandidaten vor. Bis zur Auswahl gilt der erste. Gewählt für `warrior_tank`: die Looks der Tabelle unten. Schwert 1–39 ist das rote Langschwert der Scharlachroten Wächter (10825), vom Nutzer bestätigt.
+   **Leitlinie für alle Sets:** schlichte Looks auf den frühen Stufen, epische auf den späten, passend zur Entwicklung des Charakters. Dafür bekommen die Sets mehr als zwei `looks`-Bereiche, die übrigen Sets folgen nach dem Test mit `warrior_tank`:
+
+   | Stufen | Rüstung | Schwert | Schild |
+   |---|---|---|---|
+   | 1–19 | rote Kette (Raider's, 9783 ff.), Helm 10408 | 10825 | Standard Issue Shield (4263) |
+   | 20–39 | Scharlachroter Kreuzzug (Set 163), Helm 7719, Schultern 6597, Umhang 12253 | 10825 | Aegis of the Scarlet Commander (7726) |
+   | 40–59 | Schlachtrüstung der Ehre (Set 189), Umhang 18495 | Protector's Sword (19555) | Aegis of Stormwind (1203) |
+   | 60–69 | Battlegear of Wrath (Set 218), Umhang 19378 | Quel'Serrar (18348) | Elementium Reinforced Bulwark (19349) |
+   | 70–80 | Onslaught Armor (Set 673), Umhang 32331 | King's Defender (28749) | Bulwark of Azzinoth (32375) |
+
+   `itemset` und `items` je Bereich nehmen Vorlagen jeder Qualität, sie wirken nur auf die Optik.
 
 ### Umsetzung (warrior_tank: Einhandschwert, Schild)
 - **IDs:** Jeder Slot hat in `sets.yaml` eine feste Nummer (`index`): Rüstung 0–8, Waffenarten 9–22. Schwert 950180–950196, Schild 950200–950216. Eine Waffenart hat in jedem Set dieselbe Nummer, sie lässt sich also später ergänzen, ohne dass sich IDs verschieben.

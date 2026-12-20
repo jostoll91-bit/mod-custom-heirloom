@@ -10,7 +10,7 @@ import os
 import yaml
 
 from heirloom.calibrate import (ARMOR_SUBCLASS, IDS_PER_SET, IDS_PER_SLOT, STAT_TYPE, Calibrator, choose_displays,
-                                load_references)
+                                load_look_items, load_references)
 from heirloom.db import WorldDB
 from heirloom.output import write_dbc, write_mpq, write_sql
 from heirloom.scaling import OriginalHeirlooms
@@ -81,7 +81,7 @@ def original_kind(config, name):
     return kind, STAT_TYPE[fixed_stats(definition["weights"])[1]]
 
 
-def build_set(config, name, calibrator, references, tiers):
+def build_set(config, name, calibrator, references, look_items, tiers):
     settings, budget = config["global"], config["budget"]
     definition = config["sets"][name]
     player_class = config["classes"][definition["class"]]
@@ -97,9 +97,9 @@ def build_set(config, name, calibrator, references, tiers):
         if look["display"]:
             looks[look["from"]] = {slot: (look["display"][slot], None) for slot in config["slots"]}
         else:
-            chosen = choose_displays(references, config["slots"], ARMOR_SUBCLASS[armor_class[max(
+            chosen = choose_displays(references, look_items, config["slots"], ARMOR_SUBCLASS[armor_class[max(
                 tier for tier in tiers if tier <= last)]], look["from"], last, budget["reference_quality"],
-                look.get("itemset"))
+                look)
             looks[look["from"]] = {slot: (ref.display, ref.entry) for slot, ref in chosen.items()}
 
     active_tiers = [tier for tier in tiers if tier >= player_class["start_level"]]
@@ -388,13 +388,14 @@ def calculate(config, names, arguments):
 
     with WorldDB(arguments.conf) as db:
         references = load_references(db, config)
+        look_items = load_look_items(db, config)
         originals = OriginalHeirlooms(db, dbc_dir, config["slots"])
         calibrator = Calibrator(references, config, tiers, originals)
         weapon_references, looks = load_weapons(db, config, read_models(os.path.join(dbc_dir, "ItemDisplayInfo.dbc")))
         held_calibrator = weapon_calibrator(config, tiers, references, weapon_references, originals)
         sets, weapons, ranges = {}, {}, []
         for name in names:
-            sets[name], id_range = build_set(config, name, calibrator, references, tiers)
+            sets[name], id_range = build_set(config, name, calibrator, references, look_items, tiers)
             check_items(sets[name], max_stats)
             own = {str(item["entry"]): item["name_en"] for item in sets[name]}
             if config["set_weapons"].get(name):

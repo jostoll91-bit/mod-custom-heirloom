@@ -44,13 +44,26 @@ def make_reference(values, slot, budget):
 
 def load_references(db, config):
     """Green and blue armor."""
-    blue = config["budget"]["reference_quality"]
+    return load_armor(db, config, f"Quality IN ({GREEN}, {config['budget']['reference_quality']}) "
+                                  "AND RequiredLevel > 0")
+
+
+def load_look_items(db, config):
+    """Armor of any quality that the looks in sets.yaml name. Only for the look, never for the values."""
+    looks = [look for definition in config["sets"].values() for look in definition["looks"]]
+    itemsets = sorted({look["itemset"] for look in looks if look.get("itemset")})
+    entries = sorted({entry for look in looks for entry in look.get("items", {}).values()})
+    return load_armor(db, config, f"(itemset IN ({', '.join(map(str, itemsets or [-1]))}) "
+                                  f"OR entry IN ({', '.join(map(str, entries or [-1]))}))")
+
+
+def load_armor(db, config, condition):
     inventory_types = {slot["inventory_type"]: name for name, slot in config["slots"].items()}
     rows = db.query(
         "SELECT entry, Quality, subclass, InventoryType, RequiredLevel, ItemLevel, armor, displayid, itemset, "
         "RandomProperty, RandomSuffix, spellid_1, ROUND(ArmorDamageModifier) AS bonus_armor, "
         f"{STAT_COLUMNS} FROM item_template "
-        f"WHERE class = 4 AND Quality IN ({GREEN}, {blue}) AND subclass BETWEEN 1 AND 4 AND RequiredLevel > 0 "
+        f"WHERE class = 4 AND subclass BETWEEN 1 AND 4 AND {condition} "
         f"AND InventoryType IN ({', '.join(map(str, inventory_types))}) ORDER BY entry")
     references = []
     for row in rows:
@@ -253,12 +266,15 @@ class Calibrator:
                 for point, value in zip(points, values)]
 
 
-def choose_displays(references, slots, subclass, first, last, blue, itemset=None):
-    """One display per slot for the levels first..last, if possible from one item set so that the pieces match."""
+def choose_displays(references, look_items, slots, subclass, first, last, blue, look):
+    """One display per slot for the levels first..last, if possible from one item set so that the pieces match.
+
+    The look may name the item set and single items per slot, which win over the set."""
+    itemset, named = look.get("itemset"), look.get("items", {})
     middle = (first + last) / 2
     candidates = [ref for ref in references if first <= ref.level <= last]
     sets = {}
-    for ref in candidates:
+    for ref in look_items if itemset else candidates:
         if ref.itemset and ref.subclass == subclass and ref.slot != "back" and itemset in (None, ref.itemset):
             sets.setdefault(ref.itemset, {}).setdefault(ref.slot, ref)
 
@@ -270,6 +286,12 @@ def choose_displays(references, slots, subclass, first, last, blue, itemset=None
         return -len(pieces), distance, min(ref.entry for ref in pieces.values())
 
     chosen = dict(min(sets.values(), key=rank)) if sets else {}
+    for slot, entry in named.items():
+        wanted = ARMOR_SUBCLASS["cloth"] if slot == "back" else subclass
+        fitting = [ref for ref in look_items if (ref.entry, ref.slot, ref.subclass) == (entry, slot, wanted)]
+        if not fitting or not fitting[0].display:
+            raise SystemExit(f"Item {entry} passt nicht als Optik für {slot} ({first}-{last})")
+        chosen[slot] = fitting[0]
     for slot in slots:
         if slot in chosen:
             continue

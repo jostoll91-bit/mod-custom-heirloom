@@ -177,7 +177,31 @@ class GeneratorTest(unittest.TestCase):
                 self.assertEqual(len(looks), 5, (name, weapon, start))
                 self.assertEqual(len({look.display for look in looks}), 5)
                 if not self.config["set_weapons"][name].get("candidates", {}).get(start, {}).get(weapon):
-                    self.assertTrue(all(look.quality in (3, 4) and look.level >= start for look in looks))
+                    named = {choice.get(weapon) for choice in
+                             self.config["set_weapons"][name].get("items", {}).values()}
+                    self.assertTrue(all(look.level >= start and (look.quality in (3, 4) or look.entry in named)
+                                        for look in looks), (name, weapon, start))
+
+    def test_tank_armor_looks(self):
+        """Every look range shows its own original items, and looks never change the values."""
+        items = self.sets["warrior_tank"]
+        looks = self.config["sets"]["warrior_tank"]["looks"]
+        for look in looks:
+            for item in items:
+                if generate.at_level(looks, item["tier"]) is look and item["slot"] in look.get("items", {}):
+                    self.assertEqual(item["display_source"], look["items"][item["slot"]])
+        for slot in self.config["slots"]:
+            self.assertEqual(len({item["display"] for item in items if item["slot"] == slot}), len(looks), slot)
+
+        config = copy.deepcopy(self.config)
+        config["sets"]["warrior_tank"]["looks"] = [{"from": 1, "display": None}, {"from": 40, "display": None}]
+        config["set_weapons"] = {}
+        with mock.patch.object(generate, "check_foreign_items"):
+            plain = generate.calculate(config, ["warrior_tank"], ARGUMENTS)[0]["warrior_tank"]
+
+        def values(pieces):
+            return [{key: value for key, value in item.items() if not key.startswith("display")} for item in pieces]
+        self.assertEqual(values(items), values(plain))
 
     def test_chosen_look(self):
         config = copy.deepcopy(self.config)
@@ -185,7 +209,7 @@ class GeneratorTest(unittest.TestCase):
         config["set_weapons"]["warrior_tank"]["items"][40]["sword_1h"] = wanted.entry
         items = generate.calculate(config, ["warrior_tank"], ARGUMENTS)[1]["warrior_tank"][0]
         for item, old in zip(items, self.weapons["warrior_tank"][0]):
-            changed = item["slot"] == "sword_1h" and item["tier"] >= 40
+            changed = item["slot"] == "sword_1h" and 40 <= item["tier"] < 60
             self.assertEqual(item["look"], wanted if changed else old["look"])
 
     def test_every_class_can_learn_its_weapons(self):

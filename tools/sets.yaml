@@ -105,7 +105,9 @@ classes:
 #  weights = relative Verteilung des Budgets (wird normiert).
 #  looks   = Optik je Levelbereich; display: null -> Platzhalter,
 #            der Generator wählt eine passende vorhandene DisplayID.
-#            itemset: <Nummer> -> Optik aus diesem Original-Set (item_template.itemset).
+#            itemset: <Nummer> -> Optik aus diesem Original-Set (item_template.itemset), Qualität egal.
+#            items: { <Slot>: <ID des Original-Items> } -> einzelne Teile, gehen vor itemset.
+#            Leitlinie: frühe Stufen schlicht, späte episch.
 #  Klassen mit Rüstungswechsel bei 40 brauchen mindestens zwei Optiken.
 # ---------------------------------------------------------------------
 sets:
@@ -118,7 +120,15 @@ sets:
     name_de: "des Bollwerks"
     weights: { stamina: 27.4, strength: 16, defense: 15.5, dodge: 11, parry: 9.1,
                block_value: 4.6, hit: 8.2, expertise: 8.2 }
-    looks: [ { from: 1, display: null }, { from: 40, display: null, itemset: 189 } ]   # 189 = Schlachtrüstung der Ehre
+    looks:                                                                  # früh schlicht, spät episch
+      - { from: 1, display: null,                                             # rote Kette (Raider's), schlichter Helm
+          items: { head: 10408, shoulders: 10407, chest: 9783, waist: 9788, legs: 9789, feet: 9784, wrists: 9785,
+                   hands: 9787, back: 9786 } }
+      - { from: 20, display: null, itemset: 163,                              # Kette des Scharlachroten Kreuzzugs
+          items: { head: 7719, shoulders: 6597, back: 12253 } }
+      - { from: 40, display: null, itemset: 189, items: { back: 18495 } }     # Schlachtrüstung der Ehre
+      - { from: 60, display: null, itemset: 218, items: { back: 19378 } }     # Schlachtrüstung des Zorns (T2)
+      - { from: 70, display: null, itemset: 673, items: { back: 32331 } }     # Onslaught Armor (T6)
 
   warrior_dps:
     id_index: 1
@@ -331,7 +341,9 @@ set_weapons:
                                 lion, keeper, champion, commander, justice, steel],
                         # Scharlachroter Kreuzzug, passend zum Schild. 10825 und 38723 tragen dessen NPCs.
                         candidates: { 1: { sword_1h: [10825, 9392, 754, 38723, 6829] } },
-                        items: { 1: { sword_1h: 10825, shield: 7726 }, 40: { sword_1h: 28749, shield: 32375 } } }
+                        items: { 1: { sword_1h: 10825, shield: 4263 }, 20: { sword_1h: 10825, shield: 7726 },
+                                 40: { sword_1h: 19555, shield: 1203 }, 60: { sword_1h: 18348, shield: 19349 },
+                                 70: { sword_1h: 28749, shield: 32375 } } }
   warrior_dps:        { types: [sword_2h, axe_1h], theme: [war, battle, blood, rage, fury, slayer, execut, conquer] }
   paladin_tank:       { types: [mace_1h, shield], theme: [bastion, light, aegis, guard, defen, holy, argent, crusade] }
   paladin_dps:        { types: [mace_2h], theme: [crusade, light, holy, justice, argent, retribut, righteous] }
