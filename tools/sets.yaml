@@ -1,5 +1,5 @@
 # =====================================================================
-#  mod-custom-heirloom – Set-Definition (Entwurf v0.4)
+#  mod-custom-heirloom – Set-Definition (Entwurf v0.5)
 #  Zentrale Quelle für den Generator (tools/generate.py).
 #  Aus dieser Datei werden erzeugt: item_template (Name enUS) + item_template_locale (deDE),
 #  Item.dbc-Einträge (Server: Tabelle item_dbc, Client: Patch) und die Upgrade-Tabelle des Moduls.
@@ -8,6 +8,7 @@
 #        Trefferwertung (und Waffenkunde) bei allen Tanks.
 #  v0.3: englische Namen (name_en, slot_names_en) für enUS-Clients;
 #        Patch wird als patch-enUS-4.MPQ und patch-deDE-4.MPQ gebaut.
+#  v0.5: max_stats_per_item, stat_exponent und itemset (Optik aus einem Original-Set).
 #  v0.4: id_index je Set für dauerhaft stabile Item-IDs.
 # =====================================================================
 
@@ -31,6 +32,8 @@ budget:
   reference_quality: 3
   reference_level_window: 2
   power_factor: 1.10          # 10 % stärker als vergleichbare Blaue
+  max_stats_per_item: 5       # Ausdauer + Primärwert + höchstens 3 Sekundärwerte
+  stat_exponent: 1.7          # Budget = (Summe (Wert x Kosten)^e)^(1/e), an echten Items der DB gemessen
   armor: from_reference       # Rüstungswert = Referenz-Median x power_factor
   stat_costs:                 # "Punktekosten" je Wert (WotLK-Itemisierung)
     default: 1.0
@@ -92,6 +95,7 @@ classes:
 #  weights = relative Verteilung des Budgets (wird normiert).
 #  looks   = Optik je Levelbereich; display: null -> Platzhalter,
 #            der Generator wählt eine passende vorhandene DisplayID.
+#            itemset: <Nummer> -> Optik aus diesem Original-Set (item_template.itemset).
 #  Klassen mit Rüstungswechsel bei 40 brauchen mindestens zwei Optiken.
 # ---------------------------------------------------------------------
 sets:
@@ -103,7 +107,7 @@ sets:
     name_en: "of the Bulwark"
     name_de: "des Bollwerks"
     weights: { stamina: 30, strength: 8, defense: 17, dodge: 12, parry: 10, block_value: 5, hit: 9, expertise: 9 }
-    looks: [ { from: 1, display: null }, { from: 40, display: null } ]
+    looks: [ { from: 1, display: null }, { from: 40, display: null, itemset: 189 } ]   # 189 = Schlachtrüstung der Ehre
 
   warrior_dps:
     id_index: 1

@@ -97,7 +97,15 @@ Stand 2026-12-20: freigegeben, Entscheidungen des Nutzers sind eingearbeitet (si
 6. **Bezug:** im Prototyp nur per `.additem`, kein Händler-SQL.
 7. **Haltbarkeit:** 0.
 
+### Nachtrag nach dem ersten Generator-Bericht
+8. **Optik Platte:** Schlachtrüstung der Ehre (Item-Set 189), Umhang passend ergänzt. In `sets.yaml` als `itemset: 189`.
+9. **Kein Wert sinkt:** Jeder Einzelwert und die Rüstung sind mindestens so hoch wie auf der Stufe davor, auch leicht über dem Budget. Der Generator bricht ab, wenn das verletzt ist.
+10. **Höchstens 5 Werte pro Item** (`budget.max_stats_per_item`): Ausdauer und Primärwert immer, dazu höchstens 3 Sekundärwerte. Die Zuordnung Slot zu Sekundärwerten ist für alle Stufen gleich, das ganze Set trifft die Gewichte.
+11. **Nichtlineares Budget** (`budget.stat_exponent: 1.7`): an blauen und grünen Items der DB mit `RandPropPoints.dbc` gemessen.
+12. **Bonusrüstung:** `ArmorDamageModifier` wird aus den Referenzen herausgerechnet.
+13. **Bericht:** Vergleich mit den Original-Erbstücken für Schultern und Brust über `ScalingStatDistribution.dbc` und `ScalingStatValues.dbc`.
+
 ## Vorgehen
 1. Generator und Modulcode schreiben, Generator laufen lassen, committen. Nichts bauen, nichts in die Datenbank einspielen.
 2. Bericht des Generators zeigen.
-3. Stopp. Backup, Build und Neustart erst nach dem Okay des Nutzers.
+3. Backup und Build sind freigegeben. Den Neustart macht der Nutzer.

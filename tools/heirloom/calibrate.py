@@ -3,6 +3,8 @@
 from collections import namedtuple
 from statistics import median
 
+from .stats import norm
+
 ARMOR_SUBCLASS = {"cloth": 1, "leather": 2, "mail": 3, "plate": 4}
 STAT_TYPE = {
     "agility": 3, "strength": 4, "intellect": 5, "spirit": 6, "stamina": 7, "defense": 12, "dodge": 13, "parry": 14,
@@ -24,26 +26,31 @@ def load_references(db, config):
     stat_columns = ", ".join(f"stat_type{i}, stat_value{i}" for i in range(1, 11))
     rows = db.query(
         "SELECT entry, Quality, subclass, InventoryType, RequiredLevel, ItemLevel, armor, displayid, itemset, "
-        f"RandomProperty, RandomSuffix, spellid_1, {stat_columns} FROM item_template "
+        "RandomProperty, RandomSuffix, spellid_1, ROUND(ArmorDamageModifier) AS bonus_armor, "
+        f"{stat_columns} FROM item_template "
         f"WHERE class = 4 AND Quality IN ({GREEN}, {blue}) AND subclass BETWEEN 1 AND 4 AND RequiredLevel > 0 "
         f"AND InventoryType IN ({', '.join(map(str, inventory_types))}) ORDER BY entry")
 
     costs = config["budget"]["stat_costs"]
+    exponent = config["budget"]["stat_exponent"]
     references = []
     for row in rows:
         values = {key: int(value) for key, value in row.items()}
-        budget = 0.0
+        points = []
         for i in range(1, 11):
             if values[f"stat_value{i}"] > 0:
                 name = STAT_NAME.get(values[f"stat_type{i}"], "default")
-                budget += values[f"stat_value{i}"] * costs.get(name, costs["default"])
-        # Random stats are missing in the template, equip spells carry stats on many old items
-        if values["RandomProperty"] or values["RandomSuffix"] or values["spellid_1"] or not budget:
-            budget = None
+                points.append(values[f"stat_value{i}"] * costs.get(name, costs["default"]))
+        # Random stats are missing in the template, equip spells carry stats on many old items, and bonus armor is
+        # paid from the same budget
+        bonus_armor = values["bonus_armor"]
+        complete = not (values["RandomProperty"] or values["RandomSuffix"] or values["spellid_1"]
+                        or bonus_armor > 0)
+        budget = norm(points, exponent) if points and complete else None
         references.append(Ref(
             values["entry"], values["Quality"], values["subclass"], inventory_types[values["InventoryType"]],
-            values["RequiredLevel"], values["ItemLevel"], values["armor"] or None, budget, values["displayid"],
-            values["itemset"]))
+            values["RequiredLevel"], values["ItemLevel"], max(values["armor"] - bonus_armor, 0) or None, budget,
+            values["displayid"], values["itemset"]))
     return references
 
 
@@ -165,31 +172,17 @@ class Calibrator:
                 for point, value in zip(points, values)]
 
 
-def distribute(budget, weights, costs, tier, min_levels):
-    """Splits the budget by weight into whole stat values, largest remainders first."""
-    active = {name: weight for name, weight in weights.items() if tier >= min_levels.get(name, 1)}
-    total = sum(active.values())
-    exact = {name: budget * weight / total / costs.get(name, costs["default"]) for name, weight in active.items()}
-    values = {name: int(value) for name, value in exact.items()}
-    spent = sum(value * costs.get(name, costs["default"]) for name, value in values.items())
-    for name in sorted(exact, key=lambda n: values[n] - exact[n]):
-        cost = costs.get(name, costs["default"])
-        if spent + cost <= budget + cost / 2:
-            values[name] += 1
-            spent += cost
-    if not any(values.values()):
-        values[max(active, key=active.get)] = 1
-    return {name: value for name, value in values.items() if value}
-
-
-def choose_displays(references, slots, subclass, first, last, blue):
+def choose_displays(references, slots, subclass, first, last, blue, itemset=None):
     """One display per slot for the levels first..last, if possible from one item set so that the pieces match."""
     middle = (first + last) / 2
     candidates = [ref for ref in references if first <= ref.level <= last]
     sets = {}
     for ref in candidates:
-        if ref.itemset and ref.subclass == subclass and ref.slot != "back":
+        if ref.itemset and ref.subclass == subclass and ref.slot != "back" and itemset in (None, ref.itemset):
             sets.setdefault(ref.itemset, {}).setdefault(ref.slot, ref)
+
+    if itemset and not sets:
+        raise SystemExit(f"Item-Set {itemset} hat keine passenden Teile für {first}-{last}")
 
     def rank(pieces):
         distance = abs(median(ref.level for ref in pieces.values()) - middle)

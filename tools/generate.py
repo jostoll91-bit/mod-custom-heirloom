@@ -9,10 +9,11 @@ import os
 
 import yaml
 
-from heirloom.calibrate import (ARMOR_SUBCLASS, STAT_TYPE, Calibrator, choose_displays, distribute,
-                                load_references)
+from heirloom.calibrate import ARMOR_SUBCLASS, STAT_TYPE, Calibrator, choose_displays, load_references
 from heirloom.db import WorldDB
 from heirloom.output import write_dbc, write_mpq, write_sql
+from heirloom.scaling import OriginalHeirlooms
+from heirloom.stats import assign_secondaries, build_stats, fixed_stats, norm
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(TOOLS)
@@ -42,6 +43,8 @@ def validate(config, names):
         raise SystemExit("Jedes Set braucht ein eigenes id_index")
     if len(config["slots"]) * IDS_PER_SLOT > IDS_PER_SET:
         raise SystemExit("Zu viele Slots für den ID-Bereich eines Sets")
+    if not 3 <= config["budget"]["max_stats_per_item"] <= 10:
+        raise SystemExit("max_stats_per_item muss zwischen 3 und 10 liegen")
     for name in names:
         if name not in config["sets"]:
             raise SystemExit(f"Unbekanntes Set: {name}")
@@ -49,8 +52,6 @@ def validate(config, names):
         unknown = set(definition["weights"]) - set(STAT_TYPE)
         if unknown:
             raise SystemExit(f"{name}: unbekannte Werte {sorted(unknown)}")
-        if len(definition["weights"]) > 10:
-            raise SystemExit(f"{name}: ein Item kann höchstens 10 Werte haben")
 
 
 def at_level(entries, level):
@@ -81,21 +82,32 @@ def build_set(config, name, calibrator, references, tiers):
             looks[look["from"]] = {slot: (look["display"][slot], None) for slot in config["slots"]}
         else:
             chosen = choose_displays(references, config["slots"], ARMOR_SUBCLASS[armor_class[max(
-                tier for tier in tiers if tier <= last)]], look["from"], last, budget["reference_quality"])
+                tier for tier in tiers if tier <= last)]], look["from"], last, budget["reference_quality"],
+                look.get("itemset"))
             looks[look["from"]] = {slot: (ref.display, ref.entry) for slot, ref in chosen.items()}
+
+    active_tiers = [tier for tier in tiers if tier >= player_class["start_level"]]
+    classes, curves = {}, {}
+    for slot in config["slots"]:
+        classes[slot] = {tier: "cloth" if slot == "back" else armor_class[tier] for tier in tiers}
+        subclasses = {tier: ARMOR_SUBCLASS[kind] for tier, kind in classes[slot].items()}
+        for field in ("budget", "armor", "item_level"):
+            for tier, point in zip(tiers, calibrator.curve(field, slot, subclasses)):
+                curves[field, slot, tier] = point
+
+    budgets = {(slot, tier): curves["budget", slot, tier].value * factor for slot in config["slots"] for tier in tiers}
+    secondaries = assign_secondaries(config["slots"], definition["weights"], budget["stat_min_level"],
+                                     budget["max_stats_per_item"], budget["stat_exponent"])
+    stats = build_stats(active_tiers, budgets, secondaries, definition["weights"], budget["stat_costs"],
+                        budget["stat_min_level"], budget["stat_exponent"])
 
     items = []
     for slot_index, (slot, slot_definition) in enumerate(config["slots"].items()):
-        classes = {tier: "cloth" if slot == "back" else armor_class[tier] for tier in tiers}
-        subclasses = {tier: ARMOR_SUBCLASS[classes[tier]] for tier in tiers}
-        stats = calibrator.curve("budget", slot, subclasses)
-        armor = calibrator.curve("armor", slot, subclasses)
-        level = calibrator.curve("item_level", slot, subclasses)
-
         for tier_index, tier in enumerate(tiers):
             if tier < player_class["start_level"]:
                 continue
-            kind = classes[tier]
+            kind = classes[slot][tier]
+            sources = [curves[field, slot, tier] for field in ("budget", "armor", "item_level")]
             names_en, names_de = (config[key]["back"] if slot == "back" else config[key][kind][slot]
                                   for key in ("slot_names_en", "slot_names_de"))
             display, display_source = looks[at_level(definition["looks"], tier)["from"]][slot]
@@ -106,12 +118,8 @@ def build_set(config, name, calibrator, references, tiers):
                 "display": display, "display_source": display_source, "class_mask": player_class["mask"],
                 "inventory_type": slot_definition["inventory_type"], "quality": settings["quality"],
                 "account_bound": settings["account_bound"],
-                "item_level": max(1, round(level[tier_index].value)),
-                "armor": max(1, round(armor[tier_index].value * factor)),
-                "stats": distribute(stats[tier_index].value * factor, definition["weights"], budget["stat_costs"],
-                                    tier, budget["stat_min_level"]),
-                "budget": stats[tier_index].value * factor,
-                "sources": (stats[tier_index], armor[tier_index], level[tier_index]),
+                "item_level": max(1, round(sources[2].value)), "armor": max(1, round(sources[1].value * factor)),
+                "stats": stats[slot, tier], "budget": budgets[slot, tier], "sources": sources,
             })
     return items, (first_id, first_id + IDS_PER_SET - 1)
 
@@ -135,7 +143,77 @@ def template_row(item):
     return row
 
 
-def build_report(sets, calibrator, used_factors):
+def check_items(items, max_stats):
+    """No value and no armor may fall from one tier to the next."""
+    for low, high in zip(items, items[1:]):
+        if len(high["stats"]) > max_stats:
+            raise SystemExit(f"{high['entry']}: mehr als {max_stats} Werte")
+        if low["slot"] != high["slot"]:
+            continue
+        falling = [stat for stat, value in low["stats"].items() if high["stats"].get(stat, 0) < value]
+        if falling or high["armor"] < low["armor"]:
+            raise SystemExit(f"{low['entry']} -> {high['entry']}: {falling or ['Rüstung']} sinkt")
+
+
+def points_of(stats, costs):
+    return [value * costs.get(name, costs["default"]) for name, value in stats.items()]
+
+
+def table(header, rows):
+    return ["| " + " | ".join(header) + " |", "|" + "---|" * len(header),
+            *("| " + " | ".join(map(str, row)) + " |" for row in rows), ""]
+
+
+def report_distribution(config, name, items):
+    """Which slot carries what, and how close the whole set is to the weights."""
+    weights, budget = config["sets"][name]["weights"], config["budget"]
+    fixed = fixed_stats(weights)
+    last = [item for item in items if item["tier"] == items[-1]["tier"]]
+    extra = [stat for stat in weights if stat not in fixed]
+    lines = ["### Verteilung der Sekundärwerte", "",
+             f"{', '.join(fixed)} sind auf jedem Item. Die Zuordnung gilt für alle Stufen.", ""]
+    lines += table(["Slot", *extra], [[item["slot"], *("x" if stat in item["stats"] else "" for stat in extra)]
+                                      for item in last])
+
+    totals = {stat: sum(item["stats"].get(stat, 0) for item in last) for stat in weights}
+    points = {stat: value * budget["stat_costs"].get(stat, budget["stat_costs"]["default"])
+              for stat, value in totals.items()}
+    lines += [f"Ganzes Set auf Stufe {last[0]['tier']}:", ""]
+    lines += table(["Wert", "Summe", "Anteil", "Gewicht", "Slots"], [
+        [stat, totals[stat], f"{100 * points[stat] / sum(points.values()):.1f} %",
+         f"{100 * weight / sum(weights.values()):.1f} %", sum(stat in item["stats"] for item in last)]
+        for stat, weight in weights.items()])
+
+    lines += ["Budget je Stufe (ganzes Set). Über 100 %, wo ein Wert nicht sinken durfte oder aufgerundet wurde:", ""]
+    rows = []
+    for tier in dict.fromkeys(item["tier"] for item in items):
+        pieces = [item for item in items if item["tier"] == tier]
+        used = sum(norm(points_of(item["stats"], budget["stat_costs"]), budget["stat_exponent"]) for item in pieces)
+        rows.append([tier, f"{100 * used / sum(item['budget'] for item in pieces):.0f} %"])
+    return lines + table(["Stufe", "genutzt"], rows)
+
+
+def report_originals(config, items, originals):
+    costs, exponent = config["budget"]["stat_costs"], config["budget"]["stat_exponent"]
+    lines = ["### Vergleich mit Original-Erbstücken", "",
+             "Punkte = Summe (Wert x Kosten). Budget = dieselben Werte nach der nichtlinearen Formel, das ist der "
+             "faire Vergleich bei unterschiedlich vielen Werten.", ""]
+    for original in originals.items:
+        rows = []
+        for item in (item for item in items if item["slot"] == original.slot):
+            armor, stats = originals.at(original, item["tier"])
+            ours, theirs = points_of(item["stats"], costs), points_of(stats, costs)
+            rows.append([item["tier"], f"{item['armor']} / {armor}",
+                         *(f"{item['stats'].get(stat, 0)} / {stats.get(stat, 0)}" for stat in ("stamina", "strength")),
+                         f"{sum(ours):.0f} / {sum(theirs):.0f}",
+                         f"{norm(ours, exponent):.0f} / {norm(theirs, exponent):.0f}"])
+        lines += [f"{original.slot}: {original.name} ({original.entry}), jeweils unser Item / Original", ""]
+        lines += table(["Stufe", "Rüstung", "Ausdauer", "Stärke", "Punkte", "Budget"], rows)
+    return lines
+
+
+def build_report(config, sets, calibrator, used_factors, originals):
+    costs = config["budget"]["stat_costs"]
     lines = [
         "# Generator-Bericht", "",
         "Quellen (Werte / Rüstung / Itemlevel), in Klammern die Zahl der Referenz-Items:", "",
@@ -146,6 +224,7 @@ def build_report(sets, calibrator, used_factors):
         "skaliert mit dem Verhältnis der Slots (in Klammern die Zahl der Slots)",
         "- `interpoliert`: aus den Nachbarstufen berechnet",
         "- `*`: geglättet, damit die Kurve nie fällt", "",
+        "Bonusrüstung der Referenz-Items ist herausgerechnet.", "",
         "Faktoren blau/grün: " + ", ".join(
             f"{label} {calibrator.green_factor(*key).value:.2f} ({calibrator.green_factor(*key).count} Vergleiche)"
             for label, key in used_factors.items()), "",
@@ -156,27 +235,28 @@ def build_report(sets, calibrator, used_factors):
 
     for name, items in sets.items():
         lines += [f"## {name}: {len(items)} Items, ID {items[0]['entry']} bis {items[-1]['entry']}", ""]
+        lines += report_distribution(config, name, items)
+        lines += report_originals(config, items, originals[name])
         for slot in dict.fromkeys(item["slot"] for item in items):
             pieces = [item for item in items if item["slot"] == slot]
             displays = dict.fromkeys((item["display"], item["display_source"], item["kind"]) for item in pieces)
             lines += [f"### {slot}", "", "Namen: " + ", ".join(dict.fromkeys(
                 f"{item['name_en']} / {item['name_de']}" for item in pieces)), "",
                 "DisplayIDs: " + ", ".join(f"{display} ({kind}, " + (f"von Item {entry})" if entry else "aus YAML)")
-                                            for display, entry, kind in displays), "",
-                "| ID | Stufe | Art | Itemlevel | Rüstung | Werte | Quellen |", "|---|---|---|---|---|---|---|"]
+                                            for display, entry, kind in displays), ""]
+            original = originals[name].for_slot(slot)
+            rows = []
             for item in pieces:
-                stats = ", ".join(f"{stat} {value}" for stat, value in item["stats"].items())
-                lines.append(f"| {item['entry']} | {item['tier']} | {item['kind']} | {item['item_level']} | "
-                             f"{item['armor']} | {stats} | {' / '.join(map(source, item['sources']))} |")
-            lines.append("")
-
-        drops = []
-        for low, high in zip(items, items[1:]):
-            if low["slot"] == high["slot"]:
-                drops += [f"- {low['slot']} {low['tier']} -> {high['tier']}: {stat} {value} -> "
-                          f"{high['stats'].get(stat, 0)}"
-                          for stat, value in low["stats"].items() if high["stats"].get(stat, 0) < value]
-        lines += ["### Einzelwerte, die beim Aufstieg sinken", "", *(drops or ["- keine"]), ""]
+                row = [item["entry"], item["tier"], item["kind"], item["item_level"], item["armor"],
+                       ", ".join(f"{stat} {value}" for stat, value in item["stats"].items()),
+                       " / ".join(map(source, item["sources"]))]
+                if original:
+                    armor, stats = originals[name].at(original, item["tier"])
+                    row.append(f"Rüstung {armor}, stamina {stats.get('stamina', 0)}, strength "
+                               f"{stats.get('strength', 0)}, Punkte {sum(points_of(stats, costs)):.0f}")
+                rows.append(row)
+            lines += table(["ID", "Stufe", "Art", "Itemlevel", "Rüstung", "Werte", "Quellen"]
+                           + (["Original-Erbstück"] if original else []), rows)
     return "\n".join(lines)
 
 
@@ -193,10 +273,14 @@ def main():
     with WorldDB(arguments.conf) as db:
         references = load_references(db, config)
         calibrator = Calibrator(references, config, tiers)
-        sets, ranges = {}, []
+        sets, ranges, originals = {}, [], {}
         for name in names:
             sets[name], id_range = build_set(config, name, calibrator, references, tiers)
+            check_items(sets[name], config["budget"]["max_stats_per_item"])
             ranges.append(id_range)
+            main_stat = fixed_stats(config["sets"][name]["weights"])[1]
+            originals[name] = OriginalHeirlooms(db, os.path.dirname(arguments.base_dbc), config["slots"],
+                                                STAT_TYPE[main_stat])
             foreign = db.query(f"SELECT entry, name FROM item_template WHERE entry BETWEEN {id_range[0]} AND "
                                f"{id_range[1]}")
             own = {str(item["entry"]): item["name_en"] for item in sets[name]}
@@ -208,7 +292,7 @@ def main():
     factors = {"Werte": ("budget", None), "Itemlevel": ("item_level", None)}
     factors.update({f"Rüstung {kind}": ("armor", ARMOR_SUBCLASS[kind]) for kind in dict.fromkeys(
         item["kind"] for item in items)})
-    report = build_report(sets, calibrator, factors)
+    report = build_report(config, sets, calibrator, factors, originals)
     if arguments.check:
         print(report)
         return
