@@ -37,3 +37,13 @@ Projektziel und zentrale Set-Definition: siehe `tools/sets.yaml`.
   Für DBCs mit Texten bräuchte jede Sprache ihre eigene Grundlage und ihren eigenen Patch.
   Das kommt im Prototyp nicht vor.
 - Keine Passwörter oder Zugangsdaten in dieses Repository schreiben, es landet auf GitHub.
+
+## Git
+
+- Nach jedem Commit mit `git push origin main` pushen. Die Anmeldedaten sind über den Credential-Helper gespeichert.
+- Kein Force-Push (kein `--force`, kein `--force-with-lease`), kein Umschreiben bereits gepushter Commits
+  (kein `rebase`, kein `amend` auf gepushte Commits).
+- Keine Änderungen an der Git-Konfiguration, an der Remote-URL oder an den gespeicherten Zugangsdaten.
+- Vor jedem Commit mit `git status` und `git diff --cached` prüfen, dass keine Zugangsdaten, Backups, MPQs oder DBCs
+  mit hineinrutschen.
+- Schlägt ein Push fehl, keine Umgehung versuchen, sondern dem Nutzer Bescheid sagen.
