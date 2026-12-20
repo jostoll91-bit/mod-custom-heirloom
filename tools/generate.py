@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds SQL, client Item.dbc, client patches and a report from sets.yaml.
 
-Reads the world database, never writes to it. The worldserver imports the SQL at its next start.
+Reads the world database, never writes to it. All files go to tools/output, release.py releases the SQL.
 """
 
 import argparse
@@ -325,7 +325,7 @@ def main():
     for patch in patches:
         write_mpq(dbc, patch)
 
-    sql = os.path.join(MODULE, "data/sql/db-world/mod_custom_heirloom_items.sql")
+    sql = os.path.join(output, "mod_custom_heirloom_items.sql")
     write_sql(sql, templates, tier_rows, {item["entry"]: item["name_de"] for item in items}, ranges)
     report_path = os.path.join(output, "bericht.md")
     with open(report_path, "w", encoding="utf-8") as target:

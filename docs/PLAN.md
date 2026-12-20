@@ -23,9 +23,9 @@ Stand 2026-12-20: freigegeben, Entscheidungen des Nutzers sind eingearbeitet (si
 - `src/mod_custom_heirloom_loader.cpp`: Funktion `Addmod_custom_heirloomScripts()`, der Name folgt dem Ordner
 - `src/HeirloomMgr.{h,cpp}` (Zuordnung, Umwandlung), `src/HeirloomScripts.cpp` (Hooks)
 - `conf/mod_custom_heirloom.conf.dist`
-- `data/sql/db-world/mod_custom_heirloom_items.sql`: erzeugt, idempotent (DELETE + INSERT), wird eingecheckt
-- `tools/generate.py`, `tools/heirloom/*.py`, `tools/sets.yaml`
-- `tools/output/`: Item.dbc (nur für die Clients), beide MPQs, `bericht.md` (steht schon in `.gitignore`)
+- `data/sql/db-world/mod_custom_heirloom_items.sql`: der freigegebene Stand, idempotent (DELETE + INSERT), wird eingecheckt, nur `tools/release.py` schreibt dorthin
+- `tools/generate.py`, `tools/release.py`, `tools/heirloom/*.py`, `tools/sets.yaml`
+- `tools/output/`: generiertes SQL (noch nicht freigegeben), Item.dbc (nur für die Clients), beide MPQs, `bericht.md` (steht schon in `.gitignore`)
 
 ## Ablauf der Upgrade-Logik
 1. Beim Start `mod_custom_heirloom_tier` laden (entry, set_id, slot, tier_level) und prüfen, dass jeder Eintrag in `item_template` und `item_dbc` steht. Fehler: Modul schaltet sich ab und meldet es im Log.
@@ -61,13 +61,19 @@ Stand 2026-12-20: freigegeben, Entscheidungen des Nutzers sind eingearbeitet (si
 - `CustomHeirloom.Enable = 1`, `.UpgradeOnLevelChange = 1`, `.UpgradeOnLogin = 1`, `.IncludeMail = 1`
 - `.AllowDowngrade = 1`, `.Announce = 1` (Chatmeldung, enUS/deDE), `.Debug = 0`
 
+## Generieren und Freigeben
+- `generate.py` schreibt nur nach `tools/output/`. Der Server liest diesen Ordner nicht.
+- `release.py` zeigt den Diff zum freigegebenen Stand und meldet, ob Items wegfallen oder ein neuer Client-Patch nötig ist. Erst `release.py --yes` kopiert das SQL nach `data/sql/db-world/`, beim nächsten Serverstart wird es eingespielt.
+- Freigeben nur nach ausdrücklichem Okay des Nutzers. Hat sich C++-Code geändert, nur zusammen mit dem passenden Build, sonst laufen neue Daten mit altem Code.
+- Freigegeben ist aktuell der Stand aus Commit `07c5845` (Okay des Nutzers am 2026-12-20).
+
 ## Bauen und Neustart
 1. Generator laufen lassen, Bericht gemeinsam ansehen.
 2. Du stoppst den Server. Sicherung von `acore_characters` und `acore_world` nach `/root/backup/`.
 3. `./acore.sh compiler build` (konfiguriert neu und erkennt so das Modul).
 4. Du startest mit `/root/start.sh`, das SQL (auch `item_dbc`) wird dabei eingespielt. Ich prüfe Log und DB.
 5. Beide Clients: MPQ kopieren, Ordner `Cache` löschen, sonst zeigen Tooltips alte Werte.
-- Später: C++ geändert = bauen + Neustart. Nur YAML geändert = Generator + Neustart, bei neuer Optik oder neuen Items auch die MPQs auf beiden Clients.
+- Später: C++ geändert = bauen + Neustart. Nur YAML geändert = Generator + Freigabe + Neustart, bei neuer Optik oder neuen Items auch die MPQs auf beiden Clients.
 
 ## Test im Spiel (Krieger, Level 1)
 - `.additem` legt ein Item sofort in der Stufe ab, die zum Level passt.

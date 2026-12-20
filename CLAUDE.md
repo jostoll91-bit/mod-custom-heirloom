@@ -38,6 +38,15 @@ Projektziel und zentrale Set-Definition: siehe `tools/sets.yaml`.
   Das kommt im Prototyp nicht vor.
 - Keine Passwörter oder Zugangsdaten in dieses Repository schreiben, es landet auf GitHub.
 
+## Generieren und Freigeben
+
+- `tools/generate.py` schreibt SQL, `Item.dbc`, MPQs und Bericht nur nach `tools/output/` (nicht im Repo).
+- `tools/release.py` zeigt den Diff zum freigegebenen Stand, `tools/release.py --yes` kopiert das SQL nach
+  `data/sql/db-world/`. Der Worldserver spielt diesen Ordner beim nächsten Start automatisch ein.
+- **Freigeben (`--yes`) nur nach ausdrücklichem Okay des Nutzers.** Vorher den Diff zeigen.
+- Hat sich C++-Code geändert, nur zusammen mit dem passenden Build freigeben.
+- Dateien in `data/sql/db-world/` nie von Hand oder auf anderem Weg ändern.
+
 ## Git
 
 - Nach jedem Commit mit `git push origin main` pushen. Die Anmeldedaten sind über den Credential-Helper gespeichert.
