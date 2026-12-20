@@ -1,0 +1,21 @@
+# Generierte Client-Patches
+*.[mM][pP][qQ]
+
+# Extrahierte oder generierte DBC-Dateien
+*.[dD][bB][cC]
+
+# Ausgabeordner des Generators (u. a. generierte SQL-Dateien)
+/build/
+/output/
+/tools/build/
+/tools/output/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Lokale Konfiguration mit Zugangsdaten (*.conf.dist bleibt versioniert)
+*.conf
+.env

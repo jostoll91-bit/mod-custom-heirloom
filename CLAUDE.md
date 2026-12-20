@@ -1,0 +1,39 @@
+# mod-custom-heirloom
+
+AzerothCore-Modul (WotLK 3.3.5a) für eigene Erbstück-Sets.
+Projektziel und zentrale Set-Definition: siehe `tools/sets.yaml`.
+
+## Umgebung
+
+- **AzerothCore-Quellcode:** `/root/azerothcore-wotlk`
+- **Build-Verzeichnis:** `/root/azerothcore-wotlk/var/build/obj`
+- **Build:** `./acore.sh compiler build` im Verzeichnis `/root/azerothcore-wotlk`
+- **Server installiert nach:** `/root/azerothcore-wotlk/env/dist` (Programme in `bin/`, Konfiguration in `etc/`)
+- **DBC-Dateien des Servers:** `/root/azerothcore-wotlk/env/dist/bin/dbc`
+  (`DataDir = "."`, also relativ zum Startverzeichnis `bin/`); die Texte darin sind englisch
+- **Datenbanken:** `acore_world`, `acore_auth`, `acore_characters` auf localhost (127.0.0.1:3306).
+  Zugangsdaten stehen in `/root/azerothcore-wotlk/env/dist/etc/worldserver.conf`.
+- **Server läuft als:** tmux-Sitzungen `world-session` (Worldserver) und `auth-session` (Authserver),
+  gestartet vom Nutzer über `/root/start.sh`.
+  Ist ein Neustart nötig, dem Nutzer Bescheid sagen und ihn nicht selbst starten.
+- **Clients:** zwei Sprachen, beide 3.3.5a: enUS (Client des Nutzers) und deDE (Client des Bruders)
+- **Extrahierte Client-DBCs** (wirksame Version nach Ladereihenfolge, nicht im Repo):
+  enUS unter `/root/client-enUS/DBFilesClient/`, deDE unter `/root/client-enUS/DBFilesClient-deDE/`
+- **Client-Patch:** wird mit identischem Inhalt zweimal gebaut, als `patch-enUS-4.MPQ` (gehört nach `Data/enUS/`)
+  und als `patch-deDE-4.MPQ` (gehört nach `Data/deDE/`)
+- **Client-Archive:** nicht mehr auf der VM, nur noch die extrahierten DBCs (siehe oben)
+- **Patch M:** Auf dem enUS-Client des Nutzers ist `patch-enUS-M.MPQ` vorhanden, ein reiner Karten-Patch ohne `Item.dbc`.
+  Er kollidiert nicht mit unserem Patch und kann ignoriert werden. Seine vier Karten-DBCs (`WorldMapArea`,
+  `WorldMapTransforms`, `DungeonMap`, `DungeonMapChunk`) sind in den extrahierten DBCs nicht enthalten.
+  Inhaltsliste: `/root/client-enUS/patch-enUS-M-inhalt.txt`
+- **Entfernte Altlasten:** Die Items 70000 und 70001 (Reste eines früheren Versuchs) wurden am 2026-12-20 aus
+  `acore_world.item_template` gelöscht. Das Backup liegt unter `/root/backup/`.
+
+## Regeln
+
+- Item-Namen: Der englische Name (`name_en` + `slot_names_en` aus `tools/sets.yaml`) kommt nach `item_template.name`,
+  der deutsche (`name_de` + `slot_names_de`) nach `item_template_locale` mit `locale` = `'deDE'`.
+- Für DBCs ohne Texte (wie `Item.dbc`) reicht eine gemeinsame Grundlage: `/root/client-enUS/DBFilesClient/Item.dbc`.
+  Für DBCs mit Texten bräuchte jede Sprache ihre eigene Grundlage und ihren eigenen Patch.
+  Das kommt im Prototyp nicht vor.
+- Keine Passwörter oder Zugangsdaten in dieses Repository schreiben, es landet auf GitHub.
