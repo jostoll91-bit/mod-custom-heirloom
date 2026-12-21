@@ -17,6 +17,7 @@
 
 #include "Chat.h"
 #include "CommandScript.h"
+#include "CreatureScript.h"
 #include "HeirloomMgr.h"
 #include "Log.h"
 #include "Player.h"
@@ -97,6 +98,25 @@ private:
 
         sHeirloomMgr->UpdateInventoryItem(player, item);
         sHeirloomMgr->TeachWeaponSkill(player, item);
+    }
+};
+
+// The heirloom quartermaster, creature_template from tools/npcs.yaml
+class npc_heirloom_quartermaster : public CreatureScript
+{
+public:
+    npc_heirloom_quartermaster() : CreatureScript("npc_heirloom_quartermaster") { }
+
+    bool OnGossipHello(Player* player, Creature* creature) override
+    {
+        sHeirloomMgr->ShowQuartermaster(player, creature);
+        return true;
+    }
+
+    bool OnGossipSelect(Player* player, Creature* creature, uint32 sender, uint32 action) override
+    {
+        sHeirloomMgr->SelectQuartermaster(player, creature, sender, action);
+        return true;
     }
 };
 
@@ -202,4 +222,5 @@ void AddSC_custom_heirloom()
     new CustomHeirloomCommandScript();
     new CustomHeirloomWorldScript();
     new CustomHeirloomPlayerScript();
+    new npc_heirloom_quartermaster();
 }

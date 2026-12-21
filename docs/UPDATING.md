@@ -72,6 +72,8 @@ Pfade relativ zu `src/server/` im AzerothCore-Quellcode, Signaturen vom oben gen
 | `void WorldScript::OnBeforeWorldInitialized()` | `game/World/World.cpp` (nach dem Laden der Items) | wie oben |
 | `void WorldScript::OnUpdate(uint32 diff)` | `game/World/World.cpp` (jeder Durchlauf, für den Selbsttest) | wie oben |
 | `ChatCommandTable CommandScript::GetCommands() const` | `game/Chat/ChatCommands/ChatCommand.cpp` | `game/Scripting/ScriptDefines/CommandScript.h` |
+| `bool CreatureScript::OnGossipHello(Player* player, Creature* creature)` | `game/Handlers/NPCHandler.cpp` (über `ScriptMgr`), Skriptname `npc_heirloom_quartermaster` | `game/Scripting/ScriptDefines/CreatureScript.h` |
+| `bool CreatureScript::OnGossipSelect(Player* player, Creature* creature, uint32 sender, uint32 action)` | `game/Handlers/MiscHandler.cpp` (`CMSG_GOSSIP_SELECT_OPTION`, World-Thread) | wie oben |
 
 Jeder Spieler- und Welt-Hook ist zusätzlich mit seiner Konstante angemeldet (`PLAYERHOOK_ON_LEVEL_CHANGED`,
 `PLAYERHOOK_ON_LOGIN`, `PLAYERHOOK_ON_STORE_NEW_ITEM`, `PLAYERHOOK_ON_AFTER_TAKE_ITEM_FROM_MAIL`,
@@ -107,6 +109,19 @@ Die Ladefunktion `Addmod_custom_heirloomScripts()` ruft der beim Bauen erzeugte 
 |---|---|
 | `bool Player::StoreNewItemInBestSlots(uint32 item_id, uint32 item_count)` | `game/Entities/Player/Player.cpp` |
 | `INVTYPE_SHIELD`, `INVTYPE_WEAPON` (`ItemTemplate::InventoryType`) | `game/Entities/Item/ItemTemplate.h` |
+
+**Quartiermeister**
+
+| Funktion | Datei im Kern |
+|---|---|
+| `ClearGossipMenuFor`, `AddGossipItemFor(…, popupText, popupMoney, coded)`, `SendGossipMenuFor`, `CloseGossipMenuFor` | `game/AI/ScriptedAI/ScriptedGossip.h` |
+| `GOSSIP_MAX_MENU_ITEMS` (32 Einträge je Menü) | `game/Entities/Creature/GossipDef.h` |
+| `MailDraft(subject, body)`, `AddItem`, `SendMailTo(trans, MailReceiver, MailSender(MAIL_CREATURE, entry), MAIL_CHECK_MASK_COPIED)`, `MAX_MAIL_ITEMS` | `game/Mails/Mail.h`, `Mail.cpp` |
+| `static Item* Item::CreateItem(uint32 item, uint32 count, Player const* player, …)` | `game/Entities/Item/Item.h` |
+| `bool Player::HasEnoughMoney(uint32)`, `bool ModifyMoney(int32, bool)`, `MAX_MONEY_AMOUNT` | `game/Entities/Player/Player.h` |
+| `bool Player::HasItemCount(uint32 item, uint32 count, bool inBankAlso) const`, `void DestroyItemCount(uint32 item, uint32 count, bool update, …)` | `game/Entities/Player/Player.h` |
+| `ItemLocale const* ObjectMgr::GetItemLocale(uint32 entry)`, `ObjectMgr::GetLocaleString` | `game/Globals/ObjectMgr.h` |
+| `LocaleConstant WorldSession::GetSessionDbLocaleIndex() const` | `game/Server/WorldSession.h` |
 
 **Post**
 
@@ -168,13 +183,20 @@ Selbsttest:
 |---|---|---|---|
 | `mod_custom_heirloom_tier` | world | eigene Tabelle, liest | keine, kommt aus dem Modul-SQL |
 | `mod_custom_heirloom_set` | world | eigene Tabelle, liest | keine, kommt aus dem Modul-SQL |
+| `mod_custom_heirloom_enchant` | world | eigene Tabelle, liest | keine, kommt aus dem Modul-SQL |
+| `creature_template`, `creature_template_locale`, `creature_template_model` | world | Modul-SQL schreibt (Eintrag 950000) | `db_world/creature_template*.sql`, gelesen in `game/Globals/ObjectMgr.cpp` |
+| `creature` | world | Modul-SQL schreibt (guid 950000–950099), `export_npcs.py` liest | `db_world/creature.sql`; dieser Zweig hat die Spalte `id`, AzerothCore ohne Playerbots `id1` |
+| `npc_text`, `npc_text_locale` | world | Modul-SQL schreibt (ID 950000) | `db_world/npc_text.sql`, `npc_text_locale.sql` |
+| `mail`, `mail_items` | characters | nur über den Kern (`MailDraft::SendMailTo`) | `db_characters/mail.sql`, `mail_items.sql` |
 | `item_template` | world | Modul-SQL schreibt, `check` liest | `db_world/item_template.sql`, gelesen in `game/Globals/ObjectMgr.cpp` |
 | `item_dbc` | world | Modul-SQL schreibt, `check` liest | `db_world/item_dbc.sql`, gelesen in `game/DataStores/DBCStores.cpp` |
 | `item_template_locale` | world | Modul-SQL schreibt | `db_world/item_template_locale.sql` |
 | `item_instance` | characters | über den Kern, `selftest` liest | `db_characters/item_instance.sql` |
 | `character_inventory` | characters | nur über den Kern | `db_characters/character_inventory.sql` |
 
-Der Generator liest zusätzlich viele Spalten von `item_template` (`tools/heirloom/*.py`), schreibt aber nie.
+Der Generator liest zusätzlich viele Spalten von `item_template` (`tools/heirloom/*.py`), schreibt aber nie. Für die
+Verzauberungsrollen liest er `Spell.dbc`, `SpellItemEnchantment.dbc` und `SkillLineAbility.dbc` der extrahierten
+Client-DBCs (enUS und deDE).
 
 ## Was tun, wenn der Build bricht
 

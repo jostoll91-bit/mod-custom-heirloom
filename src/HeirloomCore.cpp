@@ -19,6 +19,7 @@
 #include "AsyncCallbackProcessor.h"
 #include "Bag.h"
 #include "Chat.h"
+#include "Creature.h"
 #include "DBCStores.h"
 #include "DatabaseEnv.h"
 #include "Item.h"
@@ -26,12 +27,14 @@
 #include "ObjectAccessor.h"
 #include "ObjectMgr.h"
 #include "Player.h"
+#include "ScriptedGossip.h"
 #include "SpellInfo.h"
 #include "SpellMgr.h"
 #include "StringFormat.h"
 #include "WorldSession.h"
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <utility>
 
 namespace
@@ -110,8 +113,8 @@ std::vector<HeirloomCore::TierRow> HeirloomCore::LoadTierRows()
 std::vector<HeirloomCore::SetRow> HeirloomCore::LoadSetRows()
 {
     std::vector<SetRow> rows;
-    QueryResult result = WorldDatabase.Query("SELECT `set_id`, `name`, `class_mask` FROM `mod_custom_heirloom_set` "
-        "ORDER BY `set_id`");
+    QueryResult result = WorldDatabase.Query("SELECT `set_id`, `name`, `class_mask`, `menu_en`, `menu_de` "
+        "FROM `mod_custom_heirloom_set` ORDER BY `set_id`");
     if (!result)
         return rows;
 
@@ -122,6 +125,33 @@ std::vector<HeirloomCore::SetRow> HeirloomCore::LoadSetRows()
         row.SetId = fields[0].Get<uint32>();
         row.Name = fields[1].Get<std::string>();
         row.ClassMask = fields[2].Get<uint32>();
+        row.MenuEn = fields[3].Get<std::string>();
+        row.MenuDe = fields[4].Get<std::string>();
+        rows.push_back(row);
+    } while (result->NextRow());
+
+    return rows;
+}
+
+std::vector<HeirloomCore::EnchantRow> HeirloomCore::LoadEnchantRows()
+{
+    std::vector<EnchantRow> rows;
+    QueryResult result = WorldDatabase.Query("SELECT `item`, `group_id`, `group_en`, `group_de`, `text_en`, `text_de`, "
+        "`min_level` FROM `mod_custom_heirloom_enchant` ORDER BY `group_id`, `position`");
+    if (!result)
+        return rows;
+
+    do
+    {
+        Field* fields = result->Fetch();
+        EnchantRow row;
+        row.Item = fields[0].Get<uint32>();
+        row.GroupId = fields[1].Get<uint8>();
+        row.GroupEn = fields[2].Get<std::string>();
+        row.GroupDe = fields[3].Get<std::string>();
+        row.TextEn = fields[4].Get<std::string>();
+        row.TextDe = fields[5].Get<std::string>();
+        row.MinLevel = fields[6].Get<uint8>();
         rows.push_back(row);
     } while (result->NextRow());
 
@@ -207,10 +237,28 @@ uint32 HeirloomCore::GetSlot(Item const* item)
     return item->GetSlot();
 }
 
+bool HeirloomCore::IsGerman(Player const* player)
+{
+    return player->GetSession()->GetSessionDbLocaleIndex() == LOCALE_deDE;
+}
+
 void HeirloomCore::SendMessage(Player* player, std::string const& english, std::string const& german)
 {
-    bool const isGerman = player->GetSession()->GetSessionDbLocaleIndex() == LOCALE_deDE;
-    ChatHandler(player->GetSession()).SendSysMessage(isGerman ? german : english);
+    ChatHandler(player->GetSession()).SendSysMessage(IsGerman(player) ? german : english);
+}
+
+std::string HeirloomCore::GetItemName(uint32 entry, bool german)
+{
+    ItemTemplate const* proto = sObjectMgr->GetItemTemplate(entry);
+    if (!proto)
+        return {};
+
+    std::string name = proto->Name1;
+    if (german)
+        if (ItemLocale const* locale = sObjectMgr->GetItemLocale(entry))
+            ObjectMgr::GetLocaleString(locale->Name, LOCALE_deDE, name);
+
+    return name;
 }
 
 void HeirloomCore::ForEachInventoryItem(Player* player, ItemFunction const& function)
@@ -250,6 +298,21 @@ void HeirloomCore::ConvertInventoryItem(Player* player, Item* item, uint32 newEn
 
     if (player->IsInWorld())
         item->SendUpdateToPlayer(player);
+}
+
+std::vector<uint32> HeirloomCore::GetMailedEntries(Player const* player)
+{
+    std::vector<uint32> entries;
+    for (Mail const* mail : player->GetMails())
+    {
+        if (mail->state == MAIL_STATE_DELETED)
+            continue;
+
+        for (MailItemInfo const& info : mail->items)
+            entries.push_back(info.item_template);
+    }
+
+    return entries;
 }
 
 uint32 HeirloomCore::ConvertMailItems(Player* player, MailItemFunction const& getNewEntry)
@@ -354,6 +417,98 @@ HeirloomCore::LearnedSkill HeirloomCore::LearnWeaponSkill(Player* player, uint32
 bool HeirloomCore::GiveItem(Player* player, uint32 entry)
 {
     return player->StoreNewItemInBestSlots(entry, 1);
+}
+
+HeirloomCore::Delivery HeirloomCore::GiveOrMail(Player* player, Creature const* sender,
+    std::vector<uint32> const& entries, std::string const& subject, std::string const& body, CommitFunction afterMail)
+{
+    Delivery delivery;
+    std::vector<uint32> rest;
+    for (uint32 entry : entries)
+    {
+        if (GiveItem(player, entry))
+            ++delivery.Given;
+        else
+            rest.push_back(entry);
+    }
+
+    if (rest.empty())
+        return delivery;
+
+    // Like .send items: saved before they are attached, so that a failed mail cannot lose them
+    CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
+    for (std::size_t first = 0; first < rest.size(); first += MAX_MAIL_ITEMS)
+    {
+        MailDraft draft(subject, body);
+        for (std::size_t i = first; i < std::min(rest.size(), first + MAX_MAIL_ITEMS); ++i)
+        {
+            if (Item* item = Item::CreateItem(rest[i], 1, player))
+            {
+                item->SaveToDB(trans);
+                draft.AddItem(item);
+                ++delivery.Mailed;
+            }
+        }
+
+        draft.SendMailTo(trans, MailReceiver(player), MailSender(MAIL_CREATURE, sender->GetEntry()),
+            MAIL_CHECK_MASK_COPIED);
+    }
+
+    CommitTransaction(trans, std::move(afterMail));
+    return delivery;
+}
+
+bool HeirloomCore::CanPay(Player const* player, Cost const& cost, uint32 count)
+{
+    if (!cost.Valid)
+        return false;
+
+    uint64 const total = uint64(cost.Amount) * count;
+    switch (cost.Type)
+    {
+        case CostType::None:
+            return true;
+        case CostType::Gold:
+            return total <= MAX_MONEY_AMOUNT && player->HasEnoughMoney(uint32(total));
+        case CostType::Item:
+            return total <= std::numeric_limits<uint32>::max() && sObjectMgr->GetItemTemplate(cost.Item)
+                && player->HasItemCount(cost.Item, uint32(total));
+    }
+
+    return false;
+}
+
+void HeirloomCore::Pay(Player* player, Cost const& cost, uint32 count)
+{
+    uint32 const total = cost.Amount * count;
+    if (!total)
+        return;
+
+    if (cost.Type == CostType::Gold)
+        player->ModifyMoney(-int32(total));
+    else if (cost.Type == CostType::Item)
+        player->DestroyItemCount(cost.Item, total, true);
+}
+
+void HeirloomCore::ClearMenu(Player* player)
+{
+    ClearGossipMenuFor(player);
+}
+
+void HeirloomCore::AddMenuItem(Player* player, uint32 icon, std::string const& text, uint32 sender, uint32 action,
+    std::string const& confirm, uint32 money)
+{
+    AddGossipItemFor(player, icon, text, sender, action, confirm, money, false);
+}
+
+void HeirloomCore::SendMenu(Player* player, Creature const* creature, uint32 textId)
+{
+    SendGossipMenuFor(player, textId, creature);
+}
+
+void HeirloomCore::CloseMenu(Player* player)
+{
+    CloseGossipMenuFor(player);
 }
 
 bool HeirloomCore::CanSelfTest(Player const* player)

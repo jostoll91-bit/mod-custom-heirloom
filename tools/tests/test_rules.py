@@ -152,8 +152,8 @@ def test_displays_exist_in_the_client(items, directory):
 def test_core_is_only_called_from_heirloom_core():
     """Keeps the C++ encapsulation: other files may use the hooks, commands, config and log, nothing else."""
     allowed = {"HeirloomMgr.h": set(), "HeirloomMgr.cpp": {"Config.h", "Log.h", "StringFormat.h", "Timer.h"},
-               "HeirloomScripts.cpp": {"Chat.h", "CommandScript.h", "Log.h", "Player.h", "PlayerScript.h",
-                                       "WorldScript.h"},
+               "HeirloomScripts.cpp": {"Chat.h", "CommandScript.h", "CreatureScript.h", "Log.h", "Player.h",
+                                       "PlayerScript.h", "WorldScript.h"},
                "mod_custom_heirloom_loader.cpp": set()}
     source = os.path.join(generate.MODULE, "src")
     own = {name for name in os.listdir(source) if name.endswith(".h")} | {"Define.h"}

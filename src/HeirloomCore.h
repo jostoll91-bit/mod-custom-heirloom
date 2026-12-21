@@ -26,6 +26,7 @@
 #include <string>
 #include <vector>
 
+class Creature;
 class Item;
 class Player;
 
@@ -48,6 +49,41 @@ public:
         uint32 SetId = 0;
         std::string Name;
         uint32 ClassMask = 0;
+        std::string MenuEn;
+        std::string MenuDe;
+    };
+
+    struct EnchantRow
+    {
+        uint32 Item = 0;                                    // the scroll
+        uint32 GroupId = 0;
+        std::string GroupEn;
+        std::string GroupDe;
+        std::string TextEn;
+        std::string TextDe;
+        uint8 MinLevel = 0;                                 // the enchantment works from this character level on
+    };
+
+    enum class CostType : uint8
+    {
+        None = 0,
+        Gold = 1,
+        Item = 2
+    };
+
+    // Price of one piece or one scroll at the quartermaster
+    struct Cost
+    {
+        CostType Type = CostType::None;
+        uint32 Amount = 0;                                  // copper or number of items
+        uint32 Item = 0;
+        bool Valid = true;                                  // false after a wrong config value: nothing is sold
+    };
+
+    struct Delivery
+    {
+        uint32 Given = 0;                                   // equipped or in the bags
+        uint32 Mailed = 0;
     };
 
     struct Vitals
@@ -84,6 +120,7 @@ public:
     // ---- World data ----
     static std::vector<TierRow> LoadTierRows();
     static std::vector<SetRow> LoadSetRows();
+    static std::vector<EnchantRow> LoadEnchantRows();
     [[nodiscard]] static bool HasItemTemplate(uint32 entry);
     [[nodiscard]] static bool HasItemDbc(uint32 entry);
     [[nodiscard]] static bool IsShield(uint32 entry);
@@ -104,10 +141,16 @@ public:
     [[nodiscard]] static uint32 GetEntry(Item const* item);
     [[nodiscard]] static uint32 GetBagSlot(Item const* item);
     [[nodiscard]] static uint32 GetSlot(Item const* item);
+    [[nodiscard]] static bool IsGerman(Player const* player);
     static void SendMessage(Player* player, std::string const& english, std::string const& german);
+    // Name of an item template in English or German, empty if there is none
+    [[nodiscard]] static std::string GetItemName(uint32 entry, bool german);
 
     // Calls the function for every item that is equipped, in the bags or in the bank.
     static void ForEachInventoryItem(Player* player, ItemFunction const& function);
+
+    // Entries of the items in the mailbox, also of mails that are not yet delivered.
+    [[nodiscard]] static std::vector<uint32> GetMailedEntries(Player const* player);
 
     // Changes the entry of an inventory item and moves its bonuses if it is equipped. Does not write to the database.
     static void ConvertInventoryItem(Player* player, Item* item, uint32 newEntry);
@@ -126,6 +169,23 @@ public:
 
     // Creates one item and equips it if its slot is empty, otherwise it goes into the backpack. False without space.
     static bool GiveItem(Player* player, uint32 entry);
+
+    // GiveItem for each entry, whatever does not fit is mailed by the creature. The mail is queued in its own
+    // transaction, afterMail runs once it is saved (only if something was mailed).
+    static Delivery GiveOrMail(Player* player, Creature const* sender, std::vector<uint32> const& entries,
+        std::string const& subject, std::string const& body, CommitFunction afterMail);
+
+    // ---- Quartermaster ----
+    // False for an invalid cost or a price item without template
+    [[nodiscard]] static bool CanPay(Player const* player, Cost const& cost, uint32 count);
+    // Only after CanPay
+    static void Pay(Player* player, Cost const& cost, uint32 count);
+    static void ClearMenu(Player* player);
+    // A confirm text asks before the option is taken, money is shown in that box
+    static void AddMenuItem(Player* player, uint32 icon, std::string const& text, uint32 sender, uint32 action,
+        std::string const& confirm = {}, uint32 money = 0);
+    static void SendMenu(Player* player, Creature const* creature, uint32 textId);
+    static void CloseMenu(Player* player);
 
     // ---- Self test ----
     // In the world, alive and out of combat

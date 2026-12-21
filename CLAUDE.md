@@ -23,6 +23,7 @@ Vor Änderungen lesen und nach Änderungen aktuell halten:
 - `docs/NEUE_ITEMS.md`: Anleitung des Nutzers für neue Items und Sets
 - `docs/UEBERSICHT.md`: Optik und Waffen aller Sets, Waffen-DPS im Vergleich. `docs/looks-vorschlag.md`: Vorgaben des Nutzers dazu
 - `docs/PLAYTEST.md`: Anleitung des Nutzers zum Testen aller Sets im Spiel
+- `docs/VERZAUBERUNGEN.md`: alle Verzauberungen mit BaseLevel 0, Auswahl für den Quartiermeister markiert
 - `docs/PLAN.md`: Planung, Recherche, Testplan im Spiel
 - `CHANGELOG.md`: bei jeder Änderung ergänzen, die Spieler, Daten oder Bedienung betrifft
 
@@ -77,6 +78,9 @@ Vor Änderungen lesen und nach Änderungen aktuell halten:
 - **Freigeben (`--yes`) nur nach ausdrücklichem Okay des Nutzers.** Vorher den Diff zeigen.
 - Hat sich C++-Code geändert, nur zusammen mit dem passenden Build freigeben.
 - Dateien in `data/sql/db-world/` nie von Hand oder auf anderem Weg ändern.
+- Quartiermeister: Rollen in `tools/enchants.yaml`, NPC und Positionen in `tools/npcs.yaml`. Hat der Nutzer NPCs im
+  Spiel verschoben (`.npc move`), vor dem nächsten Freigeben `tools/export_npcs.py` laufen lassen, sonst setzt die
+  Freigabe die alten Positionen wieder ein.
 
 ## Git
 

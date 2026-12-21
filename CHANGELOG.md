@@ -2,6 +2,25 @@
 
 Neueste zuerst. Jeder Eintrag nennt, ob ein Neubau, ein neuer Client-Patch oder nur ein Neustart nötig ist.
 
+## 2026-12-21: Erbstück-Quartiermeister (Phase B)
+
+Nötig: **Neubau** und Neustart. Kein neuer Client-Patch.
+
+- Neuer NPC „Heirloom Quartermaster“ / „Erbstück-Quartiermeister“ an 11 Orten: acht Startgebiete, Acherus, Shattrath,
+  Dalaran (`tools/npcs.yaml`). Menü auf Deutsch oder Englisch je nach Client.
+- Gibt fehlende Teile der Sets und Kategorien der eigenen Klasse in der Stufe des Levels aus. Was in irgendeiner Stufe
+  angelegt, in Taschen, Bank oder Briefkasten liegt, zählt als vorhanden. Kein Platz im Rucksack: per Post.
+- Verkauft 55 Verzauberungsrollen (`BaseLevel` 0, Auswahl in `tools/enchants.yaml`) in Untermenüs je Slot.
+- Preise in der Config: `CustomHeirloom.Vendor.*` (je Teil) und `CustomHeirloom.Scrolls.*` (je Rolle), Kostenart
+  keine, Gold oder Item. Standard: kostenlos.
+- `tools/export_npcs.py` übernimmt Positionen nach `.npc move` in `tools/npcs.yaml`.
+- `.heirloom check` prüft zusätzlich die Rollen und die Preise.
+- `sets.yaml`: neues Pflichtfeld `role` je Set und Kategorie (Menütext).
+- Tabelle `mod_custom_heirloom_set` bekommt `menu_en` und `menu_de` und wird bei jedem Einspielen neu angelegt; neue
+  Tabelle `mod_custom_heirloom_enchant`.
+- Neue Tests: Auswahl der Rollen nach den Regeln, falsche Auswahl bricht ab, 11 NPCs, C++ passt zu `npcs.yaml`,
+  Menütexte, Rückschreiben der Positionen.
+
 ## 2026-12-21: Einheitliches Itemlevel
 
 Nötig: nur Neustart, danach `Cache` löschen, damit der Tooltip das neue Itemlevel zeigt. Kein Neubau, kein neuer Patch.

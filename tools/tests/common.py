@@ -13,7 +13,8 @@ import generate  # noqa: E402
 
 DBC = "/root/client-enUS/DBFilesClient"
 DBC_DE = "/root/client-enUS/DBFilesClient-deDE"
-ARGUMENTS = Namespace(conf=os.path.join(generate.CORE, "env/dist/etc/worldserver.conf"), base_dbc=f"{DBC}/Item.dbc")
+ARGUMENTS = Namespace(conf=os.path.join(generate.CORE, "env/dist/etc/worldserver.conf"), base_dbc=f"{DBC}/Item.dbc",
+                      dbc_de=DBC_DE)
 
 
 def read_dbc(name, directory=DBC):

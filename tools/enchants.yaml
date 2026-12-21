@@ -1,0 +1,97 @@
+# Verzauberungsrollen des Erbstück-Quartiermeisters (Phase B).
+# Je Slot eine Liste von Zauber-IDs aus docs/VERZAUBERUNGEN.md. Erlaubt sind nur Zauber des Berufs Verzaubern mit
+# BaseLevel 0, die zum Slot passen und eine Rolle (Item) haben; der Generator prüft das gegen Spell.dbc und
+# item_template und schreibt Rolle, Texte (en/de) und Mindeststufe in die Tabelle mod_custom_heirloom_enchant.
+# Die Reihenfolge hier ist die Reihenfolge im Menü. Slots ohne Einträge erscheinen nicht im Menü.
+# Nach jeder Änderung: python3 tools/generate.py, Tests, release.py (Diff zeigen), freigeben, Neustart.
+# Regeln der Auswahl (Nutzer, 2026-12-21): je Slot und Wert nur die stärkste Stufe; ohne Sammelberufe, Angeln,
+# Reittiertempo, Töter-Verzauberungen und Einzelwiderstände; alle Waffen-Effekte bleiben.
+
+groups:
+  cloak:
+    name_en: "Cloak"
+    name_de: "Umhang"
+    spells:
+      - 13882  # +3 Beweglichkeit
+      - 20014  # +5 alle Widerstandsarten
+      - 20015  # +70 Rüstung
+      - 25086  # +12 Ausweichwertung
+      - 25083  # Verstohlenheit erhöht
+      - 25084  # 2% verringerte Bedrohung
+  chest:
+    name_en: "Chest"
+    name_de: "Brust"
+    spells:
+      - 13538  # Absorption (25)
+      - 20025  # +4 alle Werte
+      - 20026  # +100 Gesundheit
+      - 20028  # +100 Mana
+  wrists:
+    name_en: "Bracers"
+    name_de: "Armschienen"
+    spells:
+      - 7779   # +1 Beweglichkeit
+      - 13931  # +5 Verteidigungswertung
+      - 7418   # +5 Gesundheit
+      - 20008  # +7 Intelligenz
+      - 23801  # Alle 5 Sek. 5 Mana
+      - 23802  # +15 Zaubermacht
+      - 20009  # +9 Willenskraft
+      - 20011  # +9 Ausdauer
+      - 20010  # +9 Stärke
+  hands:
+    name_en: "Gloves"
+    name_de: "Handschuhe"
+    spells:
+      - 25080  # +15 Beweglichkeit
+      - 25078  # +20 Feuerzaubermacht
+      - 25074  # +20 Frostzaubermacht
+      - 13948  # +10 Tempowertung
+      - 25073  # +20 Schattenzaubermacht
+      - 25079  # +16 Zaubermacht
+      - 20013  # +7 Stärke
+      - 25072  # +2% Bedrohung
+  feet:
+    name_en: "Boots"
+    name_de: "Stiefel"
+    spells:
+      - 20023  # +7 Beweglichkeit
+      - 63746  # +5 Trefferwertung
+      - 13890  # Schwache Temposteigerung
+      - 20024  # +5 Willenskraft
+      - 20020  # +7 Ausdauer
+  shield:
+    name_en: "Shield"
+    name_de: "Schild"
+    spells:
+      - 13464  # +30 Rüstung
+      - 20016  # Alle 5 Sek. 4 Gesundheit und Mana
+      - 13689  # +10 Blockwertung
+      - 13905  # +7 Willenskraft
+      - 20017  # +7 Ausdauer
+  weapon:
+    name_en: "Weapon (one- and two-handed)"
+    name_de: "Waffe (Einhand und Zweihand)"
+    spells:
+      - 23800  # +15 Beweglichkeit
+      - 64441  # Klingenbarrikade (ab Level 75)
+      - 64579  # Blutsauger (ab Level 75)
+      - 20034  # Kreuzfahrer
+      - 13898  # Feurige Waffe
+      - 21931  # +7 Frostzauberschaden
+      - 20029  # Eisige Waffe
+      - 23804  # +22 Intelligenz
+      - 20032  # Lebensdiebstahl
+      - 22749  # +30 Zaubermacht
+      - 23803  # +20 Willenskraft
+      - 23799  # +15 Stärke
+      - 20033  # Unheilige Waffe
+      - 20031  # +5 Waffenschaden
+  two_hand:
+    name_en: "Two-handed weapon"
+    name_de: "Zweihandwaffe"
+    spells:
+      - 27837  # +25 Beweglichkeit
+      - 20036  # +9 Intelligenz
+      - 20035  # +9 Willenskraft
+      - 20030  # +9 Waffenschaden

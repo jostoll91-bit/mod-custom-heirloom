@@ -22,6 +22,17 @@
 #include "StringFormat.h"
 #include "Timer.h"
 #include <algorithm>
+#include <limits>
+#include <numeric>
+#include <unordered_map>
+
+namespace
+{
+    // GossipOptionIcon of the core
+    constexpr uint32 ICON_CHAT = 0;
+    constexpr uint32 ICON_VENDOR = 1;
+    constexpr uint32 ICON_TRAINER = 3;
+}
 
 HeirloomMgr* HeirloomMgr::instance()
 {
@@ -39,6 +50,29 @@ void HeirloomMgr::LoadConfig()
     _announce = sConfigMgr->GetOption<bool>("CustomHeirloom.Announce", true);
     _teachWeaponSkill = sConfigMgr->GetOption<bool>("CustomHeirloom.TeachWeaponSkill", true);
     _debug = sConfigMgr->GetOption<bool>("CustomHeirloom.Debug", false);
+    _setCost = ReadCost("CustomHeirloom.Vendor");
+    _scrollCost = ReadCost("CustomHeirloom.Scrolls");
+}
+
+HeirloomCore::Cost HeirloomMgr::ReadCost(std::string const& prefix)
+{
+    HeirloomCore::Cost cost;
+    uint32 const type = sConfigMgr->GetOption<uint32>(prefix + ".CostType", 0);
+    cost.Amount = sConfigMgr->GetOption<uint32>(prefix + ".CostAmount", 0);
+    cost.Item = sConfigMgr->GetOption<uint32>(prefix + ".CostItem", 0);
+    if (type > uint32(HeirloomCore::CostType::Item))
+    {
+        LOG_ERROR("module.customheirloom", "mod-custom-heirloom: {}.CostType = {} is invalid (0, 1 or 2), the "
+            "quartermaster sells nothing of this kind.", prefix, type);
+        cost.Valid = false;
+        return cost;
+    }
+
+    cost.Type = HeirloomCore::CostType(type);
+    if (!cost.Amount)
+        cost.Type = HeirloomCore::CostType::None;
+
+    return cost;
 }
 
 void HeirloomMgr::LoadTiers()
@@ -87,12 +121,44 @@ void HeirloomMgr::LoadTiers()
         return;
     }
 
+    _setNames.clear();
     for (HeirloomCore::SetRow const& row : HeirloomCore::LoadSetRows())
-        _sets[row.Name] = { row.SetId, row.ClassMask };
+    {
+        _sets[row.Name] = { row.SetId, row.ClassMask, row.MenuEn, row.MenuDe };
+        _setNames[row.SetId] = row.Name;
+    }
+
+    _enchantGroups.clear();
+    std::map<uint32, EnchantGroup> groups;
+    for (HeirloomCore::EnchantRow const& row : HeirloomCore::LoadEnchantRows())
+    {
+        if (!HeirloomCore::HasItemTemplate(row.Item))
+        {
+            LOG_ERROR("module.customheirloom", "mod-custom-heirloom: scroll {} has no `item_template` row, the "
+                "quartermaster leaves it out.", row.Item);
+            continue;
+        }
+
+        EnchantGroup& group = groups[row.GroupId];
+        group.NameEn = row.GroupEn;
+        group.NameDe = row.GroupDe;
+        group.Scrolls.push_back({ row.Item, row.TextEn, row.TextDe, row.MinLevel });
+    }
+
+    for (auto& [groupId, group] : groups)
+        _enchantGroups.push_back(std::move(group));
+
+    for (HeirloomCore::Cost const& cost : { _setCost, _scrollCost })
+        if (cost.Type == HeirloomCore::CostType::Item && !HeirloomCore::HasItemTemplate(cost.Item))
+            LOG_ERROR("module.customheirloom", "mod-custom-heirloom: price item {} does not exist, the quartermaster "
+                "cannot sell anything for it.", cost.Item);
 
     _tiersValid = true;
-    LOG_INFO("module.customheirloom", ">> Loaded {} custom heirloom tiers for {} set slots in {} ms",
-        _tierByEntry.size(), _entriesBySlot.size(), GetMSTimeDiffToNow(oldMSTime));
+    LOG_INFO("module.customheirloom", ">> Loaded {} custom heirloom tiers for {} set slots and {} enchantment "
+        "scrolls in {} ms", _tierByEntry.size(), _entriesBySlot.size(),
+        std::accumulate(_enchantGroups.begin(), _enchantGroups.end(), std::size_t(0),
+            [](std::size_t sum, EnchantGroup const& group) { return sum + group.Scrolls.size(); }),
+        GetMSTimeDiffToNow(oldMSTime));
 }
 
 HeirloomMgr::TierList::value_type const& HeirloomMgr::GetTier(TierList const& tiers, uint8 level)
@@ -258,6 +324,18 @@ std::vector<HeirloomMgr::CheckResult> HeirloomMgr::Check() const
     report("item_template (im Server geladen)", noTemplate);
     report("item_dbc (im Server geladen)", noDbc);
     report("Zuordnungstabelle (im Server geladen)", notLoaded);
+
+    std::size_t scrolls = 0;
+    for (EnchantGroup const& group : _enchantGroups)
+        scrolls += group.Scrolls.size();
+
+    results.push_back({ scrolls == HeirloomCore::LoadEnchantRows().size(), Acore::StringFormat(
+        "Verzauberungsrollen des Quartiermeisters: {} geladen in {} Slots", scrolls, _enchantGroups.size()) });
+    for (auto const& [label, cost] : { std::pair{ "Vendor", _setCost }, std::pair{ "Scrolls", _scrollCost } })
+        results.push_back({ cost.Valid && (cost.Type != HeirloomCore::CostType::Item
+            || HeirloomCore::HasItemTemplate(cost.Item)), Acore::StringFormat("Preis CustomHeirloom.{}: {}", label,
+            !cost.Valid ? "CostType ungültig" : cost.Type == HeirloomCore::CostType::None ? "kostenlos"
+            : DescribeCost(cost, 1, true) + " je Stück") });
     results.push_back({ IsActive(), IsActive() ? "Modul ist aktiv" : _enabled
         ? "Modul ist inaktiv: Daten waren beim Serverstart ungültig, siehe Log"
         : "Modul ist inaktiv: CustomHeirloom.Enable = 0" });
@@ -282,26 +360,12 @@ HeirloomMgr::CheckResult HeirloomMgr::GiveSet(Player* player, std::string const&
         return { false, text };
     }
 
-    uint8 const level = HeirloomCore::GetLevel(player);
-    std::map<uint64, uint32> entries;                       // sorted, so that armor comes before the weapons
-    bool hasShield = false;
-    for (auto const& [key, tiers] : _entriesBySlot)
-    {
-        if (uint32(key >> 32) != set->second.SetId)
-            continue;
-
-        uint32 const entry = GetTier(tiers, level).second;
-        entries.emplace(key, entry);
-        hasShield = hasShield || HeirloomCore::IsShield(entry);
-    }
-
     uint32 given = 0;
     uint32 missing = 0;
-    for (auto const& [key, entry] : entries)
+    for (auto const& [entry, count] : GetSetEntries(set->second.SetId, HeirloomCore::GetLevel(player)))
     {
         TeachWeaponSkill(player, entry);
 
-        uint32 const count = !hasShield && HeirloomCore::IsOneHandWeapon(entry) ? 2 : 1;
         for (uint32 i = 0; i < count; ++i)
             ++(HeirloomCore::GiveItem(player, entry) ? given : missing);
     }
@@ -312,6 +376,296 @@ HeirloomMgr::CheckResult HeirloomMgr::GiveSet(Player* player, std::string const&
 
     return { true, Acore::StringFormat("{}: {} Items erhalten. Was nicht angelegt ist, liegt im Rucksack.", name,
         given) };
+}
+
+std::vector<std::pair<uint32, uint32>> HeirloomMgr::GetSetEntries(uint32 setId, uint8 level) const
+{
+    std::map<uint64, uint32> entries;                       // sorted, so that armor comes before the weapons
+    bool hasShield = false;
+    for (auto const& [key, tiers] : _entriesBySlot)
+    {
+        if (uint32(key >> 32) != setId)
+            continue;
+
+        uint32 const entry = GetTier(tiers, level).second;
+        entries.emplace(key, entry);
+        hasShield = hasShield || HeirloomCore::IsShield(entry);
+    }
+
+    std::vector<std::pair<uint32, uint32>> result;
+    for (auto const& [key, entry] : entries)
+        result.emplace_back(entry, !hasShield && HeirloomCore::IsOneHandWeapon(entry) ? 2 : 1);
+
+    return result;
+}
+
+std::vector<uint32> HeirloomMgr::GetMissingEntries(Player* player, uint32 setId) const
+{
+    std::unordered_map<uint32 /*slot*/, uint32> owned;
+    auto const count = [&](uint32 entry)
+    {
+        auto const itr = _tierByEntry.find(entry);
+        if (itr != _tierByEntry.end() && itr->second.SetId == setId)
+            ++owned[itr->second.Slot];
+    };
+
+    HeirloomCore::ForEachInventoryItem(player, [&](Item* item) { count(HeirloomCore::GetEntry(item)); });
+    for (uint32 entry : HeirloomCore::GetMailedEntries(player))
+        count(entry);
+
+    std::vector<uint32> missing;
+    for (auto const& [entry, wanted] : GetSetEntries(setId, HeirloomCore::GetLevel(player)))
+        for (uint32 i = owned[_tierByEntry.at(entry).Slot]; i < wanted; ++i)
+            missing.push_back(entry);
+
+    return missing;
+}
+
+std::string HeirloomMgr::DescribeCost(HeirloomCore::Cost const& cost, uint32 count, bool german)
+{
+    uint64 const total = uint64(cost.Amount) * count;
+    if (cost.Type == HeirloomCore::CostType::Item)
+    {
+        std::string const name = HeirloomCore::GetItemName(cost.Item, german);
+        return Acore::StringFormat("{}x {}", total, name.empty() ? std::to_string(cost.Item) : name);
+    }
+
+    std::string text;
+    uint64 const parts[] = { total / 10000, total / 100 % 100, total % 100 };
+    char const* const names[2][3] = { { "gold", "silver", "copper" }, { "Gold", "Silber", "Kupfer" } };
+    for (std::size_t i = 0; i < std::size(parts); ++i)
+        if (parts[i])
+            text += Acore::StringFormat("{}{} {}", text.empty() ? "" : " ", parts[i], names[german][i]);
+
+    return text;
+}
+
+std::pair<std::string, uint32> HeirloomMgr::GetConfirm(HeirloomCore::Cost const& cost, uint32 count,
+    std::string const& question, bool german)
+{
+    if (cost.Type == HeirloomCore::CostType::None || !count)
+        return {};
+
+    // The client shows the money in the box itself and greys out the button if the player has too little
+    uint64 const money = cost.Type == HeirloomCore::CostType::Gold ? uint64(cost.Amount) * count : 0;
+    std::string const price = Acore::StringFormat(german ? "Preis: {}" : "Price: {}",
+        DescribeCost(cost, count, german));
+    return { question + "\n" + price, uint32(std::min<uint64>(money, std::numeric_limits<uint32>::max())) };
+}
+
+void HeirloomMgr::RefusePayment(Player* player, HeirloomCore::Cost const& cost, uint32 count)
+{
+    if (!cost.Valid || (cost.Type == HeirloomCore::CostType::Item && !HeirloomCore::HasItemTemplate(cost.Item)))
+    {
+        HeirloomCore::SendMessage(player, "The price of the quartermaster is set wrong, please tell a game master.",
+            "Der Preis beim Quartiermeister ist falsch eingestellt, bitte einem GM Bescheid sagen.");
+        return;
+    }
+
+    HeirloomCore::SendMessage(player,
+        Acore::StringFormat("Not enough to pay: {} needed.", DescribeCost(cost, count, false)),
+        Acore::StringFormat("Das reicht nicht: {} nötig.", DescribeCost(cost, count, true)));
+}
+
+void HeirloomMgr::ShowQuartermaster(Player* player, Creature* creature) const
+{
+    HeirloomCore::ClearMenu(player);
+    if (!IsActive())
+    {
+        HeirloomCore::SendMessage(player, "The quartermaster has nothing to give right now.",
+            "Der Quartiermeister hat gerade nichts auszugeben.");
+        HeirloomCore::CloseMenu(player);
+        return;
+    }
+
+    bool const german = HeirloomCore::IsGerman(player);
+    for (auto const& [setId, name] : _setNames)
+    {
+        SetInfo const& info = _sets.at(name);
+        if (!HeirloomCore::MatchesClass(player, info.ClassMask))
+            continue;
+
+        uint32 const missing = uint32(GetMissingEntries(player, setId).size());
+        std::string text = german ? info.MenuDe : info.MenuEn;
+        if (!missing)
+            text += german ? " (vollständig)" : " (complete)";
+        else if (german)
+            text += Acore::StringFormat(missing == 1 ? " (1 Teil fehlt)" : " ({} Teile fehlen)", missing);
+        else
+            text += Acore::StringFormat(missing == 1 ? " (1 piece missing)" : " ({} pieces missing)", missing);
+
+        auto const [confirm, money] = GetConfirm(_setCost, missing, german
+            ? Acore::StringFormat("{} fehlende Teile anfordern?", missing)
+            : Acore::StringFormat("Request {} missing pieces?", missing), german);
+        HeirloomCore::AddMenuItem(player, ICON_VENDOR, text, MENU_SET, setId, confirm, money);
+    }
+
+    if (!_enchantGroups.empty())
+        HeirloomCore::AddMenuItem(player, ICON_TRAINER, german ? "Verzauberungsrollen" : "Enchantment scrolls",
+            MENU_GROUPS, 0);
+
+    HeirloomCore::SendMenu(player, creature, QUARTERMASTER_TEXT);
+}
+
+void HeirloomMgr::ShowEnchantGroups(Player* player, Creature* creature) const
+{
+    HeirloomCore::ClearMenu(player);
+    bool const german = HeirloomCore::IsGerman(player);
+    for (std::size_t group = 0; group < _enchantGroups.size(); ++group)
+        HeirloomCore::AddMenuItem(player, ICON_TRAINER, german ? _enchantGroups[group].NameDe
+            : _enchantGroups[group].NameEn, MENU_PAGE, uint32(group) * PAGE_FACTOR);
+
+    HeirloomCore::AddMenuItem(player, ICON_CHAT, german ? "Zurück" : "Back", MENU_MAIN, 0);
+    HeirloomCore::SendMenu(player, creature, QUARTERMASTER_TEXT);
+}
+
+void HeirloomMgr::ShowEnchantPage(Player* player, Creature* creature, uint32 group, uint32 page) const
+{
+    if (group >= _enchantGroups.size())
+        return ShowEnchantGroups(player, creature);
+
+    std::vector<Scroll> const& scrolls = _enchantGroups[group].Scrolls;
+    uint32 const pages = std::max<uint32>(1, uint32(scrolls.size() + SCROLLS_PER_PAGE - 1) / SCROLLS_PER_PAGE);
+    page = std::min(page, pages - 1);
+
+    HeirloomCore::ClearMenu(player);
+    bool const german = HeirloomCore::IsGerman(player);
+    for (std::size_t i = page * SCROLLS_PER_PAGE; i < std::min<std::size_t>(scrolls.size(),
+        (page + 1) * SCROLLS_PER_PAGE); ++i)
+    {
+        Scroll const& scroll = scrolls[i];
+        std::string text = german ? scroll.TextDe : scroll.TextEn;
+        if (scroll.MinLevel)
+            text += Acore::StringFormat(german ? " (ab Level {})" : " (from level {})", scroll.MinLevel);
+
+        auto const [confirm, money] = GetConfirm(_scrollCost, 1, german
+            ? Acore::StringFormat("Rolle kaufen: {}?", text) : Acore::StringFormat("Buy the scroll: {}?", text),
+            german);
+        HeirloomCore::AddMenuItem(player, ICON_VENDOR, text, MENU_SCROLL, scroll.Item, confirm, money);
+    }
+
+    if (page > 0)
+        HeirloomCore::AddMenuItem(player, ICON_CHAT, german ? "Vorherige Seite" : "Previous page", MENU_PAGE,
+            group * PAGE_FACTOR + page - 1);
+
+    if (page + 1 < pages)
+        HeirloomCore::AddMenuItem(player, ICON_CHAT, german ? "Nächste Seite" : "Next page", MENU_PAGE,
+            group * PAGE_FACTOR + page + 1);
+
+    HeirloomCore::AddMenuItem(player, ICON_CHAT, german ? "Zurück" : "Back", MENU_GROUPS, 0);
+    HeirloomCore::SendMenu(player, creature, QUARTERMASTER_TEXT);
+}
+
+void HeirloomMgr::DeliverSet(Player* player, Creature* creature, uint32 setId) const
+{
+    auto const name = _setNames.find(setId);
+    if (name == _setNames.end() || !HeirloomCore::MatchesClass(player, _sets.at(name->second).ClassMask))
+        return ShowQuartermaster(player, creature);
+
+    SetInfo const& info = _sets.at(name->second);
+    bool const german = HeirloomCore::IsGerman(player);
+    std::string const& menu = german ? info.MenuDe : info.MenuEn;
+    std::vector<uint32> const missing = GetMissingEntries(player, setId);
+    if (missing.empty())
+    {
+        HeirloomCore::SendMessage(player, Acore::StringFormat("{}: nothing is missing.", info.MenuEn),
+            Acore::StringFormat("{}: Es fehlt nichts.", info.MenuDe));
+        return ShowQuartermaster(player, creature);
+    }
+
+    uint32 const count = uint32(missing.size());
+    if (!HeirloomCore::CanPay(player, _setCost, count))
+    {
+        RefusePayment(player, _setCost, count);
+        return HeirloomCore::CloseMenu(player);
+    }
+
+    for (uint32 entry : missing)
+        TeachWeaponSkill(player, entry);
+
+    ObjectGuid const playerGuid = HeirloomCore::GetGuid(player);
+    HeirloomCore::Delivery const delivery = HeirloomCore::GiveOrMail(player, creature, missing,
+        german ? "Eure Erbstücke" : "Your heirlooms", menu, [playerGuid](bool saved)
+        {
+            if (!saved)
+                LOG_ERROR("module.customheirloom", "mod-custom-heirloom: quartermaster mail to {} was not saved",
+                    playerGuid.ToString());
+        });
+    HeirloomCore::Pay(player, _setCost, count);
+
+    if (delivery.Mailed)
+        HeirloomCore::SendMessage(player, Acore::StringFormat("{}: {} pieces received, {} of them by mail "
+            "(no room in the backpack).", info.MenuEn, delivery.Given + delivery.Mailed, delivery.Mailed),
+            Acore::StringFormat("{}: {} Teile erhalten, {} davon per Post (kein Platz im Rucksack).", info.MenuDe,
+                delivery.Given + delivery.Mailed, delivery.Mailed));
+    else
+        HeirloomCore::SendMessage(player, Acore::StringFormat("{}: {} pieces received.", info.MenuEn, delivery.Given),
+            Acore::StringFormat("{}: {} Teile erhalten.", info.MenuDe, delivery.Given));
+
+    HeirloomCore::CloseMenu(player);
+}
+
+void HeirloomMgr::SellScroll(Player* player, Creature* creature, uint32 item) const
+{
+    for (std::size_t group = 0; group < _enchantGroups.size(); ++group)
+    {
+        std::vector<Scroll> const& scrolls = _enchantGroups[group].Scrolls;
+        auto const scroll = std::find_if(scrolls.begin(), scrolls.end(),
+            [item](Scroll const& candidate) { return candidate.Item == item; });
+        if (scroll == scrolls.end())
+            continue;
+
+        uint32 const page = uint32(std::distance(scrolls.begin(), scroll)) / SCROLLS_PER_PAGE;
+        if (!HeirloomCore::CanPay(player, _scrollCost, 1))
+        {
+            RefusePayment(player, _scrollCost, 1);
+            return ShowEnchantPage(player, creature, uint32(group), page);
+        }
+
+        bool const german = HeirloomCore::IsGerman(player);
+        ObjectGuid const playerGuid = HeirloomCore::GetGuid(player);
+        HeirloomCore::Delivery const delivery = HeirloomCore::GiveOrMail(player, creature, { item },
+            german ? "Eure Verzauberungsrolle" : "Your enchantment scroll", german ? scroll->TextDe : scroll->TextEn,
+            [playerGuid](bool saved)
+            {
+                if (!saved)
+                    LOG_ERROR("module.customheirloom", "mod-custom-heirloom: quartermaster mail to {} was not saved",
+                        playerGuid.ToString());
+            });
+        HeirloomCore::Pay(player, _scrollCost, 1);
+
+        if (delivery.Mailed)
+            HeirloomCore::SendMessage(player, Acore::StringFormat("Scroll sent by mail (no room in the backpack): {}",
+                scroll->TextEn), Acore::StringFormat("Rolle per Post verschickt (kein Platz im Rucksack): {}",
+                scroll->TextDe));
+        else
+            HeirloomCore::SendMessage(player, Acore::StringFormat("Scroll received: {}", scroll->TextEn),
+                Acore::StringFormat("Rolle erhalten: {}", scroll->TextDe));
+
+        return ShowEnchantPage(player, creature, uint32(group), page);
+    }
+
+    ShowEnchantGroups(player, creature);
+}
+
+void HeirloomMgr::SelectQuartermaster(Player* player, Creature* creature, uint32 sender, uint32 action) const
+{
+    if (!IsActive())
+        return ShowQuartermaster(player, creature);
+
+    switch (sender)
+    {
+        case MENU_SET:
+            return DeliverSet(player, creature, action);
+        case MENU_GROUPS:
+            return ShowEnchantGroups(player, creature);
+        case MENU_PAGE:
+            return ShowEnchantPage(player, creature, action / PAGE_FACTOR, action % PAGE_FACTOR);
+        case MENU_SCROLL:
+            return SellScroll(player, creature, action);
+        default:
+            return ShowQuartermaster(player, creature);
+    }
 }
 
 void HeirloomMgr::Update()

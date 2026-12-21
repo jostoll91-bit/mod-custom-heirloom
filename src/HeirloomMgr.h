@@ -19,6 +19,7 @@
 #define MOD_CUSTOM_HEIRLOOM_MGR_H
 
 #include "Define.h"
+#include "HeirloomCore.h"
 #include <functional>
 #include <map>
 #include <string>
@@ -26,6 +27,7 @@
 #include <utility>
 #include <vector>
 
+class Creature;
 class Item;
 class Player;
 
@@ -77,8 +79,18 @@ public:
     // weapon if the set has no shield. Empty equipment slots are filled, the rest goes into the backpack.
     CheckResult GiveSet(Player* player, std::string const& name) const;
 
+    // Menu of the heirloom quartermaster: the sets and categories of the player's class, then the scrolls.
+    void ShowQuartermaster(Player* player, Creature* creature) const;
+    void SelectQuartermaster(Player* player, Creature* creature, uint32 sender, uint32 action) const;
+
     // Runs what waits for the database. Has to be called with every world update.
     void Update();
+
+    // npc_text of the greeting, the same number as quartermaster.text_id in tools/npcs.yaml
+    static constexpr uint32 QUARTERMASTER_TEXT = 950000;
+    // The core takes at most 32 options per menu (GOSSIP_MAX_MENU_ITEMS), the 3.3.5a gossip frame has as many
+    // buttons. A page leaves room for previous, next and back.
+    static constexpr uint32 SCROLLS_PER_PAGE = 20;
 
 private:
     struct TierInfo
@@ -92,7 +104,36 @@ private:
     {
         uint32 SetId = 0;
         uint32 ClassMask = 0;
+        std::string MenuEn;
+        std::string MenuDe;
     };
+
+    struct Scroll
+    {
+        uint32 Item = 0;
+        std::string TextEn;
+        std::string TextDe;
+        uint8 MinLevel = 0;
+    };
+
+    struct EnchantGroup
+    {
+        std::string NameEn;
+        std::string NameDe;
+        std::vector<Scroll> Scrolls;
+    };
+
+    // What the menu options carry as sender
+    enum MenuSender : uint32
+    {
+        MENU_MAIN = 1,
+        MENU_SET = 2,                                       // action: set id
+        MENU_GROUPS = 3,
+        MENU_PAGE = 4,                                      // action: group * PAGE_FACTOR + page
+        MENU_SCROLL = 5                                     // action: item of the scroll
+    };
+
+    static constexpr uint32 PAGE_FACTOR = 1000;
 
     using TierList = std::vector<std::pair<uint8 /*tierLevel*/, uint32 /*entry*/>>;
 
@@ -105,6 +146,27 @@ private:
 
     // Returns 0 if the entry is no set item or already has the right tier.
     [[nodiscard]] uint32 GetNewEntry(uint32 entry, uint8 level) const;
+
+    // Entry and count of every slot of a set in the tier of the level, armor first. Two of each one-handed weapon if
+    // the set has no shield.
+    [[nodiscard]] std::vector<std::pair<uint32 /*entry*/, uint32 /*count*/>> GetSetEntries(uint32 setId,
+        uint8 level) const;
+
+    // What GetSetEntries gives minus what the player has of the set in any tier: equipped, bags, bank and mail.
+    [[nodiscard]] std::vector<uint32> GetMissingEntries(Player* player, uint32 setId) const;
+
+    [[nodiscard]] static HeirloomCore::Cost ReadCost(std::string const& prefix);
+    [[nodiscard]] static std::string DescribeCost(HeirloomCore::Cost const& cost, uint32 count, bool german);
+    // Confirm text and money for a menu option that costs something, empty if it is free
+    [[nodiscard]] static std::pair<std::string, uint32> GetConfirm(HeirloomCore::Cost const& cost, uint32 count,
+        std::string const& question, bool german);
+    // Tells the player why the price cannot be paid
+    static void RefusePayment(Player* player, HeirloomCore::Cost const& cost, uint32 count);
+
+    void ShowEnchantGroups(Player* player, Creature* creature) const;
+    void ShowEnchantPage(Player* player, Creature* creature, uint32 group, uint32 page) const;
+    void DeliverSet(Player* player, Creature* creature, uint32 setId) const;
+    void SellScroll(Player* player, Creature* creature, uint32 item) const;
 
     void ConvertInventoryItem(Player* player, Item* item, uint32 newEntry) const;
 
@@ -127,6 +189,10 @@ private:
     std::unordered_map<uint32 /*entry*/, TierInfo> _tierByEntry;
     std::unordered_map<uint64 /*set and slot*/, TierList> _entriesBySlot;
     std::map<std::string /*name*/, SetInfo> _sets;
+    std::map<uint32 /*set id*/, std::string /*name*/> _setNames;
+    std::vector<EnchantGroup> _enchantGroups;
+    HeirloomCore::Cost _setCost;
+    HeirloomCore::Cost _scrollCost;
 };
 
 #define sHeirloomMgr HeirloomMgr::instance()

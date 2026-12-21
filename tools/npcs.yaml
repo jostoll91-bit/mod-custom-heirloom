@@ -1,0 +1,75 @@
+# Erbstück-Quartiermeister (Phase B): Vorlage, Begrüßungstext und Positionen.
+# Der Generator schreibt daraus creature_template (+ _locale, _model), npc_text (+ _locale) und creature.
+# Positionen nach .npc move im Spiel zurückschreiben: python3 tools/export_npcs.py (zeigt den Diff, --yes schreibt),
+# danach generate.py, Tests, release.py.
+# Feste Nummern: entry und text_id einmalig, guid je Position fest. Nie ändern oder neu vergeben, sonst verdoppeln
+# sich die NPCs auf einem Server, der die alte Freigabe schon eingespielt hat.
+
+quartermaster:
+  entry: 950000                  # creature_template.entry, frei geprüft vom Generator
+  text_id: 950000                # npc_text.ID der Begrüßung
+  guid_range: [950000, 950099]   # creature.guid, nur für diese Positionen
+  name_en: "Heirloom Quartermaster"
+  name_de: "Erbstück-Quartiermeister"
+  display_id: 29481              # Modell von Dame Evniki Kapsalis (Erbstück-Händlerin des Argentumturniers)
+  greeting_en: "Heirlooms for every class and every role, $N. What do you need?"
+  greeting_de: "Erbstücke für jede Klasse und jede Spielweise, $N. Was braucht Ihr?"
+
+# Je Position: guid (fest), Ort, Nachbar-NPC (nur Kommentar), map und position [x, y, z, Blickrichtung].
+# Vorschlag war jeweils 3 Meter links neben dem Nachbarn, gleiche Blickrichtung, Höhe vom Nachbarn.
+spawns:
+  - guid: 950000
+    place: Northshire
+    near: "Deputy Willem (823)"
+    map: 0
+    position: [-8947.10, -135.30, 83.72, 3.33]
+  - guid: 950001
+    place: Coldridge Valley
+    near: "Sten Stoutarm (658)"
+    map: 0
+    position: [-6237.20, 328.10, 382.91, 3.00]
+  - guid: 950002
+    place: Shadowglen
+    near: "Conservator Ilthalaine (2079)"
+    map: 1
+    position: [10312.30, 827.30, 1326.48, 2.55]
+  - guid: 950003
+    place: Ammen Vale
+    near: "Megelon (16475)"
+    map: 530
+    position: [-3959.40, -13927.80, 101.24, 4.19]
+  - guid: 950004
+    place: Valley of Trials
+    near: "Kaltunk (10176)"
+    map: 1
+    position: [-609.70, -4256.50, 39.04, 3.28]
+  - guid: 950005
+    place: Camp Narache
+    near: "Chief Hawkwind (2981)"
+    map: 1
+    position: [-2875.10, -222.90, 54.90, 4.35]
+  - guid: 950006
+    place: Deathknell
+    near: "Shadow Priest Sarvis (1569)"
+    map: 0
+    position: [1846.30, 1639.60, 97.81, 4.61]
+  - guid: 950007
+    place: Sunstrider Isle
+    near: "Magistrix Erona (15278)"
+    map: 530
+    position: [10349.40, -6361.40, 34.11, 2.08]
+  - guid: 950008
+    place: Acherus
+    near: "Lord Thorval (29196)"
+    map: 0
+    position: [2529.40, -5551.70, 377.18, 3.73]
+  - guid: 950009
+    place: Shattrath
+    near: "Khadgar (18166)"
+    map: 530
+    position: [-1862.40, 5418.40, -10.38, 2.15]
+  - guid: 950010
+    place: Dalaran
+    near: "Archmage Pentarus (28160)"
+    map: 571
+    position: [5837.00, 483.40, 658.26, 4.66]

@@ -85,3 +85,42 @@ CustomHeirloom.TeachWeaponSkill = 1
 #
 
 CustomHeirloom.Debug = 0
+
+#
+#    CustomHeirloom.Vendor.CostType
+#    CustomHeirloom.Vendor.CostAmount
+#    CustomHeirloom.Vendor.CostItem
+#        Description: Price of one missing piece (armor, weapon, neck, ring) at the heirloom quartermaster.
+#                     The quartermaster only gives pieces the character has in no tier: equipped, in the
+#                     bags, in the bank or in the mailbox. The price is checked before and paid after the
+#                     delivery; pieces without room in the backpack come by mail.
+#                     CostType 1: CostAmount is copper (10000 = 1 gold).
+#                     CostType 2: CostAmount items of entry CostItem, taken from the bags (not the bank).
+#                     A CostAmount of 0 makes it free. Any other CostType, or a CostItem that does not exist,
+#                     is logged at start and the quartermaster gives nothing of this kind.
+#        Range:       CostType 0-2
+#        Default:     0 - Free
+#                     1 - Gold
+#                     2 - Item
+#
+
+CustomHeirloom.Vendor.CostType = 0
+CustomHeirloom.Vendor.CostAmount = 0
+CustomHeirloom.Vendor.CostItem = 0
+
+#
+#    CustomHeirloom.Scrolls.CostType
+#    CustomHeirloom.Scrolls.CostAmount
+#    CustomHeirloom.Scrolls.CostItem
+#        Description: Price of one enchantment scroll at the heirloom quartermaster, same rules as
+#                     CustomHeirloom.Vendor.*. The scrolls are the ones in tools/enchants.yaml. A scroll
+#                     without room in the backpack comes by mail.
+#        Range:       CostType 0-2
+#        Default:     0 - Free
+#                     1 - Gold
+#                     2 - Item
+#
+
+CustomHeirloom.Scrolls.CostType = 0
+CustomHeirloom.Scrolls.CostAmount = 0
+CustomHeirloom.Scrolls.CostItem = 0

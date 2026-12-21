@@ -9,6 +9,7 @@ Eintrag des vorhandenen Items.
 
 ```
 tools/sets.yaml                      Definition aller Sets, einzige Quelle
+tools/enchants.yaml, tools/npcs.yaml Verzauberungsrollen und Quartiermeister (Phase B)
       |
       v
 tools/generate.py   <-- liest acore_world (blaue/grüne Items, Original-Erbstücke) und Client-DBCs
@@ -21,7 +22,10 @@ tools/output/
       |                                                                     v
       |                                     acore_world: mod_custom_heirloom_tier,
       |                                                  mod_custom_heirloom_set, item_dbc,
-      |                                                  item_template, item_template_locale
+      |                                                  item_template, item_template_locale,
+      |                                                  mod_custom_heirloom_enchant, creature_template
+      |                                                  (+ _locale, _model), npc_text (+ _locale),
+      |                                                  creature
       +-- Item.dbc --> patch-enUS-4.MPQ, patch-deDE-4.MPQ --> Data/<Sprache>/ der Clients
       +-- bericht.md                 Werte, Quellen und Vergleiche zum Durchlesen
 ```
@@ -35,7 +39,7 @@ Server nicht. Erst `release.py --yes` gibt es frei.
 |---|---|
 | `src/HeirloomCore.{h,cpp}` | **Einzige Stelle mit Aufrufen interner Kern-Funktionen**: Items, Spieler, Post, Speichern, Datenbank, DBC-Stores |
 | `src/HeirloomMgr.{h,cpp}` | Logik: Konfiguration, Zuordnungstabelle, Wahl der Stufe, Ablauf von Prüfung und Selbsttest |
-| `src/HeirloomScripts.cpp` | Hooks und die Befehle `.heirloom …`, reichen nur an `HeirloomMgr` weiter |
+| `src/HeirloomScripts.cpp` | Hooks, die Befehle `.heirloom …` und das Gossip-Skript `npc_heirloom_quartermaster`, reichen nur an `HeirloomMgr` weiter |
 | `src/mod_custom_heirloom_loader.cpp` | Ladefunktion, der Name folgt dem Modulordner |
 
 `HeirloomMgr` kennt `Player` und `Item` nur als Zeiger und reicht sie an `HeirloomCore` durch. Ändert AzerothCore eine
@@ -127,8 +131,52 @@ eigenen Tabellen an.
 | `set_id` | `id_index` des Sets, Primärschlüssel |
 | `name` | Name des Sets in der YAML, für `.heirloom give` |
 | `class_mask` | Klassen-Bit wie `AllowableClass` |
+| `menu_en`, `menu_de` | Text im Menü des Quartiermeisters, aus `role` und dem Namen des Sets bzw. der Kategorie |
 
-Fehlt sie, arbeitet das Modul normal weiter, nur `.heirloom give` findet keine Sets.
+Fehlt sie, arbeitet das Modul normal weiter, nur `.heirloom give` und der Quartiermeister finden keine Sets. Weil sie
+ganz aus dem Modul-SQL entsteht, legt das SQL sie jedes Mal neu an (`DROP TABLE`), so kommen neue Spalten ohne
+Migration dazu. Dasselbe gilt für `mod_custom_heirloom_enchant`.
+
+## Tabelle mod_custom_heirloom_enchant
+
+| Spalte | Bedeutung |
+|---|---|
+| `item` | Rolle (Item), Primärschlüssel |
+| `group_id`, `position` | Slot im Menü und Reihenfolge darin, aus der Reihenfolge in `tools/enchants.yaml` |
+| `group_en`, `group_de` | Name des Untermenüs |
+| `text_en`, `text_de` | Wirkung aus `SpellItemEnchantment.dbc` der Clients, z. B. „+15 Beweglichkeit“ |
+| `min_level` | Charakterlevel, ab dem die Verzauberung wirkt (`SpellItemEnchantment.MinLevel`), sonst 0 |
+| `spell` | Zauber der Rolle, nur zur Kontrolle |
+
+## Erbstück-Quartiermeister
+
+Gossip-NPC mit dem Skript `npc_heirloom_quartermaster` (Vorlage und Positionen in `tools/npcs.yaml`, feste Nummern:
+Eintrag und Begrüßungstext 950000, Positionen guid 950000–950099). Der Generator prüft, dass diese Nummern frei sind
+oder schon dem Modul gehören.
+
+- **Menü** (`HeirloomMgr::ShowQuartermaster`): Sets und Kategorien, deren Klassenmaske passt, mit der Zahl der
+  fehlenden Teile, dann „Verzauberungsrollen“. Texte nach `GetSessionDbLocaleIndex` (deDE oder englisch). Was eine
+  Option bedeutet, steht in ihrem `sender` (Hauptmenü, Set, Slotliste, Seite, Rolle) und `action` (Set-ID, Slot × 1000
+  + Seite, Item der Rolle). Der Kern nimmt beide aus dem Menü, das der Server geschickt hat, der Client kann sie nicht
+  frei wählen; das Modul prüft sie trotzdem.
+- **Seiten:** Der Kern nimmt höchstens 32 Einträge je Menü an (`GOSSIP_MAX_MENU_ITEMS`), der GossipFrame des
+  3.3.5a-Clients hat ebenso viele Knöpfe (`NUMGOSSIPBUTTONS = 32` in `GossipFrame.lua`; auf der VM nicht nachprüfbar,
+  die Client-Archive fehlen). Eine Seite hat 20 Rollen plus „Vorherige Seite“, „Nächste Seite“ und „Zurück“ (Test),
+  bleibt also auch mit Reserve darunter. Der größte Slot (Waffe) hat zurzeit 14 Rollen.
+- **Fehlende Teile** (`GetMissingEntries`): Soll wie bei `.heirloom give` (Einhandwaffen doppelt ohne Schild) minus
+  vorhandene Teile desselben Sets und Slots in jeder Stufe: angelegt, Taschen, Bank und Briefkasten
+  (`Player::GetMails`, auch noch nicht zugestellte Post). So entsteht kein Duplikat, auch nicht bei schnellem
+  Doppelklick: Post an einen Spieler im Spiel steht sofort in seinem Briefkasten.
+- **Ausgabe** (`HeirloomCore::GiveOrMail`): `StoreNewItemInBestSlots` wie bei `give`, der Rest per Post
+  (`MailDraft`, bis zu 12 Items je Brief, Absender der NPC), in einer eigenen Transaktion mit `CommitTransaction`.
+- **Preis:** vor der Ausgabe geprüft (`CanPay`), nach der Ausgabe bezahlt (`Pay`). Mit der Post als Ausweg kann die
+  Ausgabe nicht scheitern, deshalb zahlt niemand für nichts. Bei Gold zeigt das Bestätigungsfenster den Betrag.
+- **Thread:** `CMSG_GOSSIP_SELECT_OPTION` arbeitet der Kern im World-Thread ab (`PROCESS_THREADUNSAFE`), dort läuft
+  auch die Warteschlange der Transaktionen. Das Öffnen des Menüs liest nur.
+- **Rollen statt direkt verzaubern** (Entscheidung des Nutzers, 2026-12-21): Alle Rollen haben `RequiredLevel` 0, die
+  Zauber `BaseLevel` 0 und `MaxLevel` 0, die Prüfung in `Spell::CheckItems` lässt sie also auf jedem Erbstück zu. Der
+  Client fragt vor dem Überschreiben einer vorhandenen Verzauberung nach, das Modul braucht keinen Kern-Aufruf zum
+  Verzaubern. Die Rollen haben keinen Verkaufswert (`SellPrice` 0).
 
 ## Befehl give
 

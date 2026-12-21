@@ -72,6 +72,27 @@ Je Kategorie ein Hals und zwei verschiedene Ringe. `.heirloom give` ohne Namen z
 - Auffällig: Hals und Ringe hatten auf Stufe 80 nur Itemlevel 194 (Rüstung teils 200). Behoben durch eine einheitliche
   Itemlevel-Kurve für alle Items, siehe [CHANGELOG](../CHANGELOG.md).
 
+## Erbstück-Quartiermeister (Phase B)
+
+Vorbereitung: Neustart mit dem neuen Build. Im Log `... and 55 enchantment scrolls`, `.heirloom check` alles OK
+(neu: Verzauberungsrollen und Preise). Kein neuer Patch nötig.
+
+Orte, Teleport direkt zum NPC mit `.go creature <guid>`: 950000 Northshire, 950001 Coldridge Valley, 950002 Shadowglen,
+950003 Ammen Vale, 950004 Valley of Trials, 950005 Camp Narache, 950006 Deathknell, 950007 Sunstrider Isle,
+950008 Acherus (neben Lord Thorval), 950009 Shattrath (neben Khadgar), 950010 Dalaran (neben Erzmagier Pentarus). Steht einer schief oder im Boden: `.npc move`, danach
+mir Bescheid geben (ich übernehme die Position mit `tools/export_npcs.py`).
+
+- [ ] Alle 11 Quartiermeister stehen gut erreichbar, Name deutsch bzw. englisch je nach Client
+- [ ] Menü zeigt nur Sets und Kategorien der eigenen Klasse (Feral: zwei Kategorien), mit Zahl der fehlenden Teile
+- [ ] Neuer Charakter: Set anfordern gibt alle Teile in der passenden Stufe, Einhandwaffen doppelt ohne Schild
+- [ ] Ein Teil in die Bank legen, eins per Post an sich selbst: zählt beides als vorhanden
+- [ ] Ein Teil zerstören: Menü zeigt „1 Teil fehlt“, Anfordern gibt genau dieses Teil
+- [ ] Rucksack voll: Rest kommt per Post vom Quartiermeister
+- [ ] Verzauberungsrollen: Untermenüs je Slot, „Zurück“ funktioniert, Klingenbarrikade und Blutsauger mit „ab Level 75“
+- [ ] Eine Rolle auf ein angelegtes Erbstück anwenden, Stufe wechseln: Verzauberung bleibt
+- [ ] Preis testen: in `mod_custom_heirloom.conf` z. B. `CustomHeirloom.Vendor.CostType = 1`, `CostAmount = 10000`,
+      `.reload config`, dann zeigt die Bestätigung 1 Gold je Teil; mit zu wenig Gold gibt es nichts
+
 ## Durch die Optik-Abschnitte schalten
 
 Ohne Ziel oder mit dem eigenen Charakter als Ziel:

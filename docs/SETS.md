@@ -75,6 +75,7 @@ den Kategorien, nicht zu den Sets.
     class: warrior
     name_en: "of the Battle Cry"
     name_de: "des Schlachtrufs"
+    role: { en: "Damage", de: "Schaden" }
     weights: { strength: 35, stamina: 18, crit: 15, hit: 12, expertise: 8, armor_penetration: 12 }
     looks:
       - { from: 1, display: null }
@@ -86,6 +87,7 @@ den Kategorien, nicht zu den Sets.
 | `id_index` | feste Nummer des Sets, 0 bis 49, gemeinsam mit `categories`. Vergeben sind 0 bis 24, reserviert 25 bis 30, die nächste freie ist 31 |
 | `class` | Name aus `classes` |
 | `name_en`, `name_de` | Zusatz hinter dem Slot-Namen: „Helm des Schlachtrufs“ |
+| `role` | Pflicht, `en` und `de`: Spielweise im Menü des Quartiermeisters, daraus wird „Schaden: Rüstung und Waffen des Schlachtrufs“. Kategorien haben das Feld ebenso („Stärke, Schaden: Hals und Ringe der Vorhut“). Höchstens 150 Zeichen samt Namen |
 | `weights` | Verteilung der Werte im ganzen Set. Nur das Verhältnis zählt, die Summe muss nicht 100 sein |
 | `looks` | Optik je Levelbereich, siehe unten |
 

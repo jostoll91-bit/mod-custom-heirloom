@@ -65,7 +65,9 @@ class GeneratorTest(unittest.TestCase):
         """Fails after an intended change of the first released set, until that is released."""
         with open(release.RELEASED, encoding="utf-8") as sql:
             released = release.parse(sql.read())[0]
-        released = {key: row for key, row in released.items() if 950000 <= int(key[1]) < 951000}
+        # The quartermaster (creature, npc_text) uses the same numbers, only the item tables count here
+        tables = {"mod_custom_heirloom_tier", "item_dbc", "item_template", "item_template_locale"}
+        released = {key: row for key, row in released.items() if key[0] in tables and 950000 <= int(key[1]) < 951000}
         self.assertEqual(len(released), 4 * (9 + 2) * 20)
         self.assertEqual(sql_rows(self.sets["warrior_tank"] + self.weapons["warrior_tank"][0]), released)
 

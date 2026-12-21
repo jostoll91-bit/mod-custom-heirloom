@@ -366,7 +366,22 @@ Sets, später auch die Schmuckstücke. Kurve: blaue Brustteile aller Rüstungskl
 vom Nutzer bestätigt. Nur `item_template.ItemLevel` geändert (2182 Zeilen, 0 entfernt), kein Build, kein neuer Patch.
 Test `test_same_tier_same_item_level`.
 
-## Phase B: Erbstück-Quartiermeister (nur Plan)
+## Phase B: Erbstück-Quartiermeister
+
+**Stand 2026-12-21: umgesetzt, gebaut und freigegeben** (Neustart durch den Nutzer nach Snapshot). Abweichungen und
+Ergänzungen zum Plan unten:
+- Entscheidungen des Nutzers: Variante „Rollen über das Gossip-Menü“ (nicht über eine Händlerliste, weil der Preis
+  aus der Config kommen soll); Auswahl nach Regeln (je Slot und Wert die stärkste Stufe; ohne Sammelberufe, Angeln,
+  Reittiertempo, Töter, Einzelwiderstände; alle Waffen-Effekte, Laufgeschwindigkeit, Bedrohung +/−, Klingenbarrikade
+  und Blutsauger mit „ab Level 75“). Ergebnis: 55 Rollen in `tools/enchants.yaml`, markiert in
+  [VERZAUBERUNGEN.md](VERZAUBERUNGEN.md).
+- 11 statt 9 Positionen: zusätzlich Shattrath (neben Khadgar) und Dalaran (neben Erzmagier Pentarus, Krasus'
+  Landeplatz). Positionen in `tools/npcs.yaml`, Blockformat mit `position: [x, y, z, o]`.
+- Preis je Teil bzw. je Rolle, Item-Preis nur aus den Taschen. Ungültige Config: nichts wird ausgegeben (statt
+  verschenkt), Meldung im Log und in `.heirloom check`.
+- Menütexte aus dem neuen Pflichtfeld `role` je Set und Kategorie in `sets.yaml`.
+- Seiten mit 20 Rollen (Kern und Client: höchstens 32 Einträge je Menü).
+- Kein neuer Client-Patch: `item_dbc` ändert sich nicht, NPC und Menü kommen vom Server.
 
 ### NPC und Menü
 - Neuer Gossip-NPC "Heirloom Quartermaster" / "Erbstück-Quartiermeister" (`creature_template` mit freier ID,

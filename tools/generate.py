@@ -12,6 +12,8 @@ import yaml
 from heirloom.calibrate import (ARMOR_SUBCLASS, IDS_PER_SET, IDS_PER_SLOT, JEWELRY_SUBCLASS, ROBE, STAT_TYPE,
                                 Calibrator, choose_displays, load_jewelry, load_look_items, load_references)
 from heirloom.db import WorldDB
+from heirloom.enchants import build_enchants, load_dbcs, load_scrolls
+from heirloom.npcs import build_npc_rows, check_foreign_npcs, load_npcs
 from heirloom.output import write_dbc, write_mpq, write_sql
 from heirloom.scaling import OriginalHeirlooms
 from heirloom.stats import assign_secondaries, build_stats, fixed_stats, norm
@@ -38,6 +40,8 @@ def parse_arguments():
                         help="nur rechnen und Bericht ausgeben, keine Dateien schreiben")
     parser.add_argument("--conf", default=os.path.join(CORE, "env/dist/etc/worldserver.conf"))
     parser.add_argument("--base-dbc", default="/root/client-enUS/DBFilesClient/Item.dbc")
+    parser.add_argument("--dbc-de", default="/root/client-enUS/DBFilesClient-deDE",
+                        help="extrahierte DBCs des deDE-Clients (deutsche Texte der Verzauberungen)")
     return parser.parse_args()
 
 
@@ -81,6 +85,10 @@ def validate(config, names):
             raise SystemExit(f"{name}: jeder Wert in stats braucht ein Gewicht, jedes Gewicht einen bekannten Wert")
         if max(map(len, category["stats"].values())) > config["budget"]["max_stats_per_item"] - 2:
             raise SystemExit(f"{name}: zu viele Sekundärwerte für max_stats_per_item")
+    for name, definition in groups_by_name(config).items():
+        role = definition.get("role") or {}
+        if not (isinstance(role.get("en"), str) and role["en"] and isinstance(role.get("de"), str) and role["de"]):
+            raise SystemExit(f"{name}: role braucht en und de (Text im Menü des Quartiermeisters)")
     if config["budget"]["reference"] not in ("heirloom", "blue"):
         raise SystemExit("budget.reference muss heirloom oder blue sein")
     if not 3 <= config["budget"]["max_stats_per_item"] <= 10:
@@ -492,6 +500,35 @@ def build_report(config, sets, calibrator, used_factors, originals, weapons, jew
     return "\n".join(lines)
 
 
+def groups_by_name(config):
+    return {**config["sets"], **config.get("categories", {})}
+
+
+def menu_texts(config, name):
+    """What the quartermaster shows for a set or a category, (English, German)."""
+    definition = config["sets"].get(name) or config["categories"][name]
+    if name in config["sets"]:
+        return (f"{definition['role']['en']}: armor and weapons {definition['name_en']}",
+                f"{definition['role']['de']}: Rüstung und Waffen {definition['name_de']}")
+    return (f"{definition['role']['en']}: neck and rings {definition['name_en']}",
+            f"{definition['role']['de']}: Hals und Ringe {definition['name_de']}")
+
+
+def load_enchants(path=None):
+    with open(path or os.path.join(TOOLS, "enchants.yaml"), encoding="utf-8") as source:
+        return yaml.safe_load(source)
+
+
+def calculate_quartermaster(arguments, selection=None, npcs=None):
+    """Rows of the enchantment scrolls and the tables of the quartermaster NPC. Needs the database and the DBCs."""
+    selection, npcs = selection or load_enchants(), npcs or load_npcs()
+    spells, texts, profession = load_dbcs(os.path.dirname(arguments.base_dbc), arguments.dbc_de)
+    with WorldDB(arguments.conf) as db:
+        enchants = build_enchants(selection, spells, texts, profession, load_scrolls(db))
+        check_foreign_npcs(db, npcs)
+    return enchants, build_npc_rows(npcs)
+
+
 def load_config():
     with open(os.path.join(TOOLS, "sets.yaml"), encoding="utf-8") as source:
         return yaml.safe_load(source)
@@ -574,6 +611,9 @@ def main():
                  "class_mask": config["classes"][config["sets"][name]["class"]]["mask"]} for name in sets]
     set_rows += [{"set_id": config["categories"][name]["id_index"], "name": name,
                   "class_mask": category_mask(config, name)} for name in jewelry]
+    for row in set_rows:
+        row["menu_en"], row["menu_de"] = menu_texts(config, row["name"])
+    enchants, npc_tables = calculate_quartermaster(arguments)
     output = os.path.join(TOOLS, "output")
     os.makedirs(output, exist_ok=True)
 
@@ -584,12 +624,14 @@ def main():
         write_mpq(dbc, patch)
 
     sql = os.path.join(output, "mod_custom_heirloom_items.sql")
-    write_sql(sql, templates, tier_rows, {item["entry"]: item["name_de"] for item in items}, ranges, set_rows)
+    write_sql(sql, templates, tier_rows, {item["entry"]: item["name_de"] for item in items}, ranges, set_rows,
+              enchants, npc_tables)
     report_path = os.path.join(output, "bericht.md")
     with open(report_path, "w", encoding="utf-8") as target:
         target.write(report)
 
-    print(f"{len(items)} Items, Item.dbc {before} -> {after} Einträge")
+    print(f"{len(items)} Items, Item.dbc {before} -> {after} Einträge, {len(enchants)} Verzauberungsrollen, "
+          f"{len(npc_tables[-1][3])} Quartiermeister")
     for path in (sql, dbc, *patches, report_path):
         print(path)
 

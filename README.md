@@ -5,7 +5,9 @@ nächste Stufe, mit festen, an den Original-Erbstücken kalibrierten Werten. Ver
 Transmogrifikation bleiben dabei erhalten. Einen XP-Bonus gibt es bewusst nicht.
 
 Stand: 19 Sets für alle Klassen und Spielweisen, jeweils 9 Rüstungsteile und die passenden Waffen, zusammen 3254 Items.
-Die Optik wechselt in fünf Abschnitten (ab Stufe 1, 20, 40, 60 und 70, Todesritter ab 55, 60 und 70).
+Die Optik wechselt in fünf Abschnitten (ab Stufe 1, 20, 40, 60 und 70, Todesritter ab 55, 60 und 70). Dazu Hals und zwei
+Ringe in sechs Kategorien. Im Spiel gibt der [Erbstück-Quartiermeister](#erbstück-quartiermeister) fehlende Teile und
+Verzauberungsrollen aus.
 
 | Dokument | Inhalt |
 |---|---|
@@ -13,6 +15,7 @@ Die Optik wechselt in fünf Abschnitten (ab Stufe 1, 20, 40, 60 und 70, Todesrit
 | [docs/UEBERSICHT.md](docs/UEBERSICHT.md) | Optik und Waffen aller Sets, Waffen-DPS im Vergleich |
 | [docs/NEUE_ITEMS.md](docs/NEUE_ITEMS.md) | **Anleitung: selbst Items und Sets hinzufügen, mit Beispiel** |
 | [docs/SETS.md](docs/SETS.md) | Nachschlagewerk zu allen Feldern der `sets.yaml` |
+| [docs/VERZAUBERUNGEN.md](docs/VERZAUBERUNGEN.md) | Alle Verzauberungen mit `BaseLevel` 0, Auswahl des Quartiermeisters |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Funktionsweise und Designentscheidungen |
 | [docs/UPDATING.md](docs/UPDATING.md) | AzerothCore aktualisieren, Build-Fehler, Modul sicher abschalten |
 | [docs/PLAN.md](docs/PLAN.md) | Planung, Recherche und Testplan im Spiel |
@@ -60,7 +63,8 @@ Server, in der Sprache des Clients. Ein neuer Patch ist nur nötig, wenn Items d
 
 ## Konfiguration
 
-Datei: `env/dist/etc/modules/mod_custom_heirloom.conf`. Alle Optionen kennen nur 1 (an) und 0 (aus).
+Datei: `env/dist/etc/modules/mod_custom_heirloom.conf`. Die Optionen in dieser Tabelle kennen nur 1 (an) und 0 (aus),
+die Preise stehen unter [Erbstück-Quartiermeister](#erbstück-quartiermeister).
 
 | Option | Standard | Wirkung |
 |---|---|---|
@@ -81,6 +85,45 @@ Charakter nach einem späten Wechsel der Waffenart oft. Die Einstellung gilt ser
 Levelaufstieg auch die Verteidigung an: Bleibt die zurück (z. B. nach `.levelup`), sinken Block-, Ausweich- und
 Parierchance, Blocken bis auf 0 %. Für vorhandene Charaktere hilft einmalig `.maxskill`.
 
+## Erbstück-Quartiermeister
+
+Ein freundlicher NPC (Eintrag 950000, „Heirloom Quartermaster“ / „Erbstück-Quartiermeister“) an 11 Orten: in den acht
+Startgebieten, in Acherus (neben Lord Thorval), in Shattrath (neben Khadgar auf der Terrasse des Lichts) und in Dalaran
+(neben Erzmagier Pentarus am Krasus' Landeplatz). Positionen und Vorlage: `tools/npcs.yaml`.
+
+Das Menü folgt der Sprache des Clients (deDE deutsch, sonst englisch):
+
+- **Sets und Kategorien der eigenen Klasse**, z. B. „Tank: Rüstung und Waffen des Bollwerks“ und „Stärke, Tank: Hals und
+  Ringe des Schutzwalls“, jeweils mit der Zahl der fehlenden Teile. Fehlend heißt: kein Teil desselben Sets und Slots in
+  irgendeiner Stufe, weder angelegt noch in Taschen, Bank oder Briefkasten. Einhandwaffen zählen doppelt, wenn das Set
+  keinen Schild hat (wie bei `.heirloom give`). Die Teile kommen in der Stufe des Levels, angelegt auf leere Plätze, sonst
+  in den Rucksack, der Rest per Post vom Quartiermeister.
+- **Verzauberungsrollen**, Untermenüs je Slot (Umhang, Brust, Armschienen, Handschuhe, Stiefel, Schild, Waffe,
+  Zweihandwaffe), Auswahl aus `tools/enchants.yaml`. Eine Rolle geht in den Rucksack, ohne Platz per Post. Mehr als 20
+  Rollen in einem Slot verteilt das Menü auf Seiten (Kern und Client zeigen höchstens 32 Einträge je Menü).
+
+Preise (Standard: kostenlos), jeweils je Teil bzw. je Rolle. Bezahlt wird erst nach der Ausgabe; reicht es nicht, gibt
+es nichts. Bei Gold zeigt das Bestätigungsfenster den Preis, der Client graut die Schaltfläche aus, wenn das Geld fehlt.
+
+| Option | Standard | Wirkung |
+|---|---|---|
+| `CustomHeirloom.Vendor.CostType` | 0 | Preis fehlender Set-Teile: 0 kostenlos, 1 Gold, 2 Item |
+| `CustomHeirloom.Vendor.CostAmount` | 0 | Kupfer (10000 = 1 Gold) bzw. Anzahl Items je Teil; 0 = kostenlos |
+| `CustomHeirloom.Vendor.CostItem` | 0 | Item, das bei CostType 2 aus den Taschen genommen wird (nicht aus der Bank) |
+| `CustomHeirloom.Scrolls.CostType`, `.CostAmount`, `.CostItem` | 0 | dasselbe für eine Verzauberungsrolle |
+
+Ein ungültiger CostType oder ein nicht vorhandenes Preis-Item steht beim Start im Log und in `.heirloom check`; der
+Quartiermeister gibt dann von dieser Art nichts aus, statt sie zu verschenken.
+
+**NPC verschieben:** im Spiel `.npc move`, danach `python3 tools/export_npcs.py` (zeigt den Unterschied), mit `--yes` in
+`tools/npcs.yaml` übernehmen, dann wie immer generieren, testen und freigeben. Ohne diesen Schritt setzt die nächste
+Freigabe die alten Positionen wieder ein. Einen weiteren Ort mit einer freien `guid` aus `guid_range` in
+`tools/npcs.yaml` eintragen, nicht mit `.npc add`.
+
+**Rollen ändern:** Zauber-IDs in `tools/enchants.yaml` eintragen oder streichen (Liste aller möglichen:
+[docs/VERZAUBERUNGEN.md](docs/VERZAUBERUNGEN.md)). Der Generator lehnt Zauber ab, die nicht `BaseLevel` 0 haben, nicht
+zum Slot passen oder keine für alle nutzbare Rolle haben.
+
 ## GM-Befehle
 
 Alle Befehle brauchen GM-Level 3. `selftest` und `give` gehen nur im Spiel, die Serverkonsole antwortet „Nur im Spiel
@@ -88,7 +131,7 @@ verwendbar“. `check` und `selftest` melden je Prüfpunkt **OK** oder **FEHLER*
 
 | Befehl | Wirkung |
 |---|---|
-| `.heirloom check` | Ändert nichts. Prüft, ob jeder Eintrag der Zuordnungstabelle in `item_template` und `item_dbc` steht, in der Datenbank und im laufenden Server, und ob das Modul aktiv ist. Geht auch in der Serverkonsole (ohne Punkt: `heirloom check`). |
+| `.heirloom check` | Ändert nichts. Prüft, ob jeder Eintrag der Zuordnungstabelle in `item_template` und `item_dbc` steht, in der Datenbank und im laufenden Server, ob das Modul aktiv ist, ob alle Verzauberungsrollen geladen sind und ob die Preise gültig sind. Geht auch in der Serverkonsole (ohne Punkt: `heirloom check`). |
 | `.heirloom selftest` | Testet die Umwandlung am eigenen Charakter mit einem Test-Item und entfernt es danach wieder. Das Ergebnis erscheint, sobald die Datenbank gespeichert hat. |
 | `.heirloom give <Set>` | Gibt dem eigenen Charakter das ganze Set samt Waffen in der Stufe seines Levels, z. B. `.heirloom give mage`. Ohne Namen listet er die Sets der eigenen Klasse. |
 

@@ -63,11 +63,13 @@ Vergeben sind 0 bis 18 (Sets) und 19 bis 24 (Hals und Ringe), 25 bis 30 sind fü
     class: druid
     name_en: "of the Great Bear"
     name_de: "des Großen Bären"
+    role: { en: "Bear", de: "Bär" }
     weights: { stamina: 32, agility: 30, dodge: 14, hit: 8, expertise: 10, armor_penetration: 6 }
     looks: [ { from: 1, display: null }, { from: 40, display: null, itemset: 185 } ]
 ```
 
 - `name_de` steht hinter dem Slot-Namen: „Weste des Großen Bären“.
+- `role` (Pflicht) erscheint im Menü des Quartiermeisters: „Bär: Rüstung und Waffen des Großen Bären“.
 - `weights`: Nur das Verhältnis zählt. Ausdauer muss dabei sein, dazu Stärke, Beweglichkeit oder Intelligenz.
 - `looks`: bis 39 wählt der Generator selbst, ab 40 sieht das Set aus wie Item-Set 185
   („Wildheart Raiment“).

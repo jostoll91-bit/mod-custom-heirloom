@@ -106,6 +106,7 @@ classes:
 #  Sets – eines pro Klasse und Spielstil
 #  id_index = feste Nummer des Sets im ID-Bereich (item_id_start + id_index * 1000).
 #            Nie ändern oder neu vergeben: die Item-IDs stehen in der Charakter-Datenbank.
+#  role    = Spielweise en/de für das Menü des Quartiermeisters ("Tank: Rüstung und Waffen des Bollwerks").
 #  weights = relative Verteilung des Budgets (wird normiert).
 #  looks   = Optik je Levelbereich; display: null -> Platzhalter,
 #            der Generator wählt eine passende vorhandene DisplayID.
@@ -124,6 +125,7 @@ sets:
     class: warrior
     name_en: "of the Bulwark"
     name_de: "des Bollwerks"
+    role: { en: "Tank", de: "Tank" }
     weights: { stamina: 27.4, strength: 16, defense: 15.5, dodge: 11, parry: 9.1,
                block_value: 4.6, hit: 8.2, expertise: 8.2 }
     looks:                                                                  # früh schlicht, spät episch
@@ -141,6 +143,7 @@ sets:
     class: warrior
     name_en: "of the Battle Cry"
     name_de: "des Schlachtrufs"
+    role: { en: "Damage", de: "Schaden" }
     weights: { strength: 35, stamina: 18, crit: 15, hit: 12, expertise: 8, armor_penetration: 12 }
     looks:
       # Hulking …
@@ -162,6 +165,7 @@ sets:
     class: paladin
     name_en: "of the Bastion"
     name_de: "der Bastion"
+    role: { en: "Tank", de: "Tank" }
     weights: { stamina: 27.4, strength: 16, defense: 15.5, dodge: 10, parry: 9.1,
                block_value: 5.5, hit: 8.2, expertise: 8.2 }
     looks:
@@ -183,6 +187,7 @@ sets:
     class: paladin
     name_en: "of the Crusader"
     name_de: "des Kreuzfahrers"
+    role: { en: "Retribution", de: "Vergeltung" }
     weights: { strength: 35, stamina: 18, crit: 15, hit: 12, haste: 8, expertise: 7, intellect: 5 }
     looks:
       # Fortified …
@@ -203,6 +208,7 @@ sets:
     class: paladin
     name_en: "of the Lightbringer"
     name_de: "des Lichtbringers"
+    role: { en: "Holy", de: "Heilig" }
     weights: { intellect: 30, spell_power: 30, stamina: 10, crit: 15, haste: 10, mp5: 5 }
     looks:
       # Burnished …
@@ -225,6 +231,7 @@ sets:
     class: deathknight
     name_en: "of the Deathwatch"
     name_de: "der Totenwacht"
+    role: { en: "Tank", de: "Tank" }
     weights: { stamina: 29.5, strength: 16, defense: 16.6, dodge: 11.1, parry: 10.2, hit: 8.3, expertise: 8.3 }
     looks:
       # Acherus Knight's …
@@ -242,6 +249,7 @@ sets:
     class: deathknight
     name_en: "of Damnation"
     name_de: "der Verdammnis"
+    role: { en: "Damage", de: "Schaden" }
     weights: { strength: 35, stamina: 18, crit: 13, hit: 12, haste: 8, expertise: 6, armor_penetration: 8 }
     looks:
       # Acherus Knight's …
@@ -259,6 +267,7 @@ sets:
     class: hunter
     name_en: "of the Pathfinder"
     name_de: "des Fährtensuchers"
+    role: { en: "Damage", de: "Schaden" }
     weights: { agility: 35, stamina: 18, intellect: 7, attack_power: 13, crit: 13, hit: 14 }
     looks:
       # Wrangler's …
@@ -280,6 +289,7 @@ sets:
     class: shaman
     name_en: "of the Stormstrike"
     name_de: "des Sturmschlags"
+    role: { en: "Enhancement", de: "Verstärkung" }
     weights: { agility: 25, strength: 8, stamina: 18, intellect: 6, attack_power: 12, crit: 11, hit: 12, haste: 8 }
     looks:
       # Prospector's …
@@ -300,6 +310,7 @@ sets:
     class: shaman
     name_en: "of the Thundercaller"
     name_de: "des Donnerrufers"
+    role: { en: "Elemental", de: "Elementar" }
     weights: { intellect: 25, spell_power: 32, stamina: 13, crit: 10, haste: 10, hit: 10 }
     looks:
       # Feral …
@@ -320,6 +331,7 @@ sets:
     class: shaman
     name_en: "of the Tides"
     name_de: "der Gezeiten"
+    role: { en: "Restoration", de: "Wiederherstellung" }
     weights: { intellect: 30, spell_power: 30, stamina: 12, crit: 10, haste: 11, mp5: 7 }
     looks:
       # Warped Leather (blau)
@@ -342,6 +354,7 @@ sets:
     class: rogue
     name_en: "of the Shadowwalker"
     name_de: "des Schattenläufers"
+    role: { en: "Damage", de: "Schaden" }
     weights: { agility: 35, stamina: 18, attack_power: 12, crit: 12, hit: 13, expertise: 6, haste: 4 }
     looks:
       # Bandit …
@@ -362,6 +375,7 @@ sets:
     class: druid
     name_en: "of the Wild"
     name_de: "der Wildnis"          # Katze und Bär gemeinsam; bei Bedarf später teilen
+    role: { en: "Feral (cat and bear)", de: "Wildheit (Katze und Bär)" }
     weights: { agility: 30, stamina: 22, attack_power: 10, crit: 10, hit: 10, expertise: 10, dodge: 8 }
     looks:
       # Bristlebark …
@@ -382,6 +396,7 @@ sets:
     class: druid
     name_en: "of Starfall"
     name_de: "des Sternenfalls"
+    role: { en: "Balance", de: "Gleichgewicht" }
     weights: { intellect: 25, spell_power: 32, stamina: 13, crit: 10, haste: 10, hit: 10 }
     looks:
       # Bard's …
@@ -402,6 +417,7 @@ sets:
     class: druid
     name_en: "of the Grove"
     name_de: "des Hains"
+    role: { en: "Restoration", de: "Wiederherstellung" }
     weights: { intellect: 26, spirit: 12, spell_power: 30, stamina: 12, haste: 12, crit: 8 }
     looks:
       # Forest Leather …
@@ -424,6 +440,7 @@ sets:
     class: priest
     name_en: "of the Void"
     name_de: "der Leere"
+    role: { en: "Shadow", de: "Schatten" }
     weights: { intellect: 22, spirit: 6, stamina: 14, spell_power: 32, crit: 8, haste: 10, hit: 8 }
     looks:
       # Silver-thread …
@@ -444,6 +461,7 @@ sets:
     class: priest
     name_en: "of Grace"
     name_de: "der Gnade"
+    role: { en: "Healing", de: "Heilung" }
     weights: { intellect: 28, spirit: 15, spell_power: 32, stamina: 10, crit: 7, haste: 8 }
     looks:
       # Seer's …
@@ -465,6 +483,7 @@ sets:
     class: mage
     name_en: "of the Arcanist"
     name_de: "des Arkanisten"
+    role: { en: "Damage", de: "Schaden" }
     weights: { intellect: 25, stamina: 14, spirit: 3, spell_power: 32, crit: 9, haste: 9, hit: 8 }
     looks:
       # Mystic's …
@@ -486,6 +505,7 @@ sets:
     class: warlock
     name_en: "of Corruption"
     name_de: "der Verderbnis"
+    role: { en: "Damage", de: "Schaden" }
     weights: { intellect: 20, stamina: 18, spirit: 4, spell_power: 32, crit: 7, haste: 11, hit: 8 }
     looks:
       # Ritual …
@@ -556,6 +576,7 @@ weapon_types:
 #               Hals/Ring zu Brust bei blauen Items (Median, sonst je Stufe, siehe docs/SETS.md)
 #    stats    = Sekundärwerte je Slot (Ausdauer und Primärwert kommen immer dazu), höchstens 3
 #    looks    = Item, dessen Icon (DisplayID) das Teil auf allen Stufen bekommt
+#    role     = Beschreibung en/de für das Menü des Quartiermeisters ("Stärke, Schaden: Hals und Ringe der Vorhut")
 #  Reserviert für Phase C (Schmuckstücke): id_index 25-30 und Slots 26-27. Schmuckstücke erst ab Stufe 20
 #  (wird trinkets.min_level: 20), Spell-IDs 81000-81999, Entscheidungen in docs/PLAN.md, Phase C.
 # ---------------------------------------------------------------------
@@ -574,6 +595,7 @@ categories:
     sets: [warrior_dps, paladin_dps, deathknight_dps]
     name_en: "of the Vanguard"
     name_de: "der Vorhut"
+    role: { en: "Strength, damage", de: "Stärke, Schaden" }
     chest: { armor: plate, stat: strength }
     weights: { strength: 35, stamina: 18, crit: 14, hit: 12, haste: 6, expertise: 7, armor_penetration: 8 }
     stats: { neck: [crit, hit, expertise], ring_a: [crit, expertise, armor_penetration],
@@ -585,6 +607,7 @@ categories:
     sets: [rogue, hunter, shaman_enhancement, druid_feral]
     name_en: "of the Swift Blade"
     name_de: "der flinken Klinge"
+    role: { en: "Agility, damage", de: "Beweglichkeit, Schaden" }
     chest: { armor: leather, stat: agility }
     weights: { agility: 33, stamina: 18, attack_power: 12, crit: 12, hit: 12, haste: 5, expertise: 5 }
     stats: { neck: [attack_power, crit, hit], ring_a: [attack_power, crit, expertise], ring_b: [hit, haste, attack_power] }
@@ -595,6 +618,7 @@ categories:
     sets: [mage, warlock, priest_shadow, shaman_elemental, druid_balance]
     name_en: "of the Arcane Tempest"
     name_de: "des arkanen Sturms"
+    role: { en: "Spell damage", de: "Zauberschaden" }
     chest: { armor: cloth, stat: intellect }
     weights: { intellect: 24, spell_power: 32, stamina: 14, crit: 9, haste: 10, hit: 9, spirit: 3 }
     stats: { neck: [spell_power, crit, haste], ring_a: [spell_power, crit, spirit], ring_b: [spell_power, hit, haste] }
@@ -605,6 +629,7 @@ categories:
     sets: [paladin_heal, shaman_restoration, druid_restoration, priest_heal]
     name_en: "of the Mending Light"
     name_de: "des heilenden Lichts"
+    role: { en: "Healing", de: "Heilung" }
     chest: { armor: cloth, stat: intellect }
     weights: { intellect: 28, spell_power: 30, stamina: 11, crit: 10, haste: 10, mp5: 6, spirit: 7 }
     stats: { neck: [spell_power, crit, haste], ring_a: [spell_power, crit, mp5], ring_b: [spell_power, haste, spirit] }
@@ -615,6 +640,7 @@ categories:
     sets: [warrior_tank, paladin_tank, deathknight_tank]
     name_en: "of the Rampart"
     name_de: "des Schutzwalls"
+    role: { en: "Strength, tank", de: "Stärke, Tank" }
     chest: { armor: plate, stat: strength }
     weights: { stamina: 40, strength: 10, defense: 20, dodge: 10, parry: 10, expertise: 5, hit: 5 }   # Ausdauer vorn
     stats: { neck: [defense, dodge, parry], ring_a: [defense, parry, expertise], ring_b: [defense, dodge, hit] }
@@ -625,6 +651,7 @@ categories:
     sets: [druid_feral]
     name_en: "of the Ursine Guardian"
     name_de: "des Bärenwächters"
+    role: { en: "Agility, tank", de: "Beweglichkeit, Tank" }
     chest: { armor: leather, stat: agility }
     weights: { stamina: 40, agility: 10, defense: 20, dodge: 10, expertise: 5, hit: 5 }               # Ausdauer vorn
     stats: { neck: [defense, dodge, hit], ring_a: [defense, dodge, expertise], ring_b: [defense, hit, expertise] }
