@@ -2,7 +2,8 @@
 
 ## Überblick
 
-Jedes Erbstück besteht aus einer Kette von bis zu 17 normalen Items, eines je Stufe (1, 5, 10, … 80). Alle heißen
+Jedes Erbstück besteht aus einer Kette von bis zu 20 normalen Items, eines je Stufe (1, 5, 10, … 60, 64, 67, 70, 73,
+76, 78, 80, festgelegt in `global.tiers`). Alle heißen
 gleich, deshalb wirken sie wie ein Item. Das Modul wechselt beim Levelaufstieg, beim Login und beim Erhalt nur den
 Eintrag des vorhandenen Items.
 

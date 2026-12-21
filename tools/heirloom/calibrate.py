@@ -17,6 +17,7 @@ IDS_PER_SET = 1000
 IDS_PER_SLOT = 20
 GREEN = 2
 CHEST, ROBE = 5, 20                     # InventoryType
+JEWELRY_SUBCLASS = 0                    # class 4 (armor), subclass 0 (misc): necks, rings and trinkets
 
 Ref = namedtuple("Ref", "entry quality subclass slot level item_level armor budget display itemset block robe",
                  defaults=(None, False))
@@ -56,6 +57,23 @@ def load_look_items(db, config):
     entries = sorted({entry for look in looks for entry in look.get("items", {}).values()})
     return load_armor(db, config, f"(itemset IN ({', '.join(map(str, itemsets or [-1]))}) "
                                   f"OR entry IN ({', '.join(map(str, entries or [-1]))}))", robes=True)
+
+
+def load_jewelry(db, config):
+    """Green and blue necks and rings. Both rings of a category measure against the same ring references."""
+    slots = {definition["inventory_type"]: "neck" if name == "neck" else "ring"
+             for name, definition in config["jewelry_slots"].items()}
+    rows = db.query(
+        "SELECT entry, Quality, subclass, InventoryType, RequiredLevel, ItemLevel, armor, displayid, itemset, "
+        "RandomProperty, RandomSuffix, spellid_1, ROUND(ArmorDamageModifier) AS bonus_armor, "
+        f"{STAT_COLUMNS} FROM item_template WHERE class = 4 AND subclass = {JEWELRY_SUBCLASS} "
+        f"AND Quality IN ({GREEN}, {config['budget']['reference_quality']}) AND RequiredLevel > 0 "
+        f"AND InventoryType IN ({', '.join(map(str, slots))}) ORDER BY entry")
+    references = []
+    for row in rows:
+        values = {key: int(value) for key, value in row.items()}
+        references.append(make_reference(values, slots[values["InventoryType"]], config["budget"])._replace(armor=None))
+    return references
 
 
 def load_armor(db, config, condition, robes=False):
@@ -213,6 +231,35 @@ class Calibrator:
             points.append(Point(point.value * ratio, f"Original-Brust x {ratio:.3f}", count))
         return self._monotonic(points)
 
+    def jewelry_curve(self, slot, chest_subclass, kind, stat_type):
+        """Budget of a neck or ring: original heirloom chest x the ratio slot/chest of blue (or scaled green) items.
+
+        Like the shield, with the median ratio of all tiers. If that makes any step larger than the one of the
+        original chest between the same tiers, each tier takes its own ratio (the nearest measured one) instead.
+        Raises if that does not hold either."""
+        chest = self.heirloom_curve("budget", "chest", kind, stat_type)
+        ratios = {}
+        for tier in self._tiers:
+            ours = self._measure("budget", tier, slot, JEWELRY_SUBCLASS)
+            theirs = self._measure("budget", tier, "chest", chest_subclass)
+            if ours and theirs:
+                ratios[tier] = ours.value / theirs.value
+        if not ratios:
+            raise SystemExit(f"Kein Verhältnis {slot}/chest messbar")
+
+        ratio = median(ratios.values())
+        points = [Point(point.value * ratio, f"Original-Brust x {ratio:.3f}", len(ratios)) for point in chest]
+        if steps_within(points, chest):
+            return points
+        points = []
+        for tier, point in zip(self._tiers, chest):
+            nearest = min(ratios, key=lambda other: (abs(other - tier), other))
+            points.append(Point(point.value * ratios[nearest], f"Original-Brust x {ratios[nearest]:.3f} (je Stufe)", 1))
+        points = self._monotonic(points)
+        if not steps_within(points, chest):
+            raise SystemExit(f"{slot}: Sprung größer als bei der Original-Brust, auch mit dem Verhältnis je Stufe")
+        return points
+
     def reference_value(self, field, tier, slot, subclass):
         """Median of blue (or scaled green) items, None without enough of them."""
         point = self._measure(field, tier, slot, subclass)
@@ -268,6 +315,12 @@ class Calibrator:
         values = [value for value, _, size in blocks for _ in range(size)]
         return [point._replace(value=value, source=point.source + ("*" if abs(value - point.value) > 1e-9 else ""))
                 for point, value in zip(points, values)]
+
+
+def steps_within(points, chest, tolerance=1e-9):
+    """No step between two tiers is larger than the one of the chest between the same tiers."""
+    return all(high.value / low.value <= high_chest.value / low_chest.value + tolerance
+               for low, high, low_chest, high_chest in zip(points, points[1:], chest, chest[1:]))
 
 
 def choose_displays(references, look_items, slots, subclass, first, last, blue, look):

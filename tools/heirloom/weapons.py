@@ -164,7 +164,7 @@ def build_weapons(config, set_name, calibrator, originals, looks, tiers, chest_k
         curves = {"item_level": dict(zip(tiers, calibrator.curve("item_level", weapon, subclasses)))}
         original = originals.weapon(kind["reference"]) if "reference" in kind else None
         if original:
-            delay = kind.get("delay", original.delay)
+            delay = weapons.get("delay", {}).get(weapon, kind.get("delay", original.delay))
             scaled = {tier: originals.weapon_at(original, tier, kind.get("dps")) for tier in tiers}
             budgets = {tier: norm([value * budget["stat_costs"].get(stat, budget["stat_costs"]["default"])
                                    for stat, value in scaled[tier].stats.items()], budget["stat_exponent"])
@@ -187,7 +187,7 @@ def build_weapons(config, set_name, calibrator, originals, looks, tiers, chest_k
 
         chosen = {}
         for i, start in enumerate(starts):
-            last = starts[i + 1] - 1 if i + 1 < len(starts) else settings["max_level"]
+            last = starts[i + 1] - 1 if i + 1 < len(starts) else tiers[-1]
             picked = weapons.get("candidates", {}).get(start, {}).get(weapon)
             by_entry = {look.entry: look for look in looks[weapon]}
             missing = sorted(set(picked or []) - set(by_entry))

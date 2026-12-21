@@ -13,12 +13,14 @@
 #  v0.7: weapon_types und set_weapons (Waffen, Schilde, Nebenhände), feste Slot-Nummern (index).
 #  v0.8: Optik aller 19 Sets in fünf Abschnitten (Todesritter drei), Waffen je Abschnitt, Roben.
 #  v0.4: id_index je Set für dauerhaft stabile Item-IDs.
+#  v0.9: feste Stufenliste (global.tiers) statt Intervall, Waffentempo je Set, Hals und Ringe nach Kategorien.
 # =====================================================================
 
 global:
-  tier_interval: 5            # alle 5 Level eine neue Stufe
-  min_level: 1
-  max_level: 80               # letzte Stufe = 80
+  # Stufen-Level, streng aufsteigend, höchstens 20 (so viele IDs hat ein Slot). Der Index in dieser Liste ist Teil
+  # der Item-ID: Level dürfen sich ändern, die Anzahl nicht über 20 steigen. Nach dem Umzug auf den echten Server
+  # nie Einträge entfernen oder einfügen, nur Level anpassen (Regeln in docs/SETS.md).
+  tiers: [1, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 64, 67, 70, 73, 76, 78, 80]
   item_id_start: 950000       # eigener ID-Bereich; Generator prüft auf Kollisionen
   quality: 7                  # Heirloom-Qualität (goldene Schrift), nur Optik
   account_bound: true         # Flag ITEM_FLAG_IS_BOUND_TO_ACCOUNT, an Original-Erbstücken prüfen
@@ -504,6 +506,7 @@ sets:
 #  reference = Original-Erbstück für DPS, Tempo und Werte-Budget. Ohne eigenes Original das der nächstverwandten
 #              Art (Vermerk "abgeleitet" im Bericht).
 #  delay     = Tempo in ms, nur nötig, wenn es vom reference-Item abweicht. Gilt für alle Stufen.
+#              set_weapons.<Set>.delay geht vor, z.B. delay: { sword_1h: 2600 }. Die DPS bleibt gleich.
 #  dps       = andere DPS-Spalte aus ScalingStatValues als beim reference-Item
 #  Schild und Nebenhand haben kein Original. Deshalb kein reference: Der Schild folgt der
 #  Original-Erbstück-Brust (Verhältnis Schild/Brust bei blauen Items), die Nebenhand blauen und grünen Items.
@@ -542,6 +545,90 @@ weapon_types:
                  name_en: Wand, name_de: Zauberstab }                  # Werte abgeleitet vom Bogen, 5 = Schatten
 
 # ---------------------------------------------------------------------
+#  Hals und Ringe, nach Kategorien statt nach Sets
+#  jewelry_slots: feste Slot-Nummern (index) wie bei slots, im ID-Bereich jeder Kategorie.
+#                 unique = einzigartig anlegbar. Zwei verschiedene Ringe gehen trotzdem gleichzeitig.
+#  categories:
+#    id_index = feste Nummer im ID-Bereich, gemeinsam mit den Sets. Nie ändern oder neu vergeben.
+#    sets     = Sets, deren Klassen die Kategorie tragen dürfen (AllowableClass = Oder ihrer Klassenmasken)
+#    chest    = Original-Erbstück-Brust, deren Budget-Kurve gilt: Hals bzw. Ring = Brust x Verhältnis
+#               Hals/Ring zu Brust bei blauen Items (Median, sonst je Stufe, siehe docs/SETS.md)
+#    stats    = Sekundärwerte je Slot (Ausdauer und Primärwert kommen immer dazu), höchstens 3
+#    looks    = Item, dessen Icon (DisplayID) das Teil auf allen Stufen bekommt
+#  Reserviert für Phase C (Schmuckstücke): id_index 25-30 und Slots 26-27.
+# ---------------------------------------------------------------------
+jewelry_slots:
+  neck:   { index: 23, inventory_type: 2,  unique: false, name_en: Pendant, name_de: Anhänger }
+  ring_a: { index: 24, inventory_type: 11, unique: true,  name_en: Band,    name_de: Reif }
+  ring_b: { index: 25, inventory_type: 11, unique: true,  name_en: Signet,  name_de: Siegel }
+
+reserved:
+  id_index: [25, 26, 27, 28, 29, 30]    # Schmuckstücke je Kategorie (Phase C)
+  index: [26, 27]                       # trinket_proc, trinket_use (Phase C)
+
+categories:
+  str_dps:
+    id_index: 19
+    sets: [warrior_dps, paladin_dps, deathknight_dps]
+    name_en: "of the Vanguard"
+    name_de: "der Vorhut"
+    chest: { armor: plate, stat: strength }
+    weights: { strength: 35, stamina: 18, crit: 14, hit: 12, haste: 6, expertise: 7, armor_penetration: 8 }
+    stats: { neck: [crit, hit, expertise], ring_a: [crit, expertise, armor_penetration],
+             ring_b: [hit, haste, armor_penetration] }
+    looks: { neck: 45285, ring_a: 50414, ring_b: 45106 }     # Might of the Leviathan, Might of Blight, Strength of the Automaton
+
+  agi_dps:
+    id_index: 20
+    sets: [rogue, hunter, shaman_enhancement, druid_feral]
+    name_en: "of the Swift Blade"
+    name_de: "der flinken Klinge"
+    chest: { armor: leather, stat: agility }
+    weights: { agility: 33, stamina: 18, attack_power: 12, crit: 12, hit: 12, haste: 5, expertise: 5 }
+    stats: { neck: [attack_power, crit, hit], ring_a: [attack_power, crit, expertise], ring_b: [hit, haste, attack_power] }
+    looks: { neck: 28674, ring_a: 46324, ring_b: 27925 }     # Saberclaw Talisman, Gondria's Spectral Claw, Ravenclaw Band
+
+  caster_dps:
+    id_index: 21
+    sets: [mage, warlock, priest_shadow, shaman_elemental, druid_balance]
+    name_en: "of the Arcane Tempest"
+    name_de: "des arkanen Sturms"
+    chest: { armor: cloth, stat: intellect }
+    weights: { intellect: 24, spell_power: 32, stamina: 14, crit: 9, haste: 10, hit: 9, spirit: 3 }
+    stats: { neck: [spell_power, crit, haste], ring_a: [spell_power, crit, spirit], ring_b: [spell_power, hit, haste] }
+    looks: { neck: 37861, ring_a: 35589, ring_b: 27761 }     # Necklace of Arcane Spheres, Arcane Focal Signet, Ring of the Shadow Deeps
+
+  healer:
+    id_index: 22
+    sets: [paladin_heal, shaman_restoration, druid_restoration, priest_heal]
+    name_en: "of the Mending Light"
+    name_de: "des heilenden Lichts"
+    chest: { armor: cloth, stat: intellect }
+    weights: { intellect: 28, spell_power: 30, stamina: 11, crit: 10, haste: 10, mp5: 6, spirit: 7 }
+    stats: { neck: [spell_power, crit, haste], ring_a: [spell_power, crit, mp5], ring_b: [spell_power, haste, spirit] }
+    looks: { neck: 37141, ring_a: 44283, ring_b: 25713 }     # Amulet of Dazzling Light, Signet of Hopeful Light, Holy Healing Band
+
+  str_tank:
+    id_index: 23
+    sets: [warrior_tank, paladin_tank, deathknight_tank]
+    name_en: "of the Rampart"
+    name_de: "des Schutzwalls"
+    chest: { armor: plate, stat: strength }
+    weights: { stamina: 40, strength: 10, defense: 20, dodge: 10, parry: 10, expertise: 5, hit: 5 }   # Ausdauer vorn
+    stats: { neck: [defense, dodge, parry], ring_a: [defense, parry, expertise], ring_b: [defense, dodge, hit] }
+    looks: { neck: 50647, ring_a: 33499, ring_b: 42643 }     # Ahn'kahar Onyx Neckguard, Signet of the Last Defender, Titanium Earthguard Ring
+
+  agi_tank:
+    id_index: 24
+    sets: [druid_feral]
+    name_en: "of the Ursine Guardian"
+    name_de: "des Bärenwächters"
+    chest: { armor: leather, stat: agility }
+    weights: { stamina: 40, agility: 10, defense: 20, dodge: 10, expertise: 5, hit: 5 }               # Ausdauer vorn
+    stats: { neck: [defense, dodge, hit], ring_a: [defense, dodge, expertise], ring_b: [defense, hit, expertise] }
+    looks: { neck: 44688, ring_a: 51024, ring_b: 29297 }     # Loque'Nahak's Severed Fang, Thrice Fanged Signet, Band of the Eternal Defender
+
+# ---------------------------------------------------------------------
 #  Waffen je Set
 #  types = Waffenarten. Ein Schild oder eine Nebenhand bekommt zuerst seine Sekundärwerte, die Waffe die übrigen.
 #  theme = Stichworte (Wortanfänge in englischen Item-Namen) für die Optik-Vorschläge
@@ -556,21 +643,22 @@ set_weapons:
                         # Scharlachroter Kreuzzug, passend zum Schild. 10825 und 38723 tragen dessen NPCs.
                         candidates: { 1: { sword_1h: [10825, 9392, 754, 38723, 6829] } },
                         items: { 1: { sword_1h: 10825, shield: 4263 }, 20: { sword_1h: 10825, shield: 7726 },
-                                 40: { sword_1h: 19555, shield: 1203 }, 60: { sword_1h: 18348, shield: 19349 },
+                                 40: { sword_1h: 19555, shield: 11631 }, 60: { sword_1h: 18348, shield: 19349 },
                                  70: { sword_1h: 28749, shield: 32375 } } }
   warrior_dps:        { types: [sword_2h, axe_1h], theme: [war, battle, blood, rage, fury, slayer, execut, conquer],
+                        delay: { axe_1h: 2600 },
                         items: { 1: { sword_2h: 3417, axe_1h: 5196 }, 20: { sword_2h: 1982, axe_1h: 7761 },
                                  40: { sword_2h: 12790, axe_1h: 12621 }, 60: { sword_2h: 17076, axe_1h: 17068 },
                                  70: { sword_2h: 28429, axe_1h: 28767 } } }
   paladin_tank:       { types: [mace_1h, shield], theme: [bastion, light, aegis, guard, defen, holy, argent, crusade],
                         items: { 1: { mace_1h: 2194, shield: 5443 }, 20: { mace_1h: 7721, shield: 7787 },
-                                 40: { mace_1h: 11684, shield: 12602 }, 60: { mace_1h: 19335, shield: 19348 },
+                                 40: { mace_1h: 11684, shield: 15667 }, 60: { mace_1h: 19335, shield: 19348 },
                                  70: { mace_1h: 28771, shield: 28825 } } }
   paladin_dps:        { types: [mace_2h], theme: [crusade, light, holy, justice, argent, retribut, righteous],
                         items: { 1: { mace_2h: 7230 }, 20: { mace_2h: 7723 }, 40: { mace_2h: 18717 },
                                  60: { mace_2h: 21806 }, 70: { mace_2h: 32332 } } }
   paladin_heal:       { types: [caster_mace, shield], theme: [light, holy, dawn, bless, grace, redempt, sun],
-                        items: { 1: { caster_mace: 6323, shield: 6320 },
+                        items: { 1: { caster_mace: 6323, shield: 1547 },
                                  20: { caster_mace: 13026, shield: 4975 },
                                  40: { caster_mace: 22713, shield: 19915 },
                                  60: { caster_mace: 17105, shield: 17106 },
@@ -578,6 +666,7 @@ set_weapons:
   deathknight_tank:   { types: [sword_2h], theme: [death, frost, rune, bone, grave, doom, ebon, scourge],
                         items: { 55: { sword_2h: 38632 }, 60: { sword_2h: 22691 }, 70: { sword_2h: 40343 } } }
   deathknight_dps:    { types: [axe_2h, sword_1h], theme: [death, frost, rune, damn, doom, ebon, scourge, soul],
+                        delay: { sword_1h: 2600 },
                         items: { 55: { axe_2h: 38633, sword_1h: 14576 }, 60: { axe_2h: 22815, sword_1h: 23577 },
                                  70: { axe_2h: 40384, sword_1h: 39291 } } }
   hunter:             { types: [bow, polearm], theme: [hunt, wild, stalk, track, beast, ranger, scout, wind],
@@ -585,6 +674,7 @@ set_weapons:
                                  40: { bow: 12653, polearm: 12583 }, 60: { bow: 18713, polearm: 21635 },
                                  70: { bow: 28772, polearm: 28774 } } }
   shaman_enhancement: { types: [axe_1h], theme: [storm, thunder, wind, earth, totem, lightning],
+                        delay: { axe_1h: 2600 },
                         items: { 1: { axe_1h: 1481 }, 20: { axe_1h: 6692 }, 40: { axe_1h: 12798 },
                                  60: { axe_1h: 21242 }, 70: { axe_1h: 29924 } } }
   shaman_elemental:   { types: [caster_mace, shield], theme: [storm, thunder, lightning, flame, earth, elemental],
@@ -600,6 +690,7 @@ set_weapons:
                                  60: { caster_mace: 17105, shield: 17066 },
                                  70: { caster_mace: 30058, shield: 28754 } } }
   rogue:              { types: [dagger, sword_1h], theme: [shadow, night, assassin, thie, silent, venom, dark],
+                        delay: { sword_1h: 2600, dagger: 1400 },                # Schwert Haupthand, Dolch Nebenhand
                         items: { 1: { dagger: 4446, sword_1h: 2011 }, 20: { dagger: 2163, sword_1h: 5191 },
                                  40: { dagger: 12590, sword_1h: 12940 }, 60: { dagger: 18816, sword_1h: 19352 },
                                  70: { dagger: 28768, sword_1h: 28729 } } }

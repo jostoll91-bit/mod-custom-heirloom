@@ -2,7 +2,7 @@
 
 ## Vorbereitung
 
-1. Worldserver neu starten. Im Log muss `>> Loaded 3254 custom heirloom tiers for 205 set slots` stehen.
+1. Worldserver neu starten. Im Log muss `>> Loaded 4229 custom heirloom tiers for 223 set slots` stehen.
 2. Neue Patches verteilen und auf jedem Client den Ordner `Cache` löschen, siehe
    [README](../README.md#client-patches-verteilen). Ohne den neuen Patch erscheinen die Items mit Fragezeichen.
 3. Im Spiel `.heirloom check`: alles OK?
@@ -43,6 +43,23 @@ Klasse.
 - Zwei Einhandwaffen gleichzeitig gehen erst mit Beidhändigkeit. Zum Testen: `.learn 674`
 - Für eine andere Spielweise derselben Klasse am besten einen zweiten Charakter nehmen. Sonst zuerst das alte Set ablegen.
 
+### Hals und Ringe
+
+Je Kategorie ein Hals und zwei verschiedene Ringe. `.heirloom give` ohne Namen zeigt auch die Kategorien der Klasse.
+
+| Kategorie | Befehl | Klassen |
+|---|---|---|
+| Stärke, Schaden | `.heirloom give str_dps` | Krieger-DPS, Vergelter, Todesritter-DPS |
+| Beweglichkeit, Schaden | `.heirloom give agi_dps` | Schurke, Jäger, Verstärker, Feral |
+| Zauberschaden | `.heirloom give caster_dps` | Magier, Hexenmeister, Schattenpriester, Elementar, Gleichgewicht |
+| Heilung | `.heirloom give healer` | Heilig-Paladin, Wiederherstellung (Schamane, Druide), Heilig-Priester |
+| Stärke, Tank | `.heirloom give str_tank` | Krieger-, Paladin-, Todesritter-Tank |
+| Beweglichkeit, Tank | `.heirloom give agi_tank` | Feral (Bär) |
+
+- [ ] Beide Ringe lassen sich gleichzeitig anlegen, ein zweiter gleicher Ring nicht („einzigartig“)
+- [ ] Feral-Druide: beide Kategorien (`agi_dps`, `agi_tank`) erhältlich
+- [ ] Levelaufstieg mit angelegtem Hals und Ringen: neue Werte ohne Relog
+
 ## Durch die Optik-Abschnitte schalten
 
 Ohne Ziel oder mit dem eigenen Charakter als Ziel:
@@ -56,6 +73,8 @@ Ohne Ziel oder mit dem eigenen Charakter als Ziel:
 | `.character level 70` | The Burning Crusade |
 | `.character level 80` | gleiche Optik wie ab 70, höchste Werte |
 
+Stufen gibt es auf 1, 5, 10, … 60, danach auf 64, 67, 70, 73, 76, 78 und 80.
+
 Todesritter: `.character level 55`, `60`, `70`, `80`.
 
 Es geht auch rückwärts, solange `CustomHeirloom.AllowDowngrade = 1` gesetzt ist (Standard). Angelegte Teile wechseln sofort.
@@ -68,6 +87,8 @@ Vorlage für jeden Abschnitt ist die [Übersicht](UEBERSICHT.md).
 - [ ] Passt die Optik, auch Helm, Schultern und Umhang? Sitzen Roben richtig (Stoffklassen, Druiden, Elementarschamane)?
 - [ ] Unterscheiden sich die Spielweisen einer Klasse?
 - [ ] Waffen: richtige Haltung in der Hand und auf dem Rücken?
+- [ ] Tempo im Charakterfenster: Schurke Schwert 2,6 und Dolch 1,4, Verstärker, Krieger-DPS (Einhandaxt) und
+      Todesritter-DPS (Einhandschwert) 2,6
 - [ ] Bogen schießt (Pfeile nötig), Zauberstab schießt
 - [ ] Verzauberung bleibt beim Wechsel der Stufe erhalten
 - [ ] Nach Relog ist alles noch da

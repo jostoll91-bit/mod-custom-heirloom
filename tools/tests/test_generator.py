@@ -46,7 +46,7 @@ def sql_rows(items):
 class GeneratorTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.config, (cls.sets, cls.weapons, _, _, cls.originals) = calculated()
+        cls.config, (cls.sets, cls.weapons, _, _, cls.originals, cls.jewelry) = calculated()
         cls.names = list(cls.config["sets"])
 
     def all_weapons(self):
@@ -66,7 +66,7 @@ class GeneratorTest(unittest.TestCase):
         with open(release.RELEASED, encoding="utf-8") as sql:
             released = release.parse(sql.read())[0]
         released = {key: row for key, row in released.items() if 950000 <= int(key[1]) < 951000}
-        self.assertEqual(len(released), 4 * (153 + 2 * 17))
+        self.assertEqual(len(released), 4 * (9 + 2) * 20)
         self.assertEqual(sql_rows(self.sets["warrior_tank"] + self.weapons["warrior_tank"][0]), released)
 
     def test_fixed_ids(self):
@@ -74,8 +74,12 @@ class GeneratorTest(unittest.TestCase):
         types = self.config["weapon_types"]
         self.assertEqual([types["sword_1h"]["index"], types["shield"]["index"]], [9, 10])
         tank = self.weapons["warrior_tank"][0]
-        self.assertEqual([item["entry"] for item in tank], [*range(950180, 950197), *range(950200, 950217)])
-        entries = [item["entry"] for item in all_items(self.sets, self.weapons)]
+        self.assertEqual([item["entry"] for item in tank], [*range(950180, 950200), *range(950200, 950220)])
+        self.assertEqual({name: slot["index"] for name, slot in self.config["jewelry_slots"].items()},
+                         {"neck": 23, "ring_a": 24, "ring_b": 25})
+        self.assertEqual([item["entry"] for item in self.jewelry["str_dps"]],
+                         [*range(969460, 969480), *range(969480, 969500), *range(969500, 969520)])
+        entries = [item["entry"] for item in all_items(self.sets, self.weapons, self.jewelry)]
         self.assertEqual(len(set(entries)), len(entries))
 
     def test_weapon_kind_is_the_same_on_all_tiers(self):
@@ -147,6 +151,87 @@ class GeneratorTest(unittest.TestCase):
         self.assertLess(norm(generate.points_of(item["stats"], self.config["budget"]["stat_costs"]),
                              self.config["budget"]["stat_exponent"]), min(budgets))
 
+    def test_weapon_speed_of_the_set(self):
+        """Tempo from set_weapons.<Set>.delay on every tier, the damage follows (DPS: see the test above)."""
+        wanted = {("rogue", "sword_1h"): 2600, ("rogue", "dagger"): 1400, ("warrior_dps", "axe_1h"): 2600,
+                  ("shaman_enhancement", "axe_1h"): 2600, ("deathknight_dps", "sword_1h"): 2600}
+        for (name, weapon), delay in wanted.items():
+            self.assertEqual(self.config["set_weapons"][name]["delay"][weapon], delay)
+            pieces = [item for item in self.weapons[name][0] if item["slot"] == weapon]
+            self.assertTrue(pieces)
+            self.assertEqual({item["delay"] for item in pieces}, {delay}, (name, weapon))
+        # Without the override the weapon type keeps the tempo of its original
+        sword = next(item for item in self.weapons["warrior_tank"][0] if item["slot"] == "sword_1h")
+        self.assertEqual(sword["delay"], sword["original"].delay)
+
+    def test_jewelry_class_masks(self):
+        masks = {name: 0 for name in self.config["categories"]}
+        for name, category in self.config["categories"].items():
+            for member in category["sets"]:
+                masks[name] |= self.config["classes"][self.config["sets"][member]["class"]]["mask"]
+            self.assertEqual({item["class_mask"] for item in self.jewelry[name]}, {masks[name]}, name)
+        # Every set has its categories, feral druids two of them
+        members = [member for category in self.config["categories"].values() for member in category["sets"]]
+        self.assertEqual(sorted(set(members)), sorted(self.config["sets"]))
+        self.assertEqual(members.count("druid_feral"), 2)
+        self.assertEqual(masks["agi_tank"], 1024)
+
+    def test_jewelry_rows(self):
+        for name, items in self.jewelry.items():
+            self.assertEqual(len(items), 3 * len(self.config["global"]["tiers"]), name)
+            for item in items:
+                row = generate.template_row(item)
+                self.assertEqual((row["class"], row["subclass"], row["armor"]), (4, 0, 0), item["entry"])
+                self.assertEqual(row["InventoryType"], 2 if item["slot"] == "neck" else 11, item["entry"])
+                self.assertEqual(bool(row["Flags"] & ITEM_FLAG_UNIQUE_EQUIPPED), item["slot"] != "neck", item["entry"])
+                self.assertTrue(row["Flags"] & generate.ITEM_FLAG_IS_BOUND_TO_ACCOUNT, item["entry"])
+                self.assertLessEqual(len(item["stats"]), self.config["budget"]["max_stats_per_item"])
+
+    def test_rings_differ(self):
+        """Two different rings: different entries, so both can be worn, and from 20 on different secondary stats."""
+        for name, items in self.jewelry.items():
+            rings = {(item["slot"], item["tier"]): item for item in items if item["slot"] != "neck"}
+            for tier in self.config["global"]["tiers"]:
+                first, second = rings["ring_a", tier], rings["ring_b", tier]
+                self.assertNotEqual(first["entry"], second["entry"])
+                if tier >= 20:
+                    self.assertNotEqual(set(first["stats"]), set(second["stats"]), (name, tier))
+
+    def test_jewelry_follows_original_chest(self):
+        """No step is larger than that of the original chest between the same tiers, like the shield."""
+        costs, exponent = self.config["budget"]["stat_costs"], self.config["budget"]["stat_exponent"]
+        for name, items in self.jewelry.items():
+            chest_kind = self.config["categories"][name]["chest"]
+            chest = self.originals.for_slot("chest", chest_kind["armor"],
+                                            generate.STAT_TYPE[chest_kind["stat"]])
+            for slot in self.config["jewelry_slots"]:
+                pieces = [item for item in items if item["slot"] == slot]
+                for low, high in zip(pieces, pieces[1:]):
+                    step = norm(generate.points_of(self.originals.at(chest, high["tier"])[1], costs), exponent) / norm(
+                        generate.points_of(self.originals.at(chest, low["tier"])[1], costs), exponent)
+                    self.assertLessEqual(high["budget"] / low["budget"], step + 1e-9, (name, slot, high["tier"]))
+
+    def test_tank_jewelry_is_mostly_stamina(self):
+        """Tank necks and rings: stamina is the highest value, no other value above 60 % of it.
+
+        On the lowest tiers every value is at its minimum of 1, there stamina may only tie."""
+        tanks = [name for name in self.config["categories"] if name.endswith("_tank")]
+        self.assertEqual(sorted(tanks), ["agi_tank", "str_tank"])
+        for name in tanks:
+            for item in self.jewelry[name]:
+                stamina = item["stats"]["stamina"]
+                others = {stat: value for stat, value in item["stats"].items() if stat != "stamina"}
+                self.assertTrue(all(value <= stamina for value in others.values()), item["entry"])
+                if stamina > 1:
+                    self.assertTrue(all(value <= 0.6 * stamina for value in others.values()),
+                                    (item["entry"], item["stats"]))
+
+    def test_jewelry_step_check_falls_back_to_the_ratio_of_each_tier(self):
+        from heirloom.calibrate import Point, steps_within
+        chest = [Point(value, "", 0) for value in (10, 20, 30)]
+        self.assertTrue(steps_within([Point(value, "", 0) for value in (5, 10, 15)], chest))
+        self.assertFalse(steps_within([Point(value, "", 0) for value in (5, 12, 15)], chest))
+
     def test_two_of_the_same_weapon(self):
         for item in self.all_weapons():
             if item["slot"] in ("sword_1h", "axe_1h", "mace_1h", "dagger"):
@@ -207,7 +292,7 @@ class GeneratorTest(unittest.TestCase):
 
     def test_looks_exist_without_faction_crests(self):
         displays = read_displays()
-        for item in all_items(self.sets, self.weapons):
+        for item in all_items(self.sets, self.weapons, self.jewelry):
             self.assertIn(item["display"], displays, item["entry"])
             self.assertIsNone(FACTION.search(" ".join(displays[item["display"]])), item["entry"])
 

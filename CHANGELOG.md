@@ -2,6 +2,27 @@
 
 Neueste zuerst. Jeder Eintrag nennt, ob ein Neubau, ein neuer Client-Patch oder nur ein Neustart nötig ist.
 
+## 2026-12-21: 20 Stufen, Waffentempo, Hals und Ringe (Phase A)
+
+Nötig: Neustart und **neuer Client-Patch**, danach `Cache` löschen. Kein Neubau, der C++-Code ist unverändert.
+
+- Feste Stufenliste `global.tiers` statt Intervall: 1, 5, … 60, 64, 67, 70, 73, 76, 78, 80 (20 Stufen). Keine ID fällt
+  weg, die Stufen ab Index 13 bekommen neue Level und Werte, 17 bis 19 sind neu. Vorhandene Items wechseln beim nächsten
+  Login oder Levelaufstieg in die passende Stufe.
+- Waffentempo je Set (`set_weapons.<Set>.delay`): Schurke Schwert 2,6 und Dolch 1,4, Krieger-DPS und Verstärker
+  Einhandaxt 2,6, Todesritter-DPS Einhandschwert 2,6. DPS unverändert auf Original-Niveau.
+- Schilde ohne Fraktionsoptik: warrior_tank 40–59 Stoneshell Guard statt Aegis of Stormwind, paladin_heal 1–19
+  Shield of the Faith statt Commander's Crest (Löwenwappen), paladin_tank 40–59 Impenetrable Wall statt Draconian
+  Deflector (Ork-Stil)
+- Hals und zwei verschiedene Ringe (einzigartig anlegbar) in 6 Kategorien: `str_dps`, `agi_dps`, `caster_dps`,
+  `healer`, `str_tank`, `agi_tank`. Feral-Druiden bekommen `agi_dps` und `agi_tank`. Erhältlich mit
+  `.heirloom give <Kategorie>`. Werte: Original-Erbstück-Brust x Verhältnis Hals bzw. Ring zu Brust bei blauen Items.
+  Bei den Tanks ist Ausdauer auf jedem Teil der höchste Wert, kein anderer über 60 % davon.
+- `id_index` 25 bis 30 und Slots 26, 27 sind für Schmuckstücke reserviert.
+- Neue Tests: Stufenliste, ID-Bereich, Waffentempo, Hals und Ringe (Klassen, einzigartig, Sprünge wie die Original-Brust,
+  60-%-Regel bei Tanks).
+  `test_released_ids_stay` prüft jetzt ID mit Set und Slot statt mit dem Level der Stufe.
+
 ## 2026-12-20: Alle 19 Sets mit Waffen und Optik
 
 Nötig: Neubau, Neustart und **neuer Client-Patch**, danach `Cache` löschen.

@@ -23,8 +23,8 @@ def config():
 
 @pytest.fixture(scope="module")
 def items():
-    sets, weapons, *_ = calculated()[1]
-    return all_items(sets, weapons)
+    sets, weapons, *_, jewelry = calculated()[1]
+    return all_items(sets, weapons, jewelry)
 
 
 def stats_of(row):
@@ -50,7 +50,8 @@ def test_no_falling_values(items):
 
 
 def test_ids_follow_the_scheme(config, items):
-    first, slots = config["global"]["item_id_start"], {**config["slots"], **config["weapon_types"]}
+    first = config["global"]["item_id_start"]
+    slots = {**config["slots"], **config["weapon_types"], **config["jewelry_slots"]}
     tiers = generate.all_tiers(config["global"])
     for item in items:
         assert item["entry"] == (first + item["set_id"] * IDS_PER_SET + slots[item["slot"]]["index"] * IDS_PER_SLOT
@@ -70,15 +71,16 @@ def test_same_yaml_gives_same_ids(items):
 
 
 def test_released_ids_stay(config, items):
-    """Players own the released items: each ID has to stay with the same set, slot and tier."""
+    """Players own the released items: each ID has to stay, with the same set, slot and tier index.
+
+    The level of a tier may change (global.tiers), its index in the list is part of the ID and may not."""
     with open(release.RELEASED, encoding="utf-8") as sql:
         rows = release.parse(sql.read())[0]
-    slots = {slot["index"]: name for name, slot in {**config["slots"], **config["weapon_types"]}.items()}
-    released = {(int(row["set_id"]), slots[int(row["slot"])], int(row["tier_level"])): int(row["entry"])
+    released = {int(row["entry"]): (int(row["set_id"]), int(row["slot"]))
                 for (table, _), row in rows.items() if table == "mod_custom_heirloom_tier"}
     assert released
-    current = ids(items)
-    assert {key: current.get(key) for key in released} == released
+    current = {item["entry"]: (item["set_id"], item["slot_index"]) for item in items}
+    assert {entry: current.get(entry) for entry in released} == released
 
 
 def test_no_id_collisions(items):
@@ -105,6 +107,34 @@ def test_duplicate_numbers_in_the_yaml_stop_the_generator():
         second[key] = first[key]
         with pytest.raises(SystemExit):
             generate.validate(config, [])
+
+
+@pytest.mark.parametrize("tiers", [list(range(1, 22)), [1, 5, 5, 10], [1, 10, 5], [0, 5], [1, 81], [], [1, 5.5]])
+def test_wrong_tier_lists_stop_the_generator(tiers):
+    with pytest.raises(SystemExit):
+        generate.all_tiers({"tiers": tiers})
+
+
+def test_tier_list(config):
+    """At most 20 tiers, strictly rising: the index of a tier is part of the item ID."""
+    tiers = generate.all_tiers(config["global"])
+    assert 1 <= len(tiers) <= IDS_PER_SLOT
+    assert all(low < high for low, high in zip(tiers, tiers[1:]))
+    assert tiers[0] == 1 and tiers[-1] == 80
+    assert all(config["classes"][definition["class"]]["start_level"] in tiers
+               for definition in config["sets"].values())
+
+
+def test_everything_fits_into_the_id_range(config, items):
+    """Sets, categories and the numbers reserved for later phases, all between item_id_start and 999999."""
+    groups = [*config["sets"].values(), *config["categories"].values()]
+    numbers = [group["id_index"] for group in groups] + config["reserved"]["id_index"]
+    assert len(set(numbers)) == len(numbers)
+    assert config["global"]["item_id_start"] + (max(numbers) + 1) * IDS_PER_SET - 1 <= 999999
+    slots = [slot["index"] for slot in [*config["slots"].values(), *config["weapon_types"].values(),
+                                        *config["jewelry_slots"].values()]] + config["reserved"]["index"]
+    assert len(set(slots)) == len(slots) and max(slots) < IDS_PER_SET // IDS_PER_SLOT
+    assert all(config["global"]["item_id_start"] <= item["entry"] <= 999999 for item in items)
 
 
 def test_max_stats_per_item(config, items):

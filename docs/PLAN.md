@@ -275,6 +275,126 @@ Sie ersetzen abweichende Vorschläge aus der Recherche oben.
 7. Kreuzfahrer auf das Schwert, Stufenwechsel nach oben und unten: Verzauberung bleibt.
 8. Schild von Stufe 35 auf 40: Rüstung steigt von 1197 auf 1607.
 
+## Phase A: Stufen, Waffentempo, Schild, Hals und Ringe (Plan)
+
+Stand 2026-12-21: Phase A und B freigegeben, Phase A in Umsetzung. Umsetzung auf dem Klon, Neustart macht der Nutzer nach einem VM-Snapshot.
+
+### A1. Stufenliste statt Intervall
+- `sets.yaml`: `global.tiers: [1, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 64, 67, 70, 73, 76, 78, 80]`,
+  `tier_interval`, `min_level` und `max_level` entfallen (`max_level` wird zum letzten Eintrag, der Generator liest es
+  nur noch aus der Liste).
+- ID-Schema bleibt: `950000 + id_index x 1000 + index x 20 + Stufenindex`. Bisher 17 Stufen (Index 0–16), neu 20.
+  Index 0–12 (1 bis 60) bleiben gleich, 13–16 ändern ihr Level (65→64, 70→67, 75→70, 80→73), 17–19 kommen dazu.
+- Nachweis "0 entfernt": `release.py` zeigt den Diff; ich zeige die Zählung (entfernt, geändert, neu) je Set.
+- Umwandlung: Der Server wählt die höchste Stufe ≤ Charakterlevel aus `mod_custom_heirloom_tier`, also ohne
+  Codeänderung. Ein Level-65-Charakter mit Index 13 behält die ID (nur die Werte ändern sich), Level 70 geht von
+  14 auf 15, Level 80 von 16 auf 19.
+- Abfrage vor dem Neustart: alle Erbstücke in Inventar, Bank und Post (`item_instance`, `character_inventory`,
+  `mail_items`, `characters.level`) mit alter ID, neuer Ziel-ID und Grund. Ergebnis zeige ich im Bericht.
+- Tests: höchstens 20 Einträge, streng aufsteigend, ganzzahlig 1–80, erster Eintrag ≤ jedem `start_level`.
+  `test_released_ids_stay` prüft weiter, dass keine freigegebene ID verschwindet.
+- Doku: SETS.md (Regel 3 neu: Level der Stufen änderbar, höchstens 20, IDs nach dem Umzug auf den echten Server nie
+  ändern), UPDATING.md (gleiche Regel in der Checkliste), NEUE_ITEMS.md, CHANGELOG.
+- Hinweis für die Clients: geänderte Werte zeigt der Tooltip erst nach Löschen des `Cache`-Ordners (steht in README).
+
+### A2. Waffentempo
+- Neu: `set_weapons.<Set>.delay: { <Waffenart>: <ms> }`, geht vor `weapon_types.<Art>.delay` und dem Original.
+- Schurke: `sword_1h: 2600`, `dagger: 1400`. Verstärker: `axe_1h: 2600`. Krieger-DPS: `axe_1h: 2600`.
+  Todesritter-DPS: `sword_1h: 2600`.
+- DPS bleibt auf Original-Niveau, der Schaden je Treffer folgt aus DPS x Tempo (bestehende Formel `damage()`).
+- SETS.md Regel 4 anpassen: Tempo darf sich ändern, weil die Umwandlung angelegter Waffen ohnehin über
+  `_ApplyItemMods` läuft; Art und `inventory_type` bleiben gesperrt. Test: Tempo gleich über alle Stufen eines Sets.
+
+### A3. Schild warrior_tank 40–59 und Fraktions-Optiken
+- Light's Shield (62977) gibt es im 3.3.5a-Client nicht: `Item.dbc` endet bei 56806 (bereits geprüft), das Modell
+  stammt aus Cataclysm.
+- Ersatz: 5 Schilde mit Itemlevel ca. 40–65, Modell `Shield`, ohne Wappen und ohne typischen Fraktionsstil
+  (Namen, Modellnamen und Icons prüfen, PvP-Händlerware und Ruf-Items aussortieren). Den besten setze ich ein,
+  die anderen vier nenne ich im Bericht.
+- Alle Sets durchsuchen: `looks` und `set_weapons.items` gegen Namen/Modelle mit Lion, Stormwind, Alliance, Horde,
+  Orgrimmar, Kor'kron, Warsong, Silverwing, Frostwolf, Stormpike, Grand Marshal/Warlord und PvP-Sets (Itemsets der
+  Rangbelohnungen). Ergebnis als Liste im Bericht, geändert wird nur der Schild, der Rest nach deiner Auswahl.
+
+### A4. Hals und Ringe nach Kategorien
+- Neue Slots: `neck` (index 23, InventoryType 2), `ring_a` (24) und `ring_b` (25, beide InventoryType 11).
+- Neuer Abschnitt `categories` mit `id_index`, `classes` (Liste von Sets), Namen en/de, `weights`, Sekundärwerten
+  je Ring und Icon-DisplayIDs:
+  str_dps 19, agi_dps 20, caster_dps 21, healer 22, str_tank 23, agi_tank 24.
+  `AllowableClass` = Oder der Klassenmasken aller Sets der Kategorie.
+- Reserviert für Phase C (Schmuckstücke): `id_index` 25–30 in derselben Reihenfolge, Slots 26 (`trinket_proc`) und
+  27 (`trinket_use`).
+- ID-Bereich: höchster `id_index` 30 → 980000–980999, höchster Slot 27 → +540+19. Alles in 950000–999999,
+  Platz bleibt bis `id_index` 49. Der Generator prüft das bereits (Zeile 47) und bekommt eine Prüfung für `id_index`.
+- Stufen: wie Rüstung, ab der kleinsten `start_level` der Kategorie (str_dps/str_tank ab 1, Todesritter tragen ab 55).
+- Kalibrierung: Verhältnis Hals bzw. Ring zu Brust bei blauen und grünen Items (Median über alle Stufen, wie beim
+  Schild), angewendet auf die Brust-Kurve der Original-Erbstücke, Faktor 1.0. Keine Rüstung. Höchstens 5 Werte.
+- Die zwei Ringe unterscheiden sich in den Sekundärwerten (z. B. str_dps: Ring A Kritisch + Treffer, Ring B Tempo +
+  Rüstungsdurchschlag). Beide mit Flag "Einzigartig anlegbar" (ITEM_FLAG_UNIQUE_EQUIPPABLE), getrennte Einträge,
+  also gleichzeitig tragbar.
+- Icons: vorhandene Hals-/Ring-DisplayIDs aus Original-Items, passend zur Kategorie (Vorschlag in `sets.yaml`).
+- Namensvorschläge en/de in `sets.yaml`, z. B. "Pendant/Band/Signet of the Vanguard" / "Anhänger/Reif/Siegel der
+  Vorhut" (str_dps); alle sechs Kategorien bekommen eigene Vorschläge zum Prüfen.
+- Modul: `.heirloom give` und der Upgrade-Durchlauf brauchen die Kategorie-Sets. Ein Charakter bekommt alle
+  Kategorien, deren Klassenmaske passt (Feral also beide). Prüfen, ob `HeirloomMgr` eine Klasse je Set annimmt.
+- Tests: Klassenmasken, einzigartig anlegbar, keine Rüstung, Werte steigen, Ringe unterschiedlich, ID-Bereich.
+- **Ergänzung des Nutzers (2026-12-21):** Gleiche Prüfung wie beim Schild. Kein Sprung zwischen zwei Stufen darf
+  größer sein als der Sprung der Original-Erbstück-Brust zwischen denselben Stufen. Verletzt der Median über alle
+  Stufen das, gilt das Verhältnis je Stufe (wie beim Schild unter 40). Ein Test sichert das ab.
+
+### A5. Abschluss
+- Bericht: Brust warrior_tank auf allen 20 Stufen, Hals/Ringe je Kategorie auf 20/40/60/70/80, Schild-Kandidaten,
+  Fraktions-Optiken, Umwandlungs-Abfrage.
+- `pytest`, `generate.py` ohne `--set`, `release.py` (Diff zeigen), nach deinem Okay `--yes`, Build, Patches
+  (beide Sprachen), Commit, Push. Neustart machst du nach dem Snapshot.
+- **Stand 2026-12-21:** umgesetzt und freigegeben. Kein C++ geändert, also kein Build nötig.
+  Umwandlung auf dem Klon: 21 Erbstücke (Boomkin 56, Huntress 10), alle bleiben auf ihrer ID.
+- **Nachträge des Nutzers vor der Freigabe:**
+  - Tank-Accessoires: Ausdauer auf jedem Teil der höchste Wert, kein Sekundärwert über 60 % davon (Test).
+    str_tank: Ausdauer 40, Stärke 10, Verteidigung 20, Ausweichen 10, Parieren 10, Waffenkunde 5, Treffer 5.
+    agi_tank: dieselben Gewichte mit Beweglichkeit statt Stärke, ohne Parieren.
+  - Schilde: warrior_tank 40–59 Stoneshell Guard (11631); paladin_heal 1–19 Shield of the Faith (1547),
+    Alternativen Wall Shield (1202), Tribal Warrior's Shield (4967); paladin_tank 40–59 Impenetrable Wall (15667),
+    Alternativen Deflecting Tower (3987), Valorous Shield (8282).
+  - Übrige Fraktions-Optiken bleiben (Kresh's Back, Klassik-Waffen im Horde-Stil, Scharlachroter Kreuzzug).
+
+## Phase B: Erbstück-Quartiermeister (nur Plan)
+
+### NPC und Menü
+- Neuer Gossip-NPC "Heirloom Quartermaster" / "Erbstück-Quartiermeister" (`creature_template` mit freier ID,
+  Name deDE in `creature_template_locale`, Faction 35, Flags Gossip), C++-Skript `npc_heirloom_quartermaster`.
+- Menü: nur Sets der eigenen Klasse, dazu die passenden Kategorien (Hals/Ringe, später Schmuckstücke).
+  Auswahl gibt alle fehlenden Teile in der Stufe für das Level. "Fehlend" heißt: kein Item desselben Sets und Slots
+  in Inventar, Bank oder Post. Waffen wie bei `.heirloom give`. Voller Rucksack: Rest per Post.
+- Die Ausgabe nutzt die bestehende Logik von `.heirloom give`, Kern-Aufrufe bleiben in `HeirloomCore.cpp`.
+
+### Preis (Config)
+- `CustomHeirloom.Vendor.CostType` (0 keine, 1 Gold, 2 Item), `.CostAmount`, `.CostItem`; getrennt für Sets und für
+  Rollen (`CustomHeirloom.Scrolls.*`). Standard: kostenlos. Bezahlt wird erst, wenn die Ausgabe sicher klappt.
+
+### Verzauberungs-Rollen
+- Aus `Spell.dbc`: Effekt 53 (ENCHANT_ITEM), `BaseLevel` 0; dazu die Rollen-Items aus `item_template`
+  (Klasse 0, Unterklasse 6, `spellid_1` = Zauber). Slot aus `EquippedItemClass`/`InventoryTypeMask`/`SubClassMask`.
+- Nur Umhang, Brust, Armschienen, Handschuhe, Stiefel, Schild, Einhand, Zweihand. Liste en/de mit Item-IDs, nach Slot
+  gruppiert, als Datei in `docs/`. Du wählst aus, die Auswahl kommt in `sets.yaml`.
+- **Entscheidung des Nutzers (2026-12-21):** Es bleibt bei `BaseLevel` 0, höhere Verzauberungen bringt der Spieler
+  selbst mit.
+- Zusätzlich `RequiredLevel` der Rollen-Items in `item_template` prüfen. Hindert es Twinks am Benutzen, gibt es als
+  Alternative den Menüpunkt "Verzaubern lassen": Der Quartiermeister setzt die Verzauberung direkt auf das angelegte
+  Item im gewählten Slot (gleiche Auswahl, gleicher Preis aus der Config). Der Bericht zu Phase B nennt die
+  betroffenen Rollen und empfiehlt eine der beiden Varianten.
+
+### Positionen
+- 8 Startgebiete (Northshire, Coldridge Valley, Shadowglen, Ammen Vale, Valley of Trials, Camp Narache, Deathknell,
+  Sunstrider Isle) und Acherus, je neben einem bekannten NPC, Koordinaten aus `creature`.
+- Spawns in einer neuen `tools/npcs.yaml`, der Generator schreibt daraus Modul-SQL mit festen GUIDs aus einem
+  freien Bereich; Freigabe wie immer über `release.py`.
+- Rückschreiben nach `.npc move`: `tools/export_npcs.py` liest die Positionen der Quartiermeister aus `creature`
+  und aktualisiert `tools/npcs.yaml` (Diff zeigen), danach generieren und freigeben.
+
+### Aufwand und Risiken Phase B
+- Rund 2 Tage. Risiko: Doppelte Ausgabe bei schnellem Klicken (Prüfung je Klick, Ausgabe in einer Transaktion),
+  Spawns kollidieren mit Kern-Updates (freier GUID-Bereich, Prüfung im Generator).
+
 ## Phase C: Schmuckstücke (Planung)
 
 Umsetzung nach Phase B, auf dem Klon. Je Kategorie zwei Schmuckstücke: eins mit Proc, eins mit On-Use, beide mit

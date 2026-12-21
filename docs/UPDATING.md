@@ -44,6 +44,17 @@ Am besten zuerst auf einer Kopie der VM durchführen, der Live-Server kommt zule
 Geht etwas schief: Snapshot zurückspielen. Nur den alten Commit auszuchecken reicht nicht immer, weil der Server beim
 Start schon Datenbank-Updates eingespielt haben kann.
 
+### Item-IDs und Stufen
+
+Die Item-IDs stehen in den Inventaren der Spieler und dürfen sich **nach dem Umzug auf den echten Server nie mehr
+ändern**. Bei jedem Update, auch des Moduls selbst, zeigt `python3 tools/release.py` vor dem Freigeben `0 entfernt`,
+sonst nicht freigeben.
+
+- Die Level der Stufen (`global.tiers` in `tools/sets.yaml`) dürfen sich ändern. Vorhandene Items bekommen beim nächsten
+  Login oder Levelaufstieg die passende Stufe.
+- Höchstens 20 Stufen, denn jeder Slot hat 20 IDs. Keine Stufe entfernen oder einfügen, das verschiebt die Bedeutung der
+  IDs. Regeln: [SETS.md](SETS.md#feste-regeln).
+
 ## Berührungspunkte mit dem Kern
 
 Pfade relativ zu `src/server/` im AzerothCore-Quellcode, Signaturen vom oben genannten Commit.

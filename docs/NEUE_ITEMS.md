@@ -49,16 +49,17 @@ Wir bauen ein Bären-Set für Druiden: viel Ausdauer, Beweglichkeit und Ausweich
 **a) Freie Nummer suchen.**
 
 ```bash
-grep -E '^    id_index:' tools/sets.yaml | sort -t: -k2 -n | tail -1
+grep -E '^    id_index:|^  id_index:' tools/sets.yaml
 ```
 
-Das zeigt `id_index: 18`, die nächste freie Nummer ist also **19**.
+Vergeben sind 0 bis 18 (Sets) und 19 bis 24 (Hals und Ringe), 25 bis 30 sind für Schmuckstücke reserviert
+(`reserved` in `sets.yaml`). Die nächste freie Nummer ist also **31**, die letzte mögliche 49.
 
 **b) Unter `sets:` eintragen**, zum Beispiel direkt nach `druid_feral`. Die Einrückung (2 und 4 Leerzeichen) ist wichtig:
 
 ```yaml
   druid_bear:
-    id_index: 19
+    id_index: 31
     class: druid
     name_en: "of the Great Bear"
     name_de: "des Großen Bären"
@@ -85,8 +86,8 @@ Ein Stab (`staff`) ginge hier nicht: Er bringt immer Zaubermacht mit, und der Ge
 python3 tools/generate.py
 ```
 
-Ausgabe: `3424 Items, Item.dbc 46096 -> 49520 Einträge` und die Liste der Dateien in `tools/output/`. Das sind die 3254
-vorhandenen Items und 170 neue (9 Rüstungsteile und 1 Waffe, je 17 Stufen).
+Ausgabe: `4429 Items, Item.dbc 46096 -> 50525 Einträge` und die Liste der Dateien in `tools/output/`. Das sind die 4229
+vorhandenen Items und 200 neue (9 Rüstungsteile und 1 Waffe, je 20 Stufen).
 
 ### Schritt 3: Bericht ansehen
 
@@ -136,7 +137,7 @@ mysqldump -u <Benutzer> -p --single-transaction acore_characters | gzip > /root/
 ```
 
 Danach den Worldserver neu starten. Bauen ist nicht nötig, es hat sich kein C++-Code geändert. Im Log muss jetzt
-`>> Loaded 3424 custom heirloom tiers for 215 set slots` stehen.
+`>> Loaded 4429 custom heirloom tiers for 233 set slots` stehen.
 
 ### Schritt 8: Patches verteilen
 
@@ -147,21 +148,21 @@ auf jedem Client den Ordner `Cache` löschen. Genauer in der [README](../README.
 
 1. `.heirloom check`: alles OK?
 2. `.heirloom selftest`: alles OK? (vorher einen Rüstungsplatz leeren)
-3. Items holen: `.heirloom give druid_bear` gibt das ganze Set. Einzeln mit `.additem`, die ID rechnet sich so: **950000 + id_index x 1000 + index x 20**. Für `druid_bear` (19) beginnt der Bereich
-   bei 969000:
+3. Items holen: `.heirloom give druid_bear` gibt das ganze Set. Einzeln mit `.additem`, die ID rechnet sich so: **950000 + id_index x 1000 + index x 20**. Für `druid_bear` (31) beginnt der Bereich
+   bei 981000:
 
    | Teil | index | Befehl |
    |---|---|---|
-   | Kopf | 0 | `.additem 969000` |
-   | Schultern | 1 | `.additem 969020` |
-   | Brust | 2 | `.additem 969040` |
-   | Gürtel | 3 | `.additem 969060` |
-   | Beine | 4 | `.additem 969080` |
-   | Füße | 5 | `.additem 969100` |
-   | Handgelenke | 6 | `.additem 969120` |
-   | Hände | 7 | `.additem 969140` |
-   | Rücken | 8 | `.additem 969160` |
-   | Stangenwaffe | 17 | `.additem 969340` |
+   | Kopf | 0 | `.additem 981000` |
+   | Schultern | 1 | `.additem 981020` |
+   | Brust | 2 | `.additem 981040` |
+   | Gürtel | 3 | `.additem 981060` |
+   | Beine | 4 | `.additem 981080` |
+   | Füße | 5 | `.additem 981100` |
+   | Handgelenke | 6 | `.additem 981120` |
+   | Hände | 7 | `.additem 981140` |
+   | Rücken | 8 | `.additem 981160` |
+   | Stangenwaffe | 17 | `.additem 981340` |
 
    Das ist jeweils Stufe 1. Das Item springt sofort auf die Stufe, die zum Level des Charakters passt.
 4. Anlegen, verzaubern, `.levelup 5`: Neue Werte, Verzauberung noch da, Aussehen richtig?

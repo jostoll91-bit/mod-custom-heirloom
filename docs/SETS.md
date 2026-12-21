@@ -8,21 +8,25 @@ Nachschlagewerk zu `tools/sets.yaml`. Eine Schritt-für-Schritt-Anleitung steht 
    Inventaren der Spieler. Eine geänderte Nummer macht aus einem Helm womöglich einen Gürtel eines anderen Sets.
 2. **Freigegebene Sets, Slots und Waffenarten nie löschen, solange Spieler Items davon besitzen.** Der Server löscht Items ohne
    `item_template` beim Login. Auch die Nummer eines nie freigegebenen Sets lieber nicht wiederverwenden.
-3. **`tier_interval`, `min_level`, `max_level` und `item_id_start` nach der ersten Freigabe nicht mehr ändern.** Sie
-   verschieben die IDs aller Stufen. Dasselbe gilt für `start_level` einer Klasse: Ein höherer Wert entfernt Stufen.
-4. **Waffenart, `inventory_type` und `delay` einer freigegebenen Waffe nicht ändern.** Eine angelegte Waffe würde sonst in der
-   Hand zu einer anderen Art.
+3. **Stufen (`global.tiers`):** Das Level einer Stufe darf sich ändern, ihre Position in der Liste nicht: Der Index
+   (0 bis 19) ist Teil der Item-ID. Höchstens 20 Einträge, streng aufsteigend. Bis zum Umzug auf den echten Server
+   dürfen Stufen hinten angehängt werden. **Danach ändern sich IDs nie mehr**: keine Stufe entfernen oder einfügen,
+   nur Level anpassen. `item_id_start` nie ändern, `start_level` einer Klasse nie erhöhen (entfernt Stufen).
+   Vorhandene Items wandelt der Server beim nächsten Login oder Levelaufstieg in die passende Stufe um.
+4. **Waffenart und `inventory_type` einer freigegebenen Waffe nicht ändern.** Eine angelegte Waffe würde sonst in der
+   Hand zu einer anderen Art. Das Tempo (`delay`) darf sich ändern: Die Umwandlung angelegter Waffen rechnet die Werte
+   über `_ApplyItemMods` ab und wieder an, also auch das Tempo.
 5. Frei änderbar sind Namen, `weights`, `looks`, `budget`, `theme`, `items` und `candidates`.
 6. Einrückung mit Leerzeichen, nie mit Tabulatoren.
 
-Die Tests prüfen Regel 1 bis 3 gegen den freigegebenen Stand (`test_released_ids_stay`).
+Die Tests prüfen Regel 1 bis 3 gegen den freigegebenen Stand (`test_released_ids_stay`: jede freigegebene ID bleibt mit
+demselben Set und Slot) und die Stufenliste (`test_tier_list`).
 
 ## global
 
 | Feld | Bedeutung |
 |---|---|
-| `tier_interval` | Abstand der Stufen in Leveln |
-| `min_level`, `max_level` | erste und letzte Stufe |
+| `tiers` | Level der Stufen, höchstens 20, streng aufsteigend, 1 bis 80. Der letzte Eintrag ist die Höchststufe |
 | `item_id_start` | Anfang des ID-Bereichs |
 | `quality` | 7 = Erbstück. Nicht nur Optik: Damit können Krieger, Paladine, Jäger und Schamanen die Rüstung ab 40 ohne Rüstungsfertigkeit tragen |
 | `account_bound` | `true` = an den Account gebunden |
@@ -48,12 +52,12 @@ Die Tests prüfen Regel 1 bis 3 gegen den freigegebenen Stand (`test_released_id
 
 | Feld | Bedeutung |
 |---|---|
-| `index` | feste Nummer, 0 bis 49, gemeinsam mit `weapon_types` |
+| `index` | feste Nummer, 0 bis 49, gemeinsam mit `weapon_types` und `jewelry_slots` |
 | `inventory_type` | WoW-Nummer des Ausrüstungsplatzes |
 | `slot_factor` | Größe des Slots beim Verteilen der Sekundärwerte |
 
-Der Generator unterstützt die 9 vorhandenen Rüstungsslots. Schmuck, Ringe und Halsketten gehen nicht durch einen neuen
-Eintrag allein, dafür fehlen Referenz, Namen und Optik-Suche im Code.
+Der Generator unterstützt die 9 vorhandenen Rüstungsslots. Hals und Ringe stehen unter `jewelry_slots` und gehören zu
+den Kategorien, nicht zu den Sets.
 
 ## classes
 
@@ -79,7 +83,7 @@ Eintrag allein, dafür fehlen Referenz, Namen und Optik-Suche im Code.
 
 | Feld | Bedeutung |
 |---|---|
-| `id_index` | feste Nummer des Sets, 0 bis 49. Vergeben sind 0 bis 18, die nächste freie ist 19 |
+| `id_index` | feste Nummer des Sets, 0 bis 49, gemeinsam mit `categories`. Vergeben sind 0 bis 24, reserviert 25 bis 30, die nächste freie ist 31 |
 | `class` | Name aus `classes` |
 | `name_en`, `name_de` | Zusatz hinter dem Slot-Namen: „Helm des Schlachtrufs“ |
 | `weights` | Verteilung der Werte im ganzen Set. Nur das Verhältnis zählt, die Summe muss nicht 100 sein |
@@ -112,10 +116,10 @@ Optiken mit Allianz- oder Horde-Texturen lehnen die Tests ab (`test_looks_exist_
 
 | Feld | Bedeutung |
 |---|---|
-| `index` | feste Nummer, gemeinsam mit `slots` (vergeben: 0 bis 22) |
+| `index` | feste Nummer, gemeinsam mit `slots` und `jewelry_slots` (vergeben: 0 bis 25, reserviert 26 und 27) |
 | `class`, `subclass`, `inventory_type`, `sheath` | WoW-Nummern für Art, Platz und Trageposition |
 | `reference` | ID des Original-Erbstücks für Schaden, Tempo und Budget. Fehlt bei Schild und Nebenhand |
-| `delay` | anderes Tempo in ms als beim Original |
+| `delay` | anderes Tempo in ms als beim Original. `set_weapons.<Set>.delay` geht vor |
 | `dps`, `damage_type`, `ammo_type`, `ranged_mod` | Sonderfälle für Zauberstab und Bogen |
 | `model` | Anfang des Modellnamens, filtert artfremde Optiken |
 | `name_en`, `name_de` | Name der Waffe vor dem Set-Zusatz |
@@ -131,12 +135,44 @@ Zauberwerte sind sie ungeeignet.
 | `theme` | englische Wortanfänge, die bei den Optik-Vorschlägen bevorzugt werden |
 | `items` | gewählte Optik: `{ <from>: { <Waffenart>: <ID des Original-Items> } }`. Ohne Auswahl gilt der erste Vorschlag. Die Trageposition der Vorlage darf abweichen, das Item behält die seiner Waffenart |
 | `candidates` | eigene Vorschlagsliste statt der automatischen, gleicher Aufbau mit Listen von IDs |
+| `delay` | Tempo in ms je Waffenart nur für dieses Set: `{ sword_1h: 2600 }`. Nur für Waffen mit `reference`. Die DPS bleibt auf Original-Niveau, der Schaden je Treffer folgt aus dem Tempo |
 
 `<from>` muss ein `from` aus den `looks` des Sets sein. Sets ohne Waffen dürfen hier fehlen.
 
+## jewelry_slots, categories, reserved
+
+Hals und Ringe gibt es nicht je Set, sondern je Kategorie (z. B. `str_dps` für Krieger-DPS, Vergelter und
+Todesritter-DPS). Jede Kategorie hat einen Hals und zwei verschiedene Ringe. Ein Charakter darf jede Kategorie tragen, zu
+deren Sets seine Klasse gehört; Feral-Druiden gehören zu `agi_dps` und `agi_tank`.
+
+| Feld (`jewelry_slots`) | Bedeutung |
+|---|---|
+| `index` | feste Nummer, wie bei `slots` |
+| `inventory_type` | 2 = Hals, 11 = Ring |
+| `unique` | einzigartig anlegbar. Die zwei Ringe sind verschiedene Items, also gleichzeitig tragbar |
+| `name_en`, `name_de` | Name vor dem Kategorie-Zusatz |
+
+| Feld (`categories`) | Bedeutung |
+|---|---|
+| `id_index` | feste Nummer, gemeinsam mit den Sets, nie ändern |
+| `sets` | Sets, deren Klassen die Kategorie tragen. `AllowableClass` ist das Oder ihrer Klassenmasken |
+| `name_en`, `name_de` | Zusatz hinter dem Slot-Namen: „Signet of the Vanguard“ |
+| `chest` | Original-Erbstück-Brust (`armor`, `stat`), deren Budget-Kurve gilt |
+| `weights` | Verteilung der Werte über Hals und beide Ringe |
+| `stats` | Sekundärwerte je Slot (`neck`, `ring_a`, `ring_b`), höchstens 3. Ausdauer und Primärwert kommen immer dazu |
+| `looks` | Item, dessen Icon das Teil auf allen Stufen bekommt, je Slot |
+
+**Kalibrierung:** Budget = Original-Erbstück-Brust x Verhältnis Hals bzw. Ring zu Brust bei blauen (sonst grünen) Items,
+Median über alle Stufen, `power_factor` wie bei der Rüstung. Kein Sprung zwischen zwei Stufen darf größer sein als der
+Sprung der Original-Brust zwischen denselben Stufen. Hält der Median das nicht ein, nimmt der Generator das Verhältnis
+je Stufe; hält auch das nicht, bricht er ab (Test `test_jewelry_follows_original_chest`). Keine Rüstung, Itemlevel wie
+blaue Brustteile.
+
+`reserved` hält `id_index` und `index` für spätere Phasen frei (Schmuckstücke), der Generator vergibt sie nicht.
+
 ## slot_names_en, slot_names_de
 
-Slot-Namen je Rüstungsklasse.
+Slot-Namen je Rüstungsklasse. Hals und Ringe haben ihre Namen in `jewelry_slots`.
 
 ## Nach jeder Änderung
 

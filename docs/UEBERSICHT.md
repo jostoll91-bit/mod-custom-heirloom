@@ -1,6 +1,7 @@
 # Übersicht aller Sets
 
-Insgesamt **3254 Items**: 2709 Rüstungsteile und 545 Waffen, Schilde und Nebenhände in 19 Sets.
+Insgesamt **4229 Items** auf 20 Stufen: 3222 Rüstungsteile und 647 Waffen, Schilde und Nebenhände in 19 Sets, dazu
+360 Halsketten und Ringe in 6 Kategorien ([unten](#hals-und-ringe)).
 
 Die Zahl in Klammern ist die ID des Originals, von dem die Optik stammt. Vorschläge: [looks-vorschlag.md](looks-vorschlag.md).
 
@@ -14,7 +15,7 @@ sie gibt, sonst farblich passende. Umhänge gehören zu keinem Set und sind imme
 |---|---|---|---|
 | 1–19 | Raider's | Kopf: [Banded Helm](https://www.wowhead.com/wotlk/item=10408) (10408) | Einhandschwert: [Monster - Sword, Red Long](https://www.wowhead.com/wotlk/item=10825) (10825)<br>Schild: [Standard Issue Shield](https://www.wowhead.com/wotlk/item=4263) (4263) |
 | 20–39 | Chain of the Scarlet Crusade (163) | Kopf: [Raging Berserker's Helm](https://www.wowhead.com/wotlk/item=7719) (7719), Schultern: [Battleforge Shoulderguards](https://www.wowhead.com/wotlk/item=6597) (6597), Umhang: [Brilliant Red Cloak](https://www.wowhead.com/wotlk/item=12253) (12253) | Einhandschwert: [Monster - Sword, Red Long](https://www.wowhead.com/wotlk/item=10825) (10825)<br>Schild: [Aegis of the Scarlet Commander](https://www.wowhead.com/wotlk/item=7726) (7726) |
-| 40–59 | Battlegear of Valor (189) | Umhang: [Redoubt Cloak](https://www.wowhead.com/wotlk/item=18495) (18495) | Einhandschwert: [Protector's Sword](https://www.wowhead.com/wotlk/item=19555) (19555)<br>Schild: [Aegis of Stormwind](https://www.wowhead.com/wotlk/item=1203) (1203) |
+| 40–59 | Battlegear of Valor (189) | Umhang: [Redoubt Cloak](https://www.wowhead.com/wotlk/item=18495) (18495) | Einhandschwert: [Protector's Sword](https://www.wowhead.com/wotlk/item=19555) (19555)<br>Schild: [Stoneshell Guard](https://www.wowhead.com/wotlk/item=11631) (11631) |
 | 60–69 | Battlegear of Wrath (218) | Umhang: [Cloak of the Brood Lord](https://www.wowhead.com/wotlk/item=19378) (19378) | Einhandschwert: [Quel'Serrar](https://www.wowhead.com/wotlk/item=18348) (18348)<br>Schild: [Elementium Reinforced Bulwark](https://www.wowhead.com/wotlk/item=19349) (19349) |
 | 70–80 | Onslaught Armor (673) | Umhang: [Cloak of the Illidari Council](https://www.wowhead.com/wotlk/item=32331) (32331) | Einhandschwert: [King's Defender](https://www.wowhead.com/wotlk/item=28749) (28749)<br>Schild: [Bulwark of Azzinoth](https://www.wowhead.com/wotlk/item=32375) (32375) |
 
@@ -34,7 +35,7 @@ sie gibt, sonst farblich passende. Umhänge gehören zu keinem Set und sind imme
 |---|---|---|---|
 | 1–19 | Defender (Einzelteile) | Kopf: [Frostreaver Crown](https://www.wowhead.com/wotlk/item=13127) (13127) | Streitkolben: [Diamond Hammer](https://www.wowhead.com/wotlk/item=2194) (2194)<br>Schild: [Gold-plated Buckler](https://www.wowhead.com/wotlk/item=5443) (5443) |
 | 20–39 | Knight's (Einzelteile) | – | Streitkolben: [Hand of Righteousness](https://www.wowhead.com/wotlk/item=7721) (7721)<br>Schild: [Resplendent Guardian](https://www.wowhead.com/wotlk/item=7787) (7787) |
-| 40–59 | Lightforge Armor (188) | Umhang: [Archivist Cape](https://www.wowhead.com/wotlk/item=13386) (13386) | Streitkolben: [Ironfoe](https://www.wowhead.com/wotlk/item=11684) (11684)<br>Schild: [Draconian Deflector](https://www.wowhead.com/wotlk/item=12602) (12602) |
+| 40–59 | Lightforge Armor (188) | Umhang: [Archivist Cape](https://www.wowhead.com/wotlk/item=13386) (13386) | Streitkolben: [Ironfoe](https://www.wowhead.com/wotlk/item=11684) (11684)<br>Schild: [Impenetrable Wall](https://www.wowhead.com/wotlk/item=15667) (15667) |
 | 60–69 | Judgement Armor (217) | Umhang: [Cape of Eternal Justice](https://www.wowhead.com/wotlk/item=21397) (21397) | Streitkolben: [Spineshatter](https://www.wowhead.com/wotlk/item=19335) (19335)<br>Schild: [Red Dragonscale Protector](https://www.wowhead.com/wotlk/item=19348) (19348) |
 | 70–80 | Justicar Armor (625) | Gürtel: [Girdle of Truth](https://www.wowhead.com/wotlk/item=28733) (28733), Füße: [Boots of Valiance](https://www.wowhead.com/wotlk/item=28569) (28569), Handgelenke: [Bracers of Justice](https://www.wowhead.com/wotlk/item=28512) (28512), Umhang: [Cloak of Eternity](https://www.wowhead.com/wotlk/item=24253) (24253) | Streitkolben: [Light's Justice](https://www.wowhead.com/wotlk/item=28771) (28771)<br>Schild: [Aldori Legacy Defender](https://www.wowhead.com/wotlk/item=28825) (28825) |
 
@@ -52,7 +53,7 @@ sie gibt, sonst farblich passende. Umhänge gehören zu keinem Set und sind imme
 
 | Stufen | Rüstung | Ergänzte Teile | Waffen |
 |---|---|---|---|
-| 1–19 | Burnished (Einzelteile) | Kopf: [Glimmering Mail Coif](https://www.wowhead.com/wotlk/item=6389) (6389) | Szepter: [Baron's Scepter](https://www.wowhead.com/wotlk/item=6323) (6323)<br>Schild: [Commander's Crest](https://www.wowhead.com/wotlk/item=6320) (6320) |
+| 1–19 | Burnished (Einzelteile) | Kopf: [Glimmering Mail Coif](https://www.wowhead.com/wotlk/item=6389) (6389) | Szepter: [Baron's Scepter](https://www.wowhead.com/wotlk/item=6323) (6323)<br>Schild: [Shield of the Faith](https://www.wowhead.com/wotlk/item=1547) (1547) |
 | 20–39 | Golden Scale (Einzelteile) | Gürtel: [Glimmering Mail Girdle](https://www.wowhead.com/wotlk/item=4712) (4712), Umhang: [Glimmering Cloak](https://www.wowhead.com/wotlk/item=4711) (4711) | Szepter: [Heaven's Light](https://www.wowhead.com/wotlk/item=13026) (13026)<br>Schild: [Vigilant Buckler](https://www.wowhead.com/wotlk/item=4975) (4975) |
 | 40–59 | Freethinker's Armor (475) | Kopf: [Templar Crown](https://www.wowhead.com/wotlk/item=10168) (10168), Schultern: [Dawnbringer Shoulders](https://www.wowhead.com/wotlk/item=12625) (12625), Beine: [Peacekeeper Leggings](https://www.wowhead.com/wotlk/item=20266) (20266), Füße: [Peacekeeper Boots](https://www.wowhead.com/wotlk/item=20265) (20265), Hände: [Peacekeeper Gauntlets](https://www.wowhead.com/wotlk/item=20264) (20264), Umhang: [Cloak of Warding](https://www.wowhead.com/wotlk/item=18413) (18413) | Szepter: [Zulian Scepter of Rites](https://www.wowhead.com/wotlk/item=22713) (22713)<br>Schild: [Zulian Defender](https://www.wowhead.com/wotlk/item=19915) (19915) |
 | 60–69 | Lawbringer Armor (208) | Umhang: [Drape of Benediction](https://www.wowhead.com/wotlk/item=18208) (18208) | Szepter: [Aurastone Hammer](https://www.wowhead.com/wotlk/item=17105) (17105)<br>Schild: [Malistar's Defender](https://www.wowhead.com/wotlk/item=17106) (17106) |
@@ -263,13 +264,17 @@ Jeweils unser Item / Original-Erbstück. Kleine Abweichungen entstehen nur, weil
 \* abgeleitet: Für diese Waffenart gibt es kein Original-Erbstück, Vergleichswert ist die nächstverwandte Art.
 Beim Zauberstab ist es die Zauberstab-Spalte der Original-Skalierung. Schilde und Nebenhände haben keine DPS.
 
+Eigenes Tempo (`set_weapons.<Set>.delay`), DPS wie das Original: Schurke Einhandschwert 2,6 und Dolch 1,4,
+Krieger-DPS und Verstärker Einhandaxt 2,6, Todesritter-DPS Einhandschwert 2,6. Alle übrigen haben das Tempo ihres
+Originals.
+
 ### Krieger
 
 | Waffe | Set | Original-Erbstück | Stufe 20 | Stufe 40 | Stufe 60 | Stufe 70 | Stufe 80 |
 |---|---|---|---|---|---|---|---|
 | Einhandschwert | warrior_tank | Venerable Dal'Rend's Sacred Charge (42945) | 15.9 / 16 | 30.0 / 30 | 53.0 / 53 | 95.0 / 95 | 120.0 / 120 |
 | Zweihandschwert | warrior_dps | Reforged Truesilver Champion (44092) | 21.0 / 21 | 38.9 / 39 | 68.1 / 68 | 124.0 / 124 | 156.0 / 156 |
-| Einhandaxt | warrior_dps | Venerable Dal'Rend's Sacred Charge (42945)* | 15.9 / 16 | 30.0 / 30 | 53.0 / 53 | 95.0 / 95 | 120.0 / 120 |
+| Einhandaxt | warrior_dps | Venerable Dal'Rend's Sacred Charge (42945)* | 16.0 / 16 | 30.0 / 30 | 52.9 / 53 | 95.0 / 95 | 120.0 / 120 |
 
 ### Paladin
 
@@ -285,7 +290,7 @@ Beim Zauberstab ist es die Zauberstab-Spalte der Original-Skalierung. Schilde un
 |---|---|---|---|---|---|---|---|
 | Zweihandschwert | deathknight_tank | Reforged Truesilver Champion (44092) | – | – | 68.1 / 68 | 124.0 / 124 | 156.0 / 156 |
 | Zweihandaxt | deathknight_dps | Bloodied Arcanite Reaper (42943) | – | – | 68.0 / 68 | 123.9 / 124 | 155.9 / 156 |
-| Einhandschwert | deathknight_dps | Venerable Dal'Rend's Sacred Charge (42945) | – | – | 53.0 / 53 | 95.0 / 95 | 120.0 / 120 |
+| Einhandschwert | deathknight_dps | Venerable Dal'Rend's Sacred Charge (42945) | – | – | 52.9 / 53 | 95.0 / 95 | 120.0 / 120 |
 
 ### Jäger
 
@@ -298,15 +303,15 @@ Beim Zauberstab ist es die Zauberstab-Spalte der Original-Skalierung. Schilde un
 
 | Waffe | Set | Original-Erbstück | Stufe 20 | Stufe 40 | Stufe 60 | Stufe 70 | Stufe 80 |
 |---|---|---|---|---|---|---|---|
-| Einhandaxt | shaman_enhancement | Venerable Dal'Rend's Sacred Charge (42945)* | 15.9 / 16 | 30.0 / 30 | 53.0 / 53 | 95.0 / 95 | 120.0 / 120 |
+| Einhandaxt | shaman_enhancement | Venerable Dal'Rend's Sacred Charge (42945)* | 16.0 / 16 | 30.0 / 30 | 52.9 / 53 | 95.0 / 95 | 120.0 / 120 |
 | Szepter | shaman_elemental, shaman_restoration | Devout Aurastone Hammer (42948) | 15.9 / 16 | 30.0 / 30 | 47.0 / 47 | 72.0 / 72 | 86.1 / 86 |
 
 ### Schurke
 
 | Waffe | Set | Original-Erbstück | Stufe 20 | Stufe 40 | Stufe 60 | Stufe 70 | Stufe 80 |
 |---|---|---|---|---|---|---|---|
-| Dolch | rogue | Balanced Heartseeker (42944) | 15.9 / 16 | 30.0 / 30 | 52.9 / 53 | 95.0 / 95 | 120.0 / 120 |
-| Einhandschwert | rogue | Venerable Dal'Rend's Sacred Charge (42945) | 15.9 / 16 | 30.0 / 30 | 53.0 / 53 | 95.0 / 95 | 120.0 / 120 |
+| Dolch | rogue | Balanced Heartseeker (42944) | 16.1 / 16 | 30.0 / 30 | 52.9 / 53 | 95.0 / 95 | 120.0 / 120 |
+| Einhandschwert | rogue | Venerable Dal'Rend's Sacred Charge (42945) | 16.0 / 16 | 30.0 / 30 | 52.9 / 53 | 95.0 / 95 | 120.0 / 120 |
 
 ### Druide
 
@@ -337,3 +342,16 @@ Beim Zauberstab ist es die Zauberstab-Spalte der Original-Skalierung. Schilde un
 |---|---|---|---|---|---|---|---|
 | Stab | warlock | Dignified Headmaster's Charge (42947) | 21.0 / 21 | 39.0 / 39 | 62.1 / 62 | 94.0 / 94 | 112.1 / 112 |
 | Zauberstab | warlock | Charmed Ancient Bone Bow (42946)* | 24.7 / 25 | 41.9 / 42 | 91.1 / 91 | 175.0 / 175 | 220.0 / 220 |
+
+## Hals und Ringe
+
+Ein Icon je Teil auf allen Stufen, die Zahl ist die ID des Originals. Werte im Generator-Bericht.
+
+| Kategorie | Hals | Ring A | Ring B |
+|---|---|---|---|
+| str_dps | [Might of the Leviathan](https://www.wowhead.com/wotlk/item=45285) (45285) | [Might of Blight](https://www.wowhead.com/wotlk/item=50414) (50414) | [Strength of the Automaton](https://www.wowhead.com/wotlk/item=45106) (45106) |
+| agi_dps | [Saberclaw Talisman](https://www.wowhead.com/wotlk/item=28674) (28674) | [Gondria's Spectral Claw](https://www.wowhead.com/wotlk/item=46324) (46324) | [Ravenclaw Band](https://www.wowhead.com/wotlk/item=27925) (27925) |
+| caster_dps | [Necklace of Arcane Spheres](https://www.wowhead.com/wotlk/item=37861) (37861) | [Arcane Focal Signet](https://www.wowhead.com/wotlk/item=35589) (35589) | [Ring of the Shadow Deeps](https://www.wowhead.com/wotlk/item=27761) (27761) |
+| healer | [Amulet of Dazzling Light](https://www.wowhead.com/wotlk/item=37141) (37141) | [Signet of Hopeful Light](https://www.wowhead.com/wotlk/item=44283) (44283) | [Holy Healing Band](https://www.wowhead.com/wotlk/item=25713) (25713) |
+| str_tank | [Ahn'kahar Onyx Neckguard](https://www.wowhead.com/wotlk/item=50647) (50647) | [Signet of the Last Defender](https://www.wowhead.com/wotlk/item=33499) (33499) | [Titanium Earthguard Ring](https://www.wowhead.com/wotlk/item=42643) (42643) |
+| agi_tank | [Loque'Nahak's Severed Fang](https://www.wowhead.com/wotlk/item=44688) (44688) | [Thrice Fanged Signet](https://www.wowhead.com/wotlk/item=51024) (51024) | [Band of the Eternal Defender](https://www.wowhead.com/wotlk/item=29297) (29297) |
