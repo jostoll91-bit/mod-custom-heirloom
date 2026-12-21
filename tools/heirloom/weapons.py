@@ -144,8 +144,9 @@ def dps_of(item):
     return (item["dmg_min"] + item["dmg_max"]) / 2 / (item["delay"] / 1000)
 
 
-def build_weapons(config, set_name, calibrator, originals, looks, tiers, chest_kind):
-    """chest_kind is the armor class at the maximum level and the main stat type of the fitting original heirlooms."""
+def build_weapons(config, set_name, calibrator, originals, looks, tiers, chest_kind, item_levels):
+    """chest_kind is the armor class at the maximum level and the main stat type of the fitting original heirlooms.
+    item_levels maps a tier to the item level point shared by all items, see Calibrator.item_level_curve."""
     settings, budget = config["global"], config["budget"]
     definition, weapons = config["sets"][set_name], config["set_weapons"][set_name]
     player_class = config["classes"][definition["class"]]
@@ -161,7 +162,7 @@ def build_weapons(config, set_name, calibrator, originals, looks, tiers, chest_k
         kind = config["weapon_types"][weapon]
         shield = is_shield(kind)
         subclasses = dict.fromkeys(tiers, kind["subclass"])
-        curves = {"item_level": dict(zip(tiers, calibrator.curve("item_level", weapon, subclasses)))}
+        curves = {"item_level": item_levels}
         original = originals.weapon(kind["reference"]) if "reference" in kind else None
         if original:
             delay = weapons.get("delay", {}).get(weapon, kind.get("delay", original.delay))

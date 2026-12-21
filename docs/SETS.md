@@ -165,8 +165,8 @@ deren Sets seine Klasse gehört; Feral-Druiden gehören zu `agi_dps` und `agi_ta
 **Kalibrierung:** Budget = Original-Erbstück-Brust x Verhältnis Hals bzw. Ring zu Brust bei blauen (sonst grünen) Items,
 Median über alle Stufen, `power_factor` wie bei der Rüstung. Kein Sprung zwischen zwei Stufen darf größer sein als der
 Sprung der Original-Brust zwischen denselben Stufen. Hält der Median das nicht ein, nimmt der Generator das Verhältnis
-je Stufe; hält auch das nicht, bricht er ab (Test `test_jewelry_follows_original_chest`). Keine Rüstung, Itemlevel wie
-blaue Brustteile.
+je Stufe; hält auch das nicht, bricht er ab (Test `test_jewelry_follows_original_chest`). Keine Rüstung, Itemlevel wie alle
+Items derselben Stufe (siehe [ARCHITECTURE](ARCHITECTURE.md#kalibrierung)).
 
 `reserved` hält `id_index` und `index` für spätere Phasen frei (Schmuckstücke), der Generator vergibt sie nicht.
 

@@ -11,6 +11,7 @@
 | `.heirloom check` | OK (7 von 7) |
 | `.heirloom selftest` | OK (8 von 8), Modulstand `917f84e` |
 | `.levelup` mit angelegtem Erbstück | OK |
+| Test im Spiel Phase A (Stufen, Tempo, Hals, Ringe, Schilde) | OK, 2026-12-21, Modulstand `9bedc77` |
 
 Nach jedem Update diese Tabelle anpassen. Commit ermitteln: `git -C /root/azerothcore-wotlk rev-parse HEAD`
 

@@ -164,6 +164,17 @@ class GeneratorTest(unittest.TestCase):
         sword = next(item for item in self.weapons["warrior_tank"][0] if item["slot"] == "sword_1h")
         self.assertEqual(sword["delay"], sword["original"].delay)
 
+    def test_same_tier_same_item_level(self):
+        """One item level per tier over all slots and sets: armor, weapons, shields, off-hands, neck and rings."""
+        levels = {}
+        for item in all_items(self.sets, self.weapons, self.jewelry):
+            levels.setdefault(item["tier"], set()).add(item["item_level"])
+        self.assertEqual({tier: len(found) for tier, found in levels.items() if len(found) > 1}, {}, levels)
+        curve = {tier: min(found) for tier, found in levels.items()}
+        rising = [curve[tier] for tier in sorted(curve)]
+        self.assertEqual(rising, sorted(rising))
+        self.assertEqual((curve[60], curve[80]), (65, 200))
+
     def test_jewelry_class_masks(self):
         masks = {name: 0 for name in self.config["categories"]}
         for name, category in self.config["categories"].items():

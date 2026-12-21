@@ -2,6 +2,17 @@
 
 Neueste zuerst. Jeder Eintrag nennt, ob ein Neubau, ein neuer Client-Patch oder nur ein Neustart nötig ist.
 
+## 2026-12-21: Einheitliches Itemlevel
+
+Nötig: nur Neustart, danach `Cache` löschen, damit der Tooltip das neue Itemlevel zeigt. Kein Neubau, kein neuer Patch.
+
+- Alle Items derselben Stufe haben dasselbe Itemlevel, über alle Sets und Slots (Rüstung, Waffen, Schilde, Nebenhände,
+  Hals, Ringe). Kurve: blaue Brustteile aller Rüstungsklassen, 8, 11, 15, 20, 24, 30, 36, 40, 45, 51, 55, 61, 65, 97,
+  109, 115, 167, 179, 187, 200. Vorher lagen Hals und Ringe der Beweglichkeits-Kategorien auf Stufe 80 bei 194,
+  Szepter und Zauberstäbe auf Stufe 60 bei 90.
+- Werte, Rüstung, Schaden und IDs unverändert (2182 Zeilen geändert, nur `ItemLevel`).
+- Neuer Test `test_same_tier_same_item_level`.
+
 ## 2026-12-21: 20 Stufen, Waffentempo, Hals und Ringe (Phase A)
 
 Nötig: Neustart und **neuer Client-Patch**, danach `Cache` löschen. Kein Neubau, der C++-Code ist unverändert.

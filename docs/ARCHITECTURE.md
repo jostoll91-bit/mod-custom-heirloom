@@ -92,6 +92,10 @@ gleich stark sind und nicht stärker.
 - Höchstens 5 Werte je Item. Das ganze Set zusammen trifft die Gewichte aus der YAML.
 - **Kein Wert sinkt** von einer Stufe zur nächsten, auch wenn das Budget dafür leicht überzogen wird. Der Generator
   bricht sonst ab.
+- **Itemlevel:** eine Kurve für alle Items aller Sets und Slots (`Calibrator.item_level_curve`): Median blauer
+  Brustteile über alle Rüstungsklassen, auf den untersten Stufen grüne, nie fallend. Stufe 60 hat 65, Stufe 80 hat 200.
+  Das Itemlevel steht nur in `item_template` (nicht in `Item.dbc`) und ändert weder Werte noch Schaden. Test
+  `test_same_tier_same_item_level`.
 
 Die Einzelheiten zu Schild, abgeleiteten Waffen und Messwerten stehen in [PLAN.md](PLAN.md).
 

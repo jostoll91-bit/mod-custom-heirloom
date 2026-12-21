@@ -35,7 +35,8 @@ global:
 #             Verhältnis der Slots, gemessen an blauen und grünen Items.
 #  blue     = Median vergleichbarer blauer Items (Quality 3) mit RequiredLevel = Stufe ± 2,
 #             gleichem Slot und gleicher Rüstungsklasse.
-#  Das Itemlevel folgt immer den blauen Items, weil Original-Erbstücke Itemlevel 1 haben.
+#  Itemlevel: eine Kurve für alle Items (Rüstung, Waffen, Schilde, Hals, Ringe), Median blauer Brustteile aller
+#  Rüstungsklassen (unten grüne). Original-Erbstücke haben Itemlevel 1. Werte und Budget hängen nicht daran.
 # ---------------------------------------------------------------------
 budget:
   reference: heirloom         # heirloom | blue

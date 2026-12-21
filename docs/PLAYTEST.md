@@ -56,9 +56,21 @@ Je Kategorie ein Hals und zwei verschiedene Ringe. `.heirloom give` ohne Namen z
 | Stärke, Tank | `.heirloom give str_tank` | Krieger-, Paladin-, Todesritter-Tank |
 | Beweglichkeit, Tank | `.heirloom give agi_tank` | Feral (Bär) |
 
-- [ ] Beide Ringe lassen sich gleichzeitig anlegen, ein zweiter gleicher Ring nicht („einzigartig“)
-- [ ] Feral-Druide: beide Kategorien (`agi_dps`, `agi_tank`) erhältlich
-- [ ] Levelaufstieg mit angelegtem Hals und Ringen: neue Werte ohne Relog
+- [x] Beide Ringe lassen sich gleichzeitig anlegen, ein zweiter gleicher Ring nicht („einzigartig“)
+- [x] Feral-Druide: beide Kategorien (`agi_dps`, `agi_tank`) erhältlich
+- [x] Levelaufstieg mit angelegtem Hals und Ringen: neue Werte ohne Relog
+
+## Ergebnisse
+
+**Phase A, 2026-12-21 (Klon, Modulstand `9bedc77`):** in Ordnung.
+
+- Feral-Druide bekommt beide Kategorien (`agi_dps`, `agi_tank`).
+- Beide Ringe gleichzeitig tragbar.
+- Tempo des Schurken stimmt (Schwert 2,6, Dolch 1,4).
+- Stufenwechsel ab 60 (64, 67, 70, 73, 76, 78, 80) funktioniert.
+- Neue Schilde (warrior_tank 40–59, paladin_tank 40–59, paladin_heal 1–19) passen.
+- Auffällig: Hals und Ringe hatten auf Stufe 80 nur Itemlevel 194 (Rüstung teils 200). Behoben durch eine einheitliche
+  Itemlevel-Kurve für alle Items, siehe [CHANGELOG](../CHANGELOG.md).
 
 ## Durch die Optik-Abschnitte schalten
 

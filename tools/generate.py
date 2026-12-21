@@ -122,7 +122,7 @@ def original_kind(config, name):
     return kind, STAT_TYPE[fixed_stats(definition["weights"])[1]]
 
 
-def build_set(config, name, calibrator, references, look_items, tiers):
+def build_set(config, name, calibrator, references, look_items, tiers, item_levels):
     settings, budget = config["global"], config["budget"]
     definition = config["sets"][name]
     player_class = config["classes"][definition["class"]]
@@ -149,15 +149,16 @@ def build_set(config, name, calibrator, references, look_items, tiers):
     for slot in config["slots"]:
         classes[slot] = {tier: "cloth" if slot == "back" else armor_class[tier] for tier in tiers}
         subclasses = {tier: ARMOR_SUBCLASS[kind] for tier, kind in classes[slot].items()}
-        for field in ("budget", "armor", "item_level"):
-            # Original heirlooms all have item level 1, so the item level always follows the blue items
-            if budget["reference"] == "blue" or field == "item_level":
+        for field in ("budget", "armor"):
+            if budget["reference"] == "blue":
                 points = calibrator.curve(field, slot, subclasses)
             else:
                 kind = "cloth" if slot == "back" and field == "armor" else set_kind
                 points = calibrator.heirloom_curve(field, slot, kind, main_stat)
             for tier, point in zip(tiers, points):
                 curves[field, slot, tier] = point
+        for tier in tiers:
+            curves["item_level", slot, tier] = item_levels[tier]
 
     budgets = {(slot, tier): curves["budget", slot, tier].value * factor for slot in config["slots"] for tier in tiers}
     secondaries = assign_secondaries(config["slots"], definition["weights"], budget["stat_min_level"],
@@ -206,7 +207,7 @@ def load_jewelry_looks(db, config):
     return {int(row["entry"]): (int(row["displayid"]), int(row["InventoryType"])) for row in rows}
 
 
-def build_jewelry(config, name, calibrator, looks, tiers):
+def build_jewelry(config, name, calibrator, looks, tiers, item_levels):
     """Neck and rings of a category. Budget from the original heirloom chest, see Calibrator.jewelry_curve."""
     settings, budget = config["global"], config["budget"]
     category, slots = config["categories"][name], config["jewelry_slots"]
@@ -215,7 +216,6 @@ def build_jewelry(config, name, calibrator, looks, tiers):
     first_id = settings["item_id_start"] + category["id_index"] * IDS_PER_SET
     start = min(config["classes"][config["sets"][member]["class"]]["start_level"] for member in category["sets"])
     active = [tier for tier in tiers if tier >= start]
-    item_levels = calibrator.curve("item_level", "chest", dict.fromkeys(tiers, chest_subclass))
 
     curves = {}
     for slot in slots:
@@ -243,9 +243,9 @@ def build_jewelry(config, name, calibrator, looks, tiers):
                 "display": looks[entry][0], "display_source": entry, "class_mask": category_mask(config, name),
                 "inventory_type": definition["inventory_type"], "quality": settings["quality"],
                 "account_bound": settings["account_bound"],
-                "item_level": max(1, round(item_levels[tiers.index(tier)].value)), "armor": 0,
+                "item_level": max(1, round(item_levels[tier].value)), "armor": 0,
                 "stats": stats[slot, tier], "budget": budgets[slot, tier],
-                "sources": [curves[slot][tier], item_levels[tiers.index(tier)]],
+                "sources": [curves[slot][tier], item_levels[tier]],
             })
     return items, (first_id, first_id + IDS_PER_SET - 1)
 
@@ -522,16 +522,17 @@ def calculate(config, names, arguments, categories=None):
         look_items = load_look_items(db, config)
         originals = OriginalHeirlooms(db, dbc_dir, config["slots"])
         calibrator = Calibrator(references, config, tiers, originals)
+        item_levels = calibrator.item_level_curve()
         weapon_references, looks = load_weapons(db, config, read_models(os.path.join(dbc_dir, "ItemDisplayInfo.dbc")))
         held_calibrator = weapon_calibrator(config, tiers, references, weapon_references, originals)
         sets, weapons, ranges = {}, {}, []
         for name in names:
-            sets[name], id_range = build_set(config, name, calibrator, references, look_items, tiers)
+            sets[name], id_range = build_set(config, name, calibrator, references, look_items, tiers, item_levels)
             check_items(sets[name], max_stats)
             own = {str(item["entry"]): item["name_en"] for item in sets[name]}
             if config["set_weapons"].get(name):
                 weapons[name] = build_weapons(config, name, held_calibrator, originals, looks, tiers,
-                                              original_kind(config, name))
+                                              original_kind(config, name), item_levels)
                 check_items(weapons[name][0], max_stats)
                 own.update((str(item["entry"]), item["name_en"]) for item in weapons[name][0])
             ranges.append(id_range)
@@ -542,7 +543,7 @@ def calculate(config, names, arguments, categories=None):
                                             [*config["slots"], "neck", "ring"])
             looks = load_jewelry_looks(db, config)
         for name in categories:
-            jewelry[name], id_range = build_jewelry(config, name, jewelry_calibrator, looks, tiers)
+            jewelry[name], id_range = build_jewelry(config, name, jewelry_calibrator, looks, tiers, item_levels)
             check_items(jewelry[name], max_stats)
             ranges.append(id_range)
             check_foreign_items(db, id_range, {str(item["entry"]): item["name_en"] for item in jewelry[name]})

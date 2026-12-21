@@ -163,6 +163,11 @@ class Calibrator:
             points.append(point)
         return self._monotonic(points)
 
+    def item_level_curve(self):
+        """Tier -> item level point, the same for every slot and set: blue (low tiers green) chests of all armor
+        classes. Original heirlooms all have item level 1, and the item level changes neither stats nor damage."""
+        return dict(zip(self._tiers, self.curve("item_level", "chest", dict.fromkeys(self._tiers, None))))
+
     def slot_ratio(self, field, slot, anchor, kind):
         """Median of slot/anchor over all tiers where blue or green items exist for both."""
         ratios = []

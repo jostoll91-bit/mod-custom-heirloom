@@ -356,6 +356,15 @@ Stand 2026-12-21: Phase A und B freigegeben, Phase A in Umsetzung. Umsetzung auf
     Alternativen Wall Shield (1202), Tribal Warrior's Shield (4967); paladin_tank 40–59 Impenetrable Wall (15667),
     Alternativen Deflecting Tower (3987), Valorous Shield (8282).
   - Übrige Fraktions-Optiken bleiben (Kresh's Back, Klassik-Waffen im Horde-Stil, Scharlachroter Kreuzzug).
+- **Test im Spiel 2026-12-21:** bestanden, Ergebnis in [PLAYTEST.md](PLAYTEST.md#ergebnisse). Einzige Auffälligkeit:
+  Hals und Ringe auf Stufe 80 nur Itemlevel 194. Daraus folgt der Zwischenschritt "Einheitliches Itemlevel".
+
+## Zwischenschritt: Einheitliches Itemlevel (erledigt)
+
+Stand 2026-12-21: umgesetzt und freigegeben. Alle Items derselben Stufe haben dasselbe Itemlevel, über alle Slots und
+Sets, später auch die Schmuckstücke. Kurve: blaue Brustteile aller Rüstungsklassen (Stufe 60 = 65, Stufe 80 = 200),
+vom Nutzer bestätigt. Nur `item_template.ItemLevel` geändert (2182 Zeilen, 0 entfernt), kein Build, kein neuer Patch.
+Test `test_same_tier_same_item_level`.
 
 ## Phase B: Erbstück-Quartiermeister (nur Plan)
 
