@@ -68,6 +68,11 @@ public:
     // Same for every set item in the inventory, bags and bank.
     void TeachWeaponSkills(Player* player) const;
 
+    // False if another item of the same set and slot is equipped and stays so (it is not the one being replaced).
+    // Holds for rings, trinkets and every other slot. One-handed weapons are exempt: sets without a shield give two of
+    // them on purpose. Tells the player why, unless the inventory is loading.
+    [[nodiscard]] bool CanEquip(Player* player, Item* item, uint8 slot, bool swap, bool loading) const;
+
     // Compares the tier table with item_template and item_dbc, in the database and as loaded. Changes nothing.
     [[nodiscard]] std::vector<CheckResult> Check() const;
 
@@ -106,6 +111,7 @@ private:
         uint32 ClassMask = 0;
         std::string MenuEn;
         std::string MenuDe;
+        uint8 MinLevel = 0;                                 // lowest tier of any slot, e.g. 20 for trinkets
     };
 
     struct Scroll
@@ -169,6 +175,10 @@ private:
     void SellScroll(Player* player, Creature* creature, uint32 item) const;
 
     void ConvertInventoryItem(Player* player, Item* item, uint32 newEntry) const;
+
+    // Part of the self test: an on-use item of the lowest tier on cooldown, moved to the highest tier. Needs no item,
+    // the cooldown is started and cleared directly. Skipped while a cooldown of these spells or their category runs.
+    void TestCooldownTransfer(Player* player, std::vector<CheckResult>& results) const;
 
     void TeachWeaponSkill(Player* player, uint32 entry) const;
 

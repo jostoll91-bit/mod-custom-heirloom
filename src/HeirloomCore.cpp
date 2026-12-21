@@ -22,12 +22,14 @@
 #include "Creature.h"
 #include "DBCStores.h"
 #include "DatabaseEnv.h"
+#include "GameTime.h"
 #include "Item.h"
 #include "Mail.h"
 #include "ObjectAccessor.h"
 #include "ObjectMgr.h"
 #include "Player.h"
 #include "ScriptedGossip.h"
+#include "SpellHistory.h"
 #include "SpellInfo.h"
 #include "SpellMgr.h"
 #include "StringFormat.h"
@@ -286,7 +288,9 @@ void HeirloomCore::ConvertInventoryItem(Player* player, Item* item, uint32 newEn
     if (equipped)
         player->_ApplyItemMods(item, item->GetSlot(), false);
 
+    uint32 const oldEntry = item->GetEntry();
     ChangeEntry(item, newEntry);
+    TransferItemCooldowns(player, oldEntry, newEntry);
 
     if (equipped)
     {
@@ -335,7 +339,9 @@ uint32 HeirloomCore::ConvertMailItems(Player* player, MailItemFunction const& ge
             if (!newEntry)
                 continue;
 
+            uint32 const oldEntry = item->GetEntry();
             ChangeEntry(item, newEntry);
+            TransferItemCooldowns(player, oldEntry, newEntry);
             info.item_template = newEntry;
 
             // Mailed items are outside the inventory save queue and may still carry the sender as owner in memory
@@ -350,6 +356,73 @@ uint32 HeirloomCore::ConvertMailItems(Player* player, MailItemFunction const& ge
         CharacterDatabase.CommitTransaction(trans);
 
     return changed;
+}
+
+void HeirloomCore::TransferItemCooldowns(Player* player, uint32 oldEntry, uint32 newEntry)
+{
+    ItemTemplate const* oldProto = sObjectMgr->GetItemTemplate(oldEntry);
+    ItemTemplate const* newProto = sObjectMgr->GetItemTemplate(newEntry);
+    if (!oldProto || !newProto || oldEntry == newEntry)
+        return;
+
+    SpellHistory* history = player->GetSpellHistory();
+    SpellHistory::Clock::time_point const now = GameTime::GetSystemTime();
+    for (uint8 i = 0; i < MAX_ITEM_PROTO_SPELLS; ++i)
+    {
+        _Spell const& oldSpell = oldProto->Spells[i];
+        _Spell const& newSpell = newProto->Spells[i];
+        if (oldSpell.SpellId <= 0 || newSpell.SpellId <= 0 || oldSpell.SpellId == newSpell.SpellId
+            || oldSpell.SpellTrigger != ITEM_SPELLTRIGGER_ON_USE || newSpell.SpellTrigger != ITEM_SPELLTRIGGER_ON_USE
+            || !sSpellMgr->GetSpellInfo(newSpell.SpellId))
+            continue;
+
+        SpellHistory::CooldownStorageType const& cooldowns = history->GetSpellCooldowns();
+        auto const old = cooldowns.find(uint32(oldSpell.SpellId));
+        if (old == cooldowns.end() || old->second.CooldownEnd <= now)
+            continue;
+
+        // Copy: resetting the old spell erases the entry
+        SpellHistory::CooldownEntry const entry = old->second;
+        auto const current = cooldowns.find(uint32(newSpell.SpellId));
+        if (current == cooldowns.end() || current->second.CooldownEnd < entry.CooldownEnd)
+        {
+            // An expired category is left out: linking it would take the category from another item that holds it
+            bool const category = entry.CategoryId && newSpell.SpellCategory && entry.CategoryEnd > now;
+            history->AddCooldown(uint32(newSpell.SpellId), newEntry, entry.CooldownEnd,
+                category ? newSpell.SpellCategory : 0, category ? entry.CategoryEnd : now);
+
+            if (player->IsInWorld())
+            {
+                WorldPacket data;
+                player->BuildCooldownPacket(data, SPELL_COOLDOWN_FLAG_NONE, uint32(newSpell.SpellId), uint32(
+                    std::chrono::duration_cast<std::chrono::milliseconds>(entry.CooldownEnd - now).count()));
+                player->SendDirectMessage(&data);
+            }
+        }
+
+        // Without telling the client: its record of the old spell keeps the category cooldown visible
+        history->ResetCooldown(uint32(oldSpell.SpellId));
+    }
+}
+
+void HeirloomCore::ForEachEquippedItem(Player* player, std::function<void(Item* item, uint8 slot)> const& function)
+{
+    for (uint8 slot = EQUIPMENT_SLOT_START; slot < EQUIPMENT_SLOT_END; ++slot)
+        if (Item* item = player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
+            function(item, slot);
+}
+
+uint8 HeirloomCore::GetEquipSlot(Player const* player, Item const* item, uint8 slot, bool swap)
+{
+    if (slot < EQUIPMENT_SLOT_END)
+        return slot;
+
+    return player->FindEquipSlot(item->GetTemplate(), slot, swap);
+}
+
+Item* HeirloomCore::GetEquippedItem(Player const* player, uint8 slot)
+{
+    return slot < EQUIPMENT_SLOT_END ? player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot) : nullptr;
 }
 
 void HeirloomCore::SaveInventory(Player* player)
@@ -626,4 +699,54 @@ uint32 HeirloomCore::CountStoredItems(ObjectGuid owner, uint32 firstGuidLow, uin
         "WHERE `owner_guid` = {} AND `guid` >= {} AND `itemEntry` IN ({}, {})", owner.GetCounter(), firstGuidLow, entry,
         otherEntry);
     return result ? uint32(result->Fetch()[0].Get<uint64>()) : 0;
+}
+
+uint32 HeirloomCore::GetUseSpell(uint32 entry)
+{
+    if (ItemTemplate const* proto = sObjectMgr->GetItemTemplate(entry))
+        for (_Spell const& spell : proto->Spells)
+            if (spell.SpellId > 0 && spell.SpellTrigger == ITEM_SPELLTRIGGER_ON_USE)
+                return uint32(spell.SpellId);
+
+    return 0;
+}
+
+bool HeirloomCore::IsUseSpellReady(Player const* player, uint32 entry)
+{
+    SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(GetUseSpell(entry));
+    return spellInfo && !player->GetSpellHistory()->HasCooldown(spellInfo, entry);
+}
+
+bool HeirloomCore::StartUseCooldown(Player* player, uint32 entry)
+{
+    SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(GetUseSpell(entry));
+    if (!spellInfo)
+        return false;
+
+    player->GetSpellHistory()->StartCooldown(spellInfo, entry);
+    return true;
+}
+
+HeirloomCore::Cooldown HeirloomCore::GetCooldown(Player const* player, uint32 spellId)
+{
+    Cooldown result;
+    SpellHistory::CooldownStorageType const& cooldowns = player->GetSpellHistory()->GetSpellCooldowns();
+    auto const itr = cooldowns.find(spellId);
+    if (itr == cooldowns.end())
+        return result;
+
+    auto const remaining = [now = GameTime::GetSystemTime()](SpellHistory::Clock::time_point end)
+    {
+        return end > now ? uint32(std::chrono::duration_cast<std::chrono::milliseconds>(end - now).count()) : 0u;
+    };
+
+    result.Remaining = remaining(itr->second.CooldownEnd);
+    result.CategoryId = itr->second.CategoryId;
+    result.CategoryRemaining = remaining(itr->second.CategoryEnd);
+    return result;
+}
+
+void HeirloomCore::ClearCooldown(Player* player, uint32 spellId)
+{
+    player->GetSpellHistory()->ResetCooldown(spellId, true);
 }

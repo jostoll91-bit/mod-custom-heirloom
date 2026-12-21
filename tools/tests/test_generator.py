@@ -46,7 +46,7 @@ def sql_rows(items):
 class GeneratorTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.config, (cls.sets, cls.weapons, _, _, cls.originals, cls.jewelry) = calculated()
+        cls.config, (cls.sets, cls.weapons, _, _, cls.originals, cls.jewelry, cls.trinkets) = calculated()
         cls.names = list(cls.config["sets"])
 
     def all_weapons(self):
@@ -167,9 +167,10 @@ class GeneratorTest(unittest.TestCase):
         self.assertEqual(sword["delay"], sword["original"].delay)
 
     def test_same_tier_same_item_level(self):
-        """One item level per tier over all slots and sets: armor, weapons, shields, off-hands, neck and rings."""
+        """One item level per tier over all slots and sets: armor, weapons, shields, off-hands, neck, rings and
+        trinkets."""
         levels = {}
-        for item in all_items(self.sets, self.weapons, self.jewelry):
+        for item in all_items(self.sets, self.weapons, self.jewelry, self.trinkets):
             levels.setdefault(item["tier"], set()).add(item["item_level"])
         self.assertEqual({tier: len(found) for tier, found in levels.items() if len(found) > 1}, {}, levels)
         curve = {tier: min(found) for tier, found in levels.items()}

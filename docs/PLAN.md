@@ -424,8 +424,28 @@ Ergänzungen zum Plan unten:
 
 ## Phase C: Schmuckstücke (Planung)
 
-**Stand 2026-12-21: Phase B abgeschlossen und im Spiel getestet, Phase C ist als Nächstes dran.** Start mit dem
-Prototyp `str_dps`, erst nach dessen Test im Spiel die übrigen fünf Kategorien.
+**Stand 2026-12-21: Prototyp `str_dps` vom Nutzer abgenommen, gebaut und freigegeben.** Test im Spiel steht aus
+([PLAYTEST.md](PLAYTEST.md#schmuckstücke-prototyp-str_dps-phase-c)); erst danach die übrigen fünf Kategorien.
+
+### Umsetzung Prototyp str_dps
+- `sets.yaml`: `trinket_slots` (26, 27) und `trinkets` mit `min_level: 20`, Spell-Bereich, Vorlagen und Gruppe
+  `str_dps` (`id_index` 25, `spell_index` 0). Felder in [SETS.md](SETS.md#trinket_slots-trinkets).
+- Vorlagen: Proc-Aura Grim Toll (60436, 15 % bei Nah- und Fernkampftreffern, 45 s intern), Proc-Buff Darkmoon Card:
+  Greatness Stärke (60229, 15 s), On-Use Loatheb's Shadow (60439, Angriffskraft, 20 s) und Incisor Fragment (60299,
+  Rüstungsdurchschlag, 20 s; bis zu 6 Stapel, ohne Abbau im Kern, die Kopie ohne Stapel), Abklingzeit vom Item Incisor
+  Fragment (37723: 2 min, Kategorie 1141, 20 s). Optik: Grim Toll (40256) und Incisor Fragment (37723).
+  Einen sauberen On-Use mit Rüstungsdurchschlag gibt es sonst nicht; Darkmoon Card: Greatness selbst löst per Skript
+  aus und taugt nicht als Proc-Vorlage.
+- Passive Werte: Proc Trefferwertung, On-Use kritische Trefferwertung.
+- Kalibrierung: passiver Wert wie beim Hals (Original-Brust x Verhältnis Schmuckstück/Brust bei blauen Items, nur die
+  passiven Werte, gemessen ab Stufe 70: 0,470). Proc-Durchschnitt = passiver Wert x 1,006 (Median von 42 echten
+  Procs), On-Use = Proc x 1,25. Echte On-Use-Schmuckstücke liegen bei 0,667 (28 Stück), unsere also deutlich darüber,
+  wie entschieden.
+- C++: Sets und Kategorien, deren niedrigste Stufe über dem Level liegt, zeigt der Quartiermeister nicht, `.heirloom
+  give` lehnt ab. Sonst keine Änderung, Umwandlung und Ausgabe laufen über `set_id` und Slot wie bisher.
+- Die zwei Grenzen aus dem ersten Bericht sind auf Wunsch des Nutzers behoben: Abklingzeit beim Stufenwechsel wird
+  übertragen, zwei Teile desselben Sets und Slots lassen sich nicht gleichzeitig anlegen (Einhandwaffen ausgenommen).
+  Einzelheiten und wann es zwei Stufen überhaupt gibt: [ARCHITECTURE.md](ARCHITECTURE.md#abklingzeit-beim-stufenwechsel).
 
 Umsetzung nach Phase B, auf dem Klon. Je Kategorie zwei Schmuckstücke: eins mit Proc, eins mit On-Use, beide mit
 einem passiven Wert. Keine komplexen Effekte (kein Schaden, keine Heilung, keine Stapel), nur Wertebuffs. Das On-Use

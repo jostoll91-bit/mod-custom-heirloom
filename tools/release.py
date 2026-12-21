@@ -62,8 +62,9 @@ def show_diff(old_text, new_text):
     print(f"\nZeilen: {len(changed)} geändert, {len(added)} neu, {len(removed)} entfernt")
     if any(table == "item_template" for table, _ in removed):
         print("ACHTUNG: Items fallen weg. Der Server löscht sie beim Login aus den Inventaren.")
-    if any(table == "item_dbc" for table, _ in [*removed, *added, *changed]):
-        print("Neuer Client-Patch nötig: item_dbc ändert sich, die MPQs liegen in tools/output/.")
+    patched = sorted({table for table, _ in [*removed, *added, *changed] if table in ("item_dbc", "spell_dbc")})
+    if patched:
+        print(f"Neuer Client-Patch nötig: {' und '.join(patched)} ändern sich, die MPQs liegen in tools/output/.")
     else:
         print("Kein neuer Client-Patch nötig.")
 

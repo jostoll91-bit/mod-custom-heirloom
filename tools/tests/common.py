@@ -41,7 +41,8 @@ def calculated():
     return config, generate.calculate(config, list(config["sets"]), ARGUMENTS)
 
 
-def all_items(sets, weapons, jewelry=None):
+def all_items(sets, weapons, jewelry=None, trinkets=None):
     return [item for items in sets.values() for item in items] + [
         item for items, _ in weapons.values() for item in items] + [
-        item for items in (jewelry or {}).values() for item in items]
+        item for items in (jewelry or {}).values() for item in items] + [
+        item for items, _ in (trinkets or {"groups": {}})["groups"].values() for item in items]

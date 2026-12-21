@@ -124,7 +124,16 @@ void HeirloomMgr::LoadTiers()
     _setNames.clear();
     for (HeirloomCore::SetRow const& row : HeirloomCore::LoadSetRows())
     {
-        _sets[row.Name] = { row.SetId, row.ClassMask, row.MenuEn, row.MenuDe };
+        uint8 minLevel = std::numeric_limits<uint8>::max();
+        for (auto const& [key, tiers] : _entriesBySlot)
+            if (uint32(key >> 32) == row.SetId)
+                for (auto const& [tierLevel, entry] : tiers)
+                    minLevel = std::min(minLevel, tierLevel);
+
+        if (minLevel == std::numeric_limits<uint8>::max())
+            minLevel = 0;                                   // no tiers: nothing to give anyway
+
+        _sets[row.Name] = { row.SetId, row.ClassMask, row.MenuEn, row.MenuDe, minLevel };
         _setNames[row.SetId] = row.Name;
     }
 
@@ -159,6 +168,42 @@ void HeirloomMgr::LoadTiers()
         std::accumulate(_enchantGroups.begin(), _enchantGroups.end(), std::size_t(0),
             [](std::size_t sum, EnchantGroup const& group) { return sum + group.Scrolls.size(); }),
         GetMSTimeDiffToNow(oldMSTime));
+}
+
+bool HeirloomMgr::CanEquip(Player* player, Item* item, uint8 slot, bool swap, bool loading) const
+{
+    if (!IsActive())
+        return true;
+
+    uint32 const entry = HeirloomCore::GetEntry(item);
+    auto const info = _tierByEntry.find(entry);
+    if (info == _tierByEntry.end() || HeirloomCore::IsOneHandWeapon(entry))
+        return true;
+
+    Item const* replaced = HeirloomCore::GetEquippedItem(player, HeirloomCore::GetEquipSlot(player, item, slot, swap));
+    uint32 worn = 0;
+    HeirloomCore::ForEachEquippedItem(player, [&](Item* other, uint8 /*otherSlot*/)
+    {
+        if (other == item || other == replaced)
+            return;
+
+        auto const otherInfo = _tierByEntry.find(HeirloomCore::GetEntry(other));
+        if (otherInfo != _tierByEntry.end() && otherInfo->second.SetId == info->second.SetId
+            && otherInfo->second.Slot == info->second.Slot)
+            worn = HeirloomCore::GetEntry(other);
+    });
+
+    if (!worn)
+        return true;
+
+    if (!loading)
+        HeirloomCore::SendMessage(player,
+            Acore::StringFormat("You are already wearing {}. Two pieces of the same heirloom cannot be worn at the same "
+                "time.", HeirloomCore::GetItemName(worn, false)),
+            Acore::StringFormat("Ihr tragt bereits {}. Zwei Teile desselben Erbstücks können nicht gleichzeitig "
+                "angelegt sein.", HeirloomCore::GetItemName(worn, true)));
+
+    return false;
 }
 
 HeirloomMgr::TierList::value_type const& HeirloomMgr::GetTier(TierList const& tiers, uint8 level)
@@ -360,6 +405,9 @@ HeirloomMgr::CheckResult HeirloomMgr::GiveSet(Player* player, std::string const&
         return { false, text };
     }
 
+    if (HeirloomCore::GetLevel(player) < set->second.MinLevel)
+        return { false, Acore::StringFormat("{} gibt es erst ab Level {}.", name, set->second.MinLevel) };
+
     uint32 given = 0;
     uint32 missing = 0;
     for (auto const& [entry, count] : GetSetEntries(set->second.SetId, HeirloomCore::GetLevel(player)))
@@ -482,7 +530,7 @@ void HeirloomMgr::ShowQuartermaster(Player* player, Creature* creature) const
     for (auto const& [setId, name] : _setNames)
     {
         SetInfo const& info = _sets.at(name);
-        if (!HeirloomCore::MatchesClass(player, info.ClassMask))
+        if (!HeirloomCore::MatchesClass(player, info.ClassMask) || HeirloomCore::GetLevel(player) < info.MinLevel)
             continue;
 
         uint32 const missing = uint32(GetMissingEntries(player, setId).size());
@@ -559,7 +607,8 @@ void HeirloomMgr::ShowEnchantPage(Player* player, Creature* creature, uint32 gro
 void HeirloomMgr::DeliverSet(Player* player, Creature* creature, uint32 setId) const
 {
     auto const name = _setNames.find(setId);
-    if (name == _setNames.end() || !HeirloomCore::MatchesClass(player, _sets.at(name->second).ClassMask))
+    if (name == _setNames.end() || !HeirloomCore::MatchesClass(player, _sets.at(name->second).ClassMask)
+        || HeirloomCore::GetLevel(player) < _sets.at(name->second).MinLevel)
         return ShowQuartermaster(player, creature);
 
     SetInfo const& info = _sets.at(name->second);
@@ -673,6 +722,63 @@ void HeirloomMgr::Update()
     HeirloomCore::ProcessCommitCallbacks();
 }
 
+void HeirloomMgr::TestCooldownTransfer(Player* player, std::vector<CheckResult>& results) const
+{
+    TierList const* tiers = nullptr;
+    for (auto const& [key, list] : _entriesBySlot)
+    {
+        if (list.size() >= 2 && HeirloomCore::GetUseSpell(list.front().second)
+            && HeirloomCore::GetUseSpell(list.back().second))
+        {
+            tiers = &list;
+            break;
+        }
+    }
+
+    if (!tiers)
+    {
+        results.push_back({ true, "Abklingzeit beim Stufenwechsel: übersprungen, kein Teil mit On-Use" });
+        return;
+    }
+
+    uint32 const oldEntry = tiers->front().second;
+    uint32 const newEntry = tiers->back().second;
+    uint32 const oldSpell = HeirloomCore::GetUseSpell(oldEntry);
+    uint32 const newSpell = HeirloomCore::GetUseSpell(newEntry);
+    if (!HeirloomCore::IsUseSpellReady(player, oldEntry) || !HeirloomCore::IsUseSpellReady(player, newEntry))
+    {
+        results.push_back({ true, "Abklingzeit beim Stufenwechsel: übersprungen, ein On-Use-Schmuckstück klingt "
+            "gerade ab (auch die 20-s-Sperre). Nach dem Ablauf wiederholen." });
+        return;
+    }
+
+    if (!HeirloomCore::StartUseCooldown(player, oldEntry))
+    {
+        results.push_back({ false, Acore::StringFormat("Abklingzeit von {} ließ sich nicht starten", oldEntry) });
+        return;
+    }
+
+    HeirloomCore::Cooldown const before = HeirloomCore::GetCooldown(player, oldSpell);
+    HeirloomCore::TransferItemCooldowns(player, oldEntry, newEntry);
+    HeirloomCore::Cooldown const after = HeirloomCore::GetCooldown(player, newSpell);
+    HeirloomCore::Cooldown const left = HeirloomCore::GetCooldown(player, oldSpell);
+
+    // Both values are read within the same world update, a second is plenty
+    bool const moved = before.Remaining && after.Remaining <= before.Remaining
+        && after.Remaining + 1000 >= before.Remaining && !left.Remaining;
+    bool const category = !before.CategoryId || (after.CategoryId == before.CategoryId && after.CategoryRemaining
+        && after.CategoryRemaining + 1000 >= before.CategoryRemaining);
+    results.push_back({ moved && category, Acore::StringFormat("Abklingzeit beim Stufenwechsel: Zauber {} ({} ms, "
+        "Kategorie {} {} ms) -> Zauber {} ({} ms, Kategorie {} {} ms), beim alten Zauber {} ms übrig", oldSpell,
+        before.Remaining, before.CategoryId, before.CategoryRemaining, newSpell, after.Remaining, after.CategoryId,
+        after.CategoryRemaining, left.Remaining) });
+
+    HeirloomCore::ClearCooldown(player, newSpell);
+    HeirloomCore::ClearCooldown(player, oldSpell);
+    results.push_back({ HeirloomCore::IsUseSpellReady(player, oldEntry)
+        && HeirloomCore::IsUseSpellReady(player, newEntry), "Test-Abklingzeiten wieder entfernt" });
+}
+
 void HeirloomMgr::SelfTest(Player* player, SelfTestFunction const& finished)
 {
     auto const refuse = [&](std::string const& reason) { finished(player, { { false, reason } }); };
@@ -764,6 +870,8 @@ void HeirloomMgr::SelfTest(Player* player, SelfTestFunction const& finished)
     results.push_back({ HeirloomCore::GetItemBonuses(player) == bonusesBefore
         && HeirloomCore::GetEnchantmentStamina(player) == staminaBefore,
         "Test-Item abgelegt, Werte des Charakters wie vorher" });
+
+    TestCooldownTransfer(player, results);
 
     _selfTestRunning = true;
     ObjectGuid const playerGuid = HeirloomCore::GetGuid(player);

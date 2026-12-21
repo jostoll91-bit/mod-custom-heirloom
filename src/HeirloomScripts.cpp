@@ -61,7 +61,8 @@ public:
         PLAYERHOOK_ON_LEVEL_CHANGED,
         PLAYERHOOK_ON_LOGIN,
         PLAYERHOOK_ON_STORE_NEW_ITEM,
-        PLAYERHOOK_ON_AFTER_TAKE_ITEM_FROM_MAIL
+        PLAYERHOOK_ON_AFTER_TAKE_ITEM_FROM_MAIL,
+        PLAYERHOOK_CAN_EQUIP_ITEM
     }) { }
 
     void OnPlayerLevelChanged(Player* player, uint8 /*oldLevel*/) override
@@ -88,6 +89,14 @@ public:
     void OnPlayerAfterTakeItemFromMail(Player* player, Item* item, uint32 /*count*/) override
     {
         HandleNewItem(player, item);
+    }
+
+    // Two items of the same set and slot are never worn together. While the inventory loads, the core puts a refused
+    // item into the bags (or mails it), like an item that breaks its own unique-equipped rule.
+    bool OnPlayerCanEquipItem(Player* player, uint8 slot, uint16& /*dest*/, Item* item, bool swap,
+        bool notLoading) override
+    {
+        return sHeirloomMgr->CanEquip(player, item, slot, swap, !notLoading);
     }
 
 private:

@@ -170,7 +170,37 @@ Sprung der Original-Brust zwischen denselben Stufen. Hält der Median das nicht 
 je Stufe; hält auch das nicht, bricht er ab (Test `test_jewelry_follows_original_chest`). Keine Rüstung, Itemlevel wie alle
 Items derselben Stufe (siehe [ARCHITECTURE](ARCHITECTURE.md#kalibrierung)).
 
-`reserved` hält `id_index` und `index` für spätere Phasen frei (Schmuckstücke), der Generator vergibt sie nicht.
+`reserved` hält `id_index` für die Schmuckstücke der übrigen Kategorien frei (26 bis 30), der Generator vergibt sie
+nicht.
+
+## trinket_slots, trinkets
+
+Je Kategorie zwei Schmuckstücke: eins mit Proc, eins mit On-Use, beide mit einem passiven Wert. Nur Wertebuffs, kein
+Schaden, keine Heilung, keine Stapel. Erst ab `trinkets.min_level` (20). Bisher nur `str_dps` (Prototyp).
+
+| Feld (`trinket_slots`) | Bedeutung |
+|---|---|
+| `index` | feste Nummer, wie bei `slots`: 26 = `trinket_proc`, 27 = `trinket_use` |
+| `inventory_type` | 12 = Schmuckstück |
+| `unique` | einzigartig anlegbar. Proc und On-Use sind verschiedene Items, also gleichzeitig tragbar |
+
+| Feld (`trinkets`) | Bedeutung |
+|---|---|
+| `min_level` | erste Stufe, muss in `global.tiers` stehen. Darunter zeigt der Quartiermeister die Schmuckstücke nicht |
+| `spell_id_start`, `spell_id_end` | eigener Spell-Bereich 81000–81999. Spell-ID = Start + `spell_index` x 100 + Art x 20 + Nummer der Stufe, Art 0 = Proc-Aura, 1 = Proc-Buff, 2 = On-Use-Buff. Nie ändern |
+| `attack_interval` | angenommene Sekunden zwischen zwei Treffern, für die Wartezeit auf einen Proc |
+| `use_factor` | On-Use im Schnitt so viel stärker als der Proc (1.25) |
+| `measure` | echte Schmuckstücke für die Messung: `qualities`, `min_level` |
+| `proc.aura` | Vorlage der Proc-Aura: Chance, Auslöser, interne Abklingzeit (aus `spell_proc`) |
+| `use.item` | Item, von dem Abklingzeit und Kategorie des On-Use kommen (2 min, Kategorie 1141 mit 20 s) |
+| `buffs.<Wert>` | `template` (Spell-ID des Originals: Dauer, Symbol, Aura) und die Texte `text_en/de` (Tooltip), `aura_en/de` (Buff-Leiste), bei Proc-Werten `proc_en/de` (Text beim Anlegen). `$s1` und `$d` füllt der Client |
+| `groups.<Kategorie>` | `id_index` (Items), `spell_index` (Spells), je `proc` und `use`: `passive` (Wert), `buff` bzw. `buffs` (Wert je Levelbereich `from`), `look` (Item für das Icon), `name_en/de` (Item), `spell_en/de` (Buff) |
+
+**Kalibrierung:** Passiver Wert = Original-Erbstück-Brust x Verhältnis Schmuckstück zu Brust bei blauen Items (nur die
+passiven Werte), wie beim Hals. Der Durchschnitt des Procs = passiver Wert x Median „Durchschnitt des Effekts / passiver
+Wert“ echter Schmuckstücke (blau und episch ab Level 60, nur reine Wertebuffs). Durchschnitt = Höhe x Laufzeit, beim
+Proc Laufzeit = Dauer / (interne Abklingzeit + `attack_interval` / Chance), beim On-Use Dauer / Abklingzeit. On-Use =
+Proc x `use_factor`. Die Höhe im Spell folgt daraus. Alles in Punkten nach `stat_costs`.
 
 ## slot_names_en, slot_names_de
 

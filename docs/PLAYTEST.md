@@ -2,7 +2,7 @@
 
 ## Vorbereitung
 
-1. Worldserver neu starten. Im Log muss `>> Loaded 4229 custom heirloom tiers for 223 set slots` stehen.
+1. Worldserver neu starten. Im Log muss `>> Loaded 4261 custom heirloom tiers for 225 set slots` stehen.
 2. Neue Patches verteilen und auf jedem Client den Ordner `Cache` löschen, siehe
    [README](../README.md#client-patches-verteilen). Ohne den neuen Patch erscheinen die Items mit Fragezeichen.
 3. Im Spiel `.heirloom check`: alles OK?
@@ -99,6 +99,52 @@ mir Bescheid geben (ich übernehme die Position mit `tools/export_npcs.py`).
 - [x] Eine Rolle auf ein angelegtes Erbstück anwenden, Stufe wechseln: Verzauberung bleibt
 - [x] Preis testen: in `mod_custom_heirloom.conf` z. B. `CustomHeirloom.Vendor.CostType = 1`, `CostAmount = 10000`,
       `.reload config`, dann zeigt die Bestätigung 1 Gold je Teil; mit zu wenig Gold gibt es nichts
+
+## Schmuckstücke, Prototyp str_dps (Phase C)
+
+Vorbereitung: Neustart mit dem neuen Build, **neue Patches** auf beiden Clients (jetzt mit `Spell.dbc`, je Sprache
+verschieden: `patch-enUS-4.MPQ` nur nach `Data/enUS/`, `patch-deDE-4.MPQ` nur nach `Data/deDE/`), `Cache` löschen.
+Im Log `>> Loaded 4261 custom heirloom tiers for 225 set slots`, `.heirloom check` alles OK. Charakter: Krieger,
+Paladin oder Todesritter.
+
+Soll-Werte (Insignie = Proc, Reißzahn = On-Use):
+
+| Level | Insignie: passiv / Proc | Reißzahn: passiv / On-Use (20 s, 2 min) |
+|---|---|---|
+| 20 | Trefferwertung 7 / Stärke 25 für 15 s | kritische Trefferwertung 7 / Angriffskraft 104 |
+| 49 (Stufe 45) | 14 / Stärke 51 | 14 / Angriffskraft 208 |
+| 50 | 16 / Stärke 57 | 16 / Rüstungsdurchschlag 117 |
+| 80 | 67 / Stärke 247 | 67 / Rüstungsdurchschlag 506 |
+
+1. **Holen:** Level 19: Quartiermeister zeigt keine Schmuckstücke, `.heirloom give str_dps_trinkets` lehnt ab
+   („erst ab Level 20“). `.character level 20`: Menüpunkt „Stärke, Schaden: Schmuckstücke der Vorhut“ (englisch
+   „Strength, damage: trinkets of the Vanguard“), gibt beide Teile.
+2. **Tooltips** auf beiden Clients: Namen „Insignia/Fang of the Vanguard“ bzw. „Insignie/Reißzahn der Vorhut“, Werte
+   wie in der Tabelle, beim Reißzahn „Benutzen: …“ mit 2 Min. Abklingzeit, bei der Insignie „Anlegen: … Chance …“.
+   Kein Text mit `$` oder leere Zeile.
+3. **Proc:** eine Weile auf eine Puppe schlagen. Buff „Might of the Vanguard“ / „Macht der Vorhut“ erscheint, Tooltip
+   „Stärke um 247 erhöht“ (Level 80), 15 s, danach frühestens 45 s später wieder. Stärke im Charakterfenster steigt.
+4. **On-Use per Makro:** `/use 13` und `/use 14` (je nachdem, wo der Reißzahn steckt). Buff „Fury of the Vanguard“ /
+   „Zorn der Vorhut“, 20 s, danach 2 min Abklingzeit am Item. Die Insignie lässt sich nicht benutzen, ein Makro mit
+   beiden Zeilen stört nicht.
+5. **Gemeinsame 20-s-Sperre:** Level 80, `.additem 39257` (Loatheb's Shadow) in den anderen Schmuckstück-Platz. Reißzahn
+   benutzen, sofort Loatheb's Shadow: „Gegenstand noch nicht bereit“, nach 20 s geht es. Andersherum genauso.
+6. **Abklingzeit beim Levelaufstieg:** Level 49, Reißzahn benutzen, `.character level 50`. Tooltip zeigt jetzt
+   Rüstungsdurchschlag 117, die Abklingzeit läuft weiter (kein „bereit“), `/use` wird abgelehnt. Ausloggen und wieder
+   einloggen: Abklingzeit noch da. 20-s-Sperre über den Wechsel: Level 80, Reißzahn und Loatheb's Shadow angelegt
+   (nach dem Anlegen 30 s Anlege-Sperre des Kerns abwarten). Reißzahn benutzen, schnell `.character level 79` und
+   `.character level 80` (zweimal umgewandelt), dann Loatheb's Shadow: bis 20 s nach dem Benutzen des Reißzahns
+   „Gegenstand noch nicht bereit“, danach geht er.
+7. **Wechsel 49/50:** Level 49 Angriffskraft 208, Level 50 Rüstungsdurchschlag 117 (Tooltip und Buff).
+8. **Selbsttest:** `.heirloom selftest` (einen Rüstungsplatz frei machen, kein On-Use-Schmuckstück am Abklingen):
+   neue Zeile „Abklingzeit beim Stufenwechsel …“ ist OK.
+9. **Doppelt anlegen:** Normal ist das schon durch „einzigartig anlegbar“ unmöglich. Für die neue Sperre zwei Stufen
+   erzeugen: in `mod_custom_heirloom.conf` `CustomHeirloom.AllowDowngrade = 0`, `.reload config`. Level 80 mit
+   angelegter Insignie, `.character level 60` (die angelegte bleibt Stufe 80), `.additem 975532` (Insignie Stufe 60).
+   Versuch, sie in den zweiten Schmuckstück-Platz zu legen: abgelehnt mit „Ihr tragt bereits Insignie der Vorhut …“ / „You are already wearing
+   Insignia of the Vanguard …“. Die eine gegen die andere tauschen (gleicher Platz) geht. Dasselbe mit einem Ring
+   (`.heirloom give str_dps` auf 80, dann Level 60, `.additem 969492` = Reif der Vorhut Stufe 60). Danach
+   `AllowDowngrade = 1` und `.reload config`.
 
 ## Durch die Optik-Abschnitte schalten
 

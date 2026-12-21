@@ -104,6 +104,14 @@ public:
     // Strength, agility, stamina, intellect, spirit, armor
     using Bonuses = std::array<int32, 6>;
 
+    // Remaining time of a spell cooldown in milliseconds, 0 if it is not running
+    struct Cooldown
+    {
+        uint32 Remaining = 0;
+        uint32 CategoryId = 0;
+        uint32 CategoryRemaining = 0;
+    };
+
     using ItemFunction = std::function<void(Item* item)>;
     using CommitFunction = std::function<void(bool success)>;
     // Returns the new entry of a mailed item or 0 to leave it alone
@@ -153,10 +161,24 @@ public:
     [[nodiscard]] static std::vector<uint32> GetMailedEntries(Player const* player);
 
     // Changes the entry of an inventory item and moves its bonuses if it is equipped. Does not write to the database.
+    // Moves the cooldowns of its on-use spells, see TransferItemCooldowns.
     static void ConvertInventoryItem(Player* player, Item* item, uint32 newEntry);
 
-    // Changes and saves loaded mail items. Returns the number of changed items.
+    // Changes and saves loaded mail items. Returns the number of changed items. Moves cooldowns like above.
     static uint32 ConvertMailItems(Player* player, MailItemFunction const& getNewEntry);
+
+    // Every tier has its own on-use spell. The remaining cooldown of each on-use spell of the old entry goes to the spell
+    // in the same place on the new entry, with the shared category cooldown (1141) if this spell started it and it is
+    // still running. The client learns the new cooldown, the old spell keeps its display there, so the category stays
+    // visible on other on-use trinkets as well. Saved with the next save of the player.
+    static void TransferItemCooldowns(Player* player, uint32 oldEntry, uint32 newEntry);
+
+    // ---- Equipping ----
+    // Calls the function for every equipped item with its equipment slot.
+    static void ForEachEquippedItem(Player* player, std::function<void(Item* item, uint8 slot)> const& function);
+    // Equipment slot the item would go to (like the core decides it), NULL_SLOT (255) if none
+    [[nodiscard]] static uint8 GetEquipSlot(Player const* player, Item const* item, uint8 slot, bool swap);
+    [[nodiscard]] static Item* GetEquippedItem(Player const* player, uint8 slot);
 
     static void SaveInventory(Player* player);
 
@@ -212,6 +234,16 @@ public:
     // Rows in item_instance with this owner and one of the entries, from the given item guid on. A copy of the test
     // item would have a higher guid, older items of the player do not count.
     static uint32 CountStoredItems(ObjectGuid owner, uint32 firstGuidLow, uint32 entry, uint32 otherEntry);
+
+    // The first on-use spell of an item template, 0 if it has none
+    [[nodiscard]] static uint32 GetUseSpell(uint32 entry);
+    // False while the on-use spell of the item or its category cooldown runs
+    [[nodiscard]] static bool IsUseSpellReady(Player const* player, uint32 entry);
+    // Starts the cooldown of the on-use spell as if the item had been used, without casting it
+    static bool StartUseCooldown(Player* player, uint32 entry);
+    [[nodiscard]] static Cooldown GetCooldown(Player const* player, uint32 spellId);
+    // Removes the cooldown and tells the client
+    static void ClearCooldown(Player* player, uint32 spellId);
 
     static constexpr int32 TEST_ENCHANTMENT_STAMINA = 10;
 };

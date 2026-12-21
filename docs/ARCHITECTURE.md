@@ -101,7 +101,19 @@ gleich stark sind und nicht stärker.
   Das Itemlevel steht nur in `item_template` (nicht in `Item.dbc`) und ändert weder Werte noch Schaden. Test
   `test_same_tier_same_item_level`.
 
-Die Einzelheiten zu Schild, abgeleiteten Waffen und Messwerten stehen in [PLAN.md](PLAN.md).
+Die Einzelheiten zu Schild, abgeleiteten Waffen und Messwerten stehen in [PLAN.md](PLAN.md), die Kalibrierung der
+Schmuckstücke in [SETS.md](SETS.md#trinket_slots-trinkets).
+
+### Zauber der Schmuckstücke
+Proc und On-Use brauchen eigene Zauber (IDs 81000–81999), weil die Höhe des Buffs je Stufe wächst. Jeder ist die Kopie
+eines Original-Zaubers (`trinkets.buffs.*.template`, `trinkets.proc.aura`): Der Generator ändert nur ID, Höhe, den
+ausgelösten Zauber, die Texte, setzt Stapel und Zauberlevel auf 0. Der Server lädt sie aus `spell_dbc` (nach der
+`Spell.dbc`, wie `item_dbc`), die interne Abklingzeit des Procs aus `spell_proc` (Kopie der Zeile der Vorlage). Der
+Client braucht sie in seiner `Spell.dbc` für Tooltip, Buff-Leiste und das Benutzen. Weil die `Spell.dbc` Texte hat, baut
+der Generator sie je Sprache auf der `Spell.dbc` des jeweiligen Clients; der deutsche Text steht in der vierten
+Textspalte (Locale deDE = 3), in `spell_dbc` also in der Spalte, die dort `..._frFR` heißt: Der Server liest die
+Spalten nach ihrer Position wie in der DBC. Das On-Use behält Abklingzeit und Kategorie 1141 (20 s) der
+WotLK-On-Use-Schmuckstücke am Item, der Proc hat keine Kategorie, beide blockieren sich also nicht.
 
 ### Tabelle item_dbc statt DBC-Datei
 Der Server braucht jedes Item auch in der `Item.dbc`. Statt die Datei zu ändern, füllt das Modul die Tabelle `item_dbc`,
@@ -132,6 +144,10 @@ eigenen Tabellen an.
 | `name` | Name des Sets in der YAML, für `.heirloom give` |
 | `class_mask` | Klassen-Bit wie `AllowableClass` |
 | `menu_en`, `menu_de` | Text im Menü des Quartiermeisters, aus `role` und dem Namen des Sets bzw. der Kategorie |
+
+Schmuckstücke stehen als eigene Zeile `<Kategorie>_trinkets` darin. Das Modul liest beim Laden die niedrigste Stufe
+jeder Zeile: Liegt sie über dem Level des Charakters (Schmuckstücke unter 20), zeigt der Quartiermeister die Zeile nicht
+an und `.heirloom give` lehnt ab.
 
 Fehlt sie, arbeitet das Modul normal weiter, nur `.heirloom give` und der Quartiermeister finden keine Sets. Weil sie
 ganz aus dem Modul-SQL entsteht, legt das SQL sie jedes Mal neu an (`DROP TABLE`), so kommen neue Spalten ohne
@@ -178,6 +194,33 @@ oder schon dem Modul gehören.
   Client fragt vor dem Überschreiben einer vorhandenen Verzauberung nach, das Modul braucht keinen Kern-Aufruf zum
   Verzaubern. Die Rollen haben keinen Verkaufswert (`SellPrice` 0).
 
+## Abklingzeit beim Stufenwechsel
+
+Jede Stufe eines On-Use-Schmuckstücks hat ihren eigenen Zauber, die Abklingzeit hängt beim Kern am Zauber. Ohne Zutun
+wäre das Schmuckstück nach einem Levelaufstieg sofort wieder bereit. `HeirloomCore::TransferItemCooldowns` läuft bei
+jeder Umwandlung (Inventar und Post, also Levelaufstieg, Login, Erhalt, Entnahme aus der Post) und überträgt die
+Restzeit jedes On-Use-Zaubers auf den Zauber an derselben Stelle des neuen Items. Die 20-s-Kategorie 1141 kommt mit,
+wenn dieser Zauber sie gestartet hat und sie noch läuft; hat ein fremdes Schmuckstück sie gestartet, hängt sie an
+dessen Eintrag und bleibt dort. Der Client bekommt die Restzeit für den neuen Zauber; den alten löscht das Modul beim
+Client nicht, damit die Kategorie-Sperre an fremden Schmuckstücken sichtbar bleibt (der Eintrag läuft zur selben Zeit
+ab). Gespeichert wird mit dem nächsten Speichern des Charakters. Die interne Abklingzeit des Procs (45 s) beginnt nach
+einer Umwandlung eines angelegten Teils neu, wie beim Anlegen.
+
+## Nicht doppelt anlegen
+
+Zwei Items desselben Sets und Slots sind nie gleichzeitig angelegt (Hook `OnPlayerCanEquipItem`, Prüfung in
+`HeirloomMgr::CanEquip`). Das Item, das ersetzt wird, zählt nicht. Ausgenommen sind Einhandwaffen: Sets ohne Schild
+bekommen sie absichtlich doppelt. Abgelehnt wird mit der Fehlermeldung des Kerns („Das geht gerade nicht“) und einer
+Chatmeldung in der Sprache des Clients. Beim Login prüft der Kern dieselbe Regel; ein abgelehntes Item legt er in die
+Taschen oder schickt es per Post, wie bei einem Verstoß gegen „einzigartig anlegbar“.
+
+**Wann gibt es überhaupt zwei Stufen?** Jedes erhaltene Teil wird sofort auf die Stufe des Levels umgewandelt, ebenso
+alle Teile bei Login und Levelaufstieg. Mehrere Exemplare haben deshalb normalerweise denselben Eintrag, und
+„einzigartig anlegbar“ des Kerns verhindert schon das zweite Ring- oder Schmuckstück. Verschiedene Stufen gleichzeitig
+entstehen nur, wenn die Umwandlung ausbleibt: `AllowDowngrade = 0` nach einem gesenkten Level (das alte Teil bleibt
+oben, ein neues kommt in der aktuellen Stufe), `UpgradeOnLogin`/`UpgradeOnLevelChange` aus, `IncludeMail = 0`, oder das
+Modul war inaktiv. Ein zweites Exemplar selbst kommt über die Post (Account-gebunden, vom Twink) oder `.heirloom give`.
+
 ## Befehl give
 
 `.heirloom give <Set>` geht die Slots des Sets in der Reihenfolge ihrer Nummern durch (Rüstung vor Waffen), wählt je Slot
@@ -196,13 +239,17 @@ Erhalten auf, deshalb wählt der Befehl die Stufe selbst.
    Intelligenz, Willenskraft und Rüstung müssen genau denen der neuen Stufe entsprechen
 4. Verzauberung noch vorhanden und wirksam
 5. Test-Item abgelegt, Werte des Charakters wie vorher
-6. `item_instance` enthält den neuen Eintrag
-7. keine Duplikate: genau ein Item mit dieser GUID im Inventar, in der Datenbank genau eine neue Zeile
-8. Test-Item aus der Datenbank gelöscht
+6. Abklingzeit beim Stufenwechsel: Abklingzeit des On-Use der untersten Stufe (mit der 20-s-Kategorie) starten, mit
+   derselben Funktion wie beim Umwandeln auf die höchste Stufe übertragen; die Restzeit und die Kategorie müssen beim
+   neuen Zauber stehen, beim alten nichts mehr. Danach wieder entfernt. Ohne Item, deshalb ohne freien Platz für ein
+   Schmuckstück. Übersprungen (als OK mit Hinweis), solange ein On-Use-Schmuckstück oder die 20-s-Sperre abklingt.
+7. `item_instance` enthält den neuen Eintrag
+8. keine Duplikate: genau ein Item mit dieser GUID im Inventar, in der Datenbank genau eine neue Zeile
+9. Test-Item aus der Datenbank gelöscht
 
-Die Schritte 1 bis 5 laufen in einem Zug ab, danach ist das Item schon wieder vom Charakter verschwunden. Niemand kann
+Die Schritte 1 bis 6 laufen in einem Zug ab, danach ist das Item schon wieder vom Charakter verschwunden. Niemand kann
 es also verschieben, handeln oder verschicken. Gespeichert wird im Hintergrund, erst nach der Bestätigung der Datenbank
-folgen die Schritte 6 bis 8 und die Meldung im Chat. Das dauert meist nur einen Augenblick. Loggt der Charakter vorher
+folgen die Schritte 7 bis 9 und die Meldung im Chat. Das dauert meist nur einen Augenblick. Loggt der Charakter vorher
 aus, wird trotzdem aufgeräumt, und das Ergebnis steht im Log.
 
 Das Item wird ohne die Hooks fürs Erhalten und Anlegen angelegt, weil mod-transmog das Aussehen sonst dauerhaft in die

@@ -69,6 +69,7 @@ Pfade relativ zu `src/server/` im AzerothCore-Quellcode, Signaturen vom oben gen
 | `void PlayerScript::OnPlayerLogin(Player* player)` | `game/Handlers/CharacterHandler.cpp` | wie oben |
 | `void PlayerScript::OnPlayerStoreNewItem(Player* player, Item* item, uint32 count)` | `game/Entities/Player/PlayerStorage.cpp` (`StoreNewItem`) | wie oben |
 | `void PlayerScript::OnPlayerAfterTakeItemFromMail(Player* player, Item* item, uint32 count)` | `game/Handlers/MailHandler.cpp` | wie oben |
+| `bool PlayerScript::OnPlayerCanEquipItem(Player* player, uint8 slot, uint16& dest, Item* pItem, bool swap, bool not_loading)` | `game/Entities/Player/PlayerStorage.cpp` (Anfang von `CanEquipItem`; beim Laden des Inventars mit `not_loading = false`, ein abgelehntes Item legt der Kern dann in die Taschen oder schickt es per Post) | wie oben |
 | `void WorldScript::OnAfterConfigLoad(bool reload)` | `game/World/World.cpp` | `game/Scripting/ScriptDefines/WorldScript.h` |
 | `void WorldScript::OnBeforeWorldInitialized()` | `game/World/World.cpp` (nach dem Laden der Items) | wie oben |
 | `void WorldScript::OnUpdate(uint32 diff)` | `game/World/World.cpp` (jeder Durchlauf, für den Selbsttest) | wie oben |
@@ -77,7 +78,7 @@ Pfade relativ zu `src/server/` im AzerothCore-Quellcode, Signaturen vom oben gen
 | `bool CreatureScript::OnGossipSelect(Player* player, Creature* creature, uint32 sender, uint32 action)` | `game/Handlers/MiscHandler.cpp` (`CMSG_GOSSIP_SELECT_OPTION`, World-Thread) | wie oben |
 
 Jeder Spieler- und Welt-Hook ist zusätzlich mit seiner Konstante angemeldet (`PLAYERHOOK_ON_LEVEL_CHANGED`,
-`PLAYERHOOK_ON_LOGIN`, `PLAYERHOOK_ON_STORE_NEW_ITEM`, `PLAYERHOOK_ON_AFTER_TAKE_ITEM_FROM_MAIL`,
+`PLAYERHOOK_ON_LOGIN`, `PLAYERHOOK_ON_STORE_NEW_ITEM`, `PLAYERHOOK_ON_AFTER_TAKE_ITEM_FROM_MAIL`, `PLAYERHOOK_CAN_EQUIP_ITEM`,
 `WORLDHOOK_ON_AFTER_CONFIG_LOAD`, `WORLDHOOK_ON_BEFORE_WORLD_INITIALIZED`, `WORLDHOOK_ON_UPDATE`).
 
 Die Ladefunktion `Addmod_custom_heirloomScripts()` ruft der beim Bauen erzeugte `ModulesLoader.cpp` auf
@@ -103,6 +104,23 @@ Die Ladefunktion `Addmod_custom_heirloomScripts()` ruft der beim Bauen erzeugte 
 | `uint32 Bag::GetBagSize() const`, `Item* Bag::GetItemByPos(uint8 slot) const` | `game/Entities/Item/Container/Bag.h` |
 | `EQUIPMENT_SLOT_START` bis `BUYBACK_SLOT_START` (lückenlose Slot-Nummern) | `game/Entities/Player/Player.h` |
 | `SetHealth`, `SetPower`, `GetMaxHealth`, `GetMaxPower`, `IsFullHealth` | `game/Entities/Unit/Unit.h` |
+
+**Abklingzeiten (Umwandeln von On-Use-Schmuckstücken, Selbsttest)**
+
+| Funktion | Datei im Kern |
+|---|---|
+| `SpellHistory* Unit::GetSpellHistory()` | `game/Entities/Unit/Unit.h` |
+| `SpellHistory::GetSpellCooldowns()`, `CooldownEntry` (`CooldownEnd`, `CategoryId`, `CategoryEnd`), `AddCooldown(spellId, itemId, cooldownEnd, categoryId, categoryEnd)`, `ResetCooldown(spellId, update)`, `StartCooldown(spellInfo, itemId)`, `HasCooldown(spellInfo, itemId)`, `Clock` | `game/Spells/SpellHistory.h`, `SpellHistory.cpp`. Die Kategorie-Sperre hängt an dem Eintrag, der sie gestartet hat (`LinkCategoryCooldown`); `AddCooldown` übernimmt sie, `ResetCooldown` gibt sie nur frei, wenn sie noch an diesem Eintrag hängt |
+| `GameTime::GetSystemTime()` | `game/Time/GameTime.h` |
+| `void Unit::BuildCooldownPacket(WorldPacket&, uint8 flags, uint32 spellId, uint32 cooldown)`, `SPELL_COOLDOWN_FLAG_NONE` | `game/Entities/Unit/Unit.h` |
+| `ItemTemplate::Spells[MAX_ITEM_PROTO_SPELLS]` (`_Spell`: `SpellId`, `SpellTrigger`, `SpellCategory`), `ITEM_SPELLTRIGGER_ON_USE` | `game/Entities/Item/ItemTemplate.h` |
+
+**Anlegen**
+
+| Funktion | Datei im Kern |
+|---|---|
+| `uint8 Player::FindEquipSlot(ItemTemplate const* proto, uint32 slot, bool swap) const` | `game/Entities/Player/PlayerStorage.cpp` |
+| `EQUIPMENT_SLOT_START` bis `EQUIPMENT_SLOT_END` | `game/Entities/Player/Player.h` |
 
 **Befehl give**
 
@@ -192,12 +210,16 @@ Selbsttest:
 | `item_template` | world | Modul-SQL schreibt, `check` liest | `db_world/item_template.sql`, gelesen in `game/Globals/ObjectMgr.cpp` |
 | `item_dbc` | world | Modul-SQL schreibt, `check` liest | `db_world/item_dbc.sql`, gelesen in `game/DataStores/DBCStores.cpp` |
 | `item_template_locale` | world | Modul-SQL schreibt | `db_world/item_template_locale.sql` |
+| `spell_dbc` | world | Modul-SQL schreibt (ID 81000–81999), Generator liest Spaltennamen und -typen | `db_world/spell_dbc.sql`, gelesen in `game/DataStores/DBCStores.cpp` über `shared/DataStores/DBCDatabaseLoader.cpp` (Spalten nach Position, Texte je Locale wie in der DBC) |
+| `spell_proc` | world | Modul-SQL schreibt (SpellId 81000–81999), Generator liest die Zeile der Vorlage | `db_world/spell_proc.sql`, gelesen in `game/Spells/SpellMgr.cpp` (`LoadSpellProcs`) |
 | `item_instance` | characters | über den Kern, `selftest` liest | `db_characters/item_instance.sql` |
 | `character_inventory` | characters | nur über den Kern | `db_characters/character_inventory.sql` |
 
 Der Generator liest zusätzlich viele Spalten von `item_template` (`tools/heirloom/*.py`), schreibt aber nie. Für die
 Verzauberungsrollen liest er `Spell.dbc`, `SpellItemEnchantment.dbc` und `SkillLineAbility.dbc` der extrahierten
-Client-DBCs (enUS und deDE).
+Client-DBCs (enUS und deDE), für die Schmuckstücke `Spell.dbc` und `SpellDuration.dbc`. Ändert ein Kern-Update das
+Format von `spell_dbc` (234 Spalten) oder `spell_proc`, bricht der Generator ab bzw. muss `tools/heirloom/trinkets.py`
+angepasst werden.
 
 ## Was tun, wenn der Build bricht
 

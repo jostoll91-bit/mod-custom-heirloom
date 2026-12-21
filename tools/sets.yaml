@@ -577,8 +577,7 @@ weapon_types:
 #    stats    = Sekundärwerte je Slot (Ausdauer und Primärwert kommen immer dazu), höchstens 3
 #    looks    = Item, dessen Icon (DisplayID) das Teil auf allen Stufen bekommt
 #    role     = Beschreibung en/de für das Menü des Quartiermeisters ("Stärke, Schaden: Hals und Ringe der Vorhut")
-#  Reserviert für Phase C (Schmuckstücke): id_index 25-30 und Slots 26-27. Schmuckstücke erst ab Stufe 20
-#  (wird trinkets.min_level: 20), Spell-IDs 81000-81999, Entscheidungen in docs/PLAN.md, Phase C.
+#  Schmuckstücke stehen unter trinkets, mit id_index 25-30 und den Slots 26-27.
 # ---------------------------------------------------------------------
 jewelry_slots:
   neck:   { index: 23, inventory_type: 2,  unique: false, name_en: Pendant, name_de: Anhänger }
@@ -586,8 +585,7 @@ jewelry_slots:
   ring_b: { index: 25, inventory_type: 11, unique: true,  name_en: Signet,  name_de: Siegel }
 
 reserved:
-  id_index: [25, 26, 27, 28, 29, 30]    # Schmuckstücke je Kategorie (Phase C)
-  index: [26, 27]                       # trinket_proc, trinket_use (Phase C)
+  id_index: [26, 27, 28, 29, 30]        # Schmuckstücke der übrigen Kategorien (Phase C, nach dem Prototyp str_dps)
 
 categories:
   str_dps:
@@ -656,6 +654,85 @@ categories:
     weights: { stamina: 40, agility: 10, defense: 20, dodge: 10, expertise: 5, hit: 5 }               # Ausdauer vorn
     stats: { neck: [defense, dodge, hit], ring_a: [defense, dodge, expertise], ring_b: [defense, hit, expertise] }
     looks: { neck: 44688, ring_a: 51024, ring_b: 29297 }     # Loque'Nahak's Severed Fang, Thrice Fanged Signet, Band of the Eternal Defender
+
+# ---------------------------------------------------------------------
+#  Schmuckstücke (Phase C): je Kategorie eins mit Proc und eins mit On-Use, beide mit einem passiven Wert.
+#  trinket_slots: feste Slot-Nummern (index) wie bei jewelry_slots. Beide einzigartig anlegbar.
+#  trinkets:
+#    min_level        erste Stufe; darunter gibt es keine Schmuckstücke (Stufen aus global.tiers)
+#    spell_id_start   eigener Bereich 81000-81999, frei in Spell.dbc und spell_dbc (Prüfung im Generator).
+#                     Spell-ID = spell_id_start + spell_index * 100 + Art * 20 + Stufenindex,
+#                     Art 0 = Proc-Aura (Anlegen), 1 = Proc-Buff, 2 = On-Use-Buff. Nie ändern: Auren und
+#                     Abklingzeiten stehen mit der ID in der Charakter-Datenbank.
+#    attack_interval  angenommene Sekunden zwischen zwei Treffern. Erwartete Wartezeit auf einen Proc =
+#                     attack_interval / Proc-Chance, Laufzeit = Dauer / (interne Abklingzeit + Wartezeit).
+#                     Gilt gleich für die Messung an echten Schmuckstücken und für unsere.
+#    use_factor       On-Use im Schnitt so viel stärker als der Proc (Entscheidung des Nutzers: 25 %)
+#    measure          echte Schmuckstücke für die Messung: Qualität und Mindestlevel. Gemessen wird je Item
+#                     Durchschnitt des Effekts / passiver Wert (beides in Punkten nach stat_costs).
+#    buffs            Vorlage (Spell-ID) und Texte je Wert, den ein Proc oder On-Use erhöhen kann. Von der Vorlage
+#                     kommen Dauer, Symbol und Auren; der Generator ersetzt nur die Höhe. $s1 und $d füllt der
+#                     Client aus dem Spell.
+#    proc / use       Vorlagen der Mechanik: aura = Proc-Aura (Chance, Auslöser; interne Abklingzeit aus
+#                     spell_proc), item = Item, von dem Abklingzeit und Kategorie des On-Use kommen
+#                     (Kategorie 1141, 20 s, wie alle WotLK-On-Use-Schmuckstücke).
+#    groups           je Kategorie: id_index (Items), spell_index (Spells), passive Werte, Buffs, Optik,
+#                     Namen von Items und Spells. use_buffs: Wert je Levelbereich (from).
+# ---------------------------------------------------------------------
+trinket_slots:
+  trinket_proc: { index: 26, inventory_type: 12, unique: true }
+  trinket_use:  { index: 27, inventory_type: 12, unique: true }
+
+trinkets:
+  min_level: 20
+  spell_id_start: 81000
+  spell_id_end: 81999
+  attack_interval: 1.5
+  use_factor: 1.25
+  measure: { qualities: [3, 4], min_level: 60 }
+  proc: { aura: 60436 }                     # Grim Toll: 15 % bei Nah- und Fernkampftreffern, 45 s intern
+  use: { item: 37723 }                      # Incisor Fragment: 2 min, Kategorie 1141 (20 s)
+  buffs:
+    strength:
+      template: 60229                       # Darkmoon Card: Greatness (Stärke), 15 s
+      text_en: "Increases your Strength by $s1 for $d."
+      text_de: "Erhöht Eure Stärke $d lang um $s1."
+      aura_en: "Strength increased by $s1."
+      aura_de: "Stärke um $s1 erhöht."
+      proc_en: "Your melee and ranged attacks have a chance to increase your Strength by $s1 for $d."
+      proc_de: "Eure Nahkampf- und Distanzangriffe haben eine Chance, Eure Stärke $d lang um $s1 zu erhöhen."
+    attack_power:
+      template: 60439                       # Loatheb's Shadow, 20 s
+      text_en: "Increases attack power by $s1 for $d."
+      text_de: "Erhöht $d lang die Angriffskraft um $s1."
+      aura_en: "Attack power increased by $s1."
+      aura_de: "Angriffskraft um $s1 erhöht."
+    armor_penetration:
+      template: 60299                       # Incisor Fragment, 20 s (bis zu 6 Stapel, die Kopie ohne)
+      text_en: "Increases your armor penetration rating by $s1 for $d."
+      text_de: "Erhöht Eure Rüstungsdurchschlagwertung $d lang um $s1."
+      aura_en: "Armor penetration rating increased by $s1."
+      aura_de: "Rüstungsdurchschlagwertung um $s1 erhöht."
+  groups:
+    str_dps:
+      id_index: 25
+      spell_index: 0
+      proc:
+        passive: hit
+        buff: strength
+        look: 40256                         # Grim Toll
+        name_en: Insignia
+        name_de: Insignie
+        spell_en: "Might"
+        spell_de: "Macht"
+      use:
+        passive: crit
+        buffs: [ { from: 20, stat: attack_power }, { from: 50, stat: armor_penetration } ]
+        look: 37723                         # Incisor Fragment
+        name_en: Fang
+        name_de: Reißzahn
+        spell_en: "Fury"
+        spell_de: "Zorn"
 
 # ---------------------------------------------------------------------
 #  Waffen je Set

@@ -43,8 +43,9 @@ Vor Änderungen lesen und nach Änderungen aktuell halten:
 - **Clients:** zwei Sprachen, beide 3.3.5a: enUS (Client des Nutzers) und deDE (Client des Bruders)
 - **Extrahierte Client-DBCs** (wirksame Version nach Ladereihenfolge, nicht im Repo):
   enUS unter `/root/client-enUS/DBFilesClient/`, deDE unter `/root/client-enUS/DBFilesClient-deDE/`
-- **Client-Patch:** wird mit identischem Inhalt zweimal gebaut, als `patch-enUS-4.MPQ` (gehört nach `Data/enUS/`)
-  und als `patch-deDE-4.MPQ` (gehört nach `Data/deDE/`)
+- **Client-Patch:** wird zweimal gebaut, als `patch-enUS-4.MPQ` (gehört nach `Data/enUS/`) und als `patch-deDE-4.MPQ`
+  (gehört nach `Data/deDE/`). Beide enthalten dieselbe `Item.dbc` und je eine eigene `Spell.dbc` (Schmuckstücke, seit
+  Phase C), die Patches sind also nicht mehr identisch
 - **Client-Archive:** nicht mehr auf der VM, nur noch die extrahierten DBCs (siehe oben)
 - **Patch M:** Auf dem enUS-Client des Nutzers ist `patch-enUS-M.MPQ` vorhanden, ein reiner Karten-Patch ohne `Item.dbc`.
   Er kollidiert nicht mit unserem Patch und kann ignoriert werden. Seine vier Karten-DBCs (`WorldMapArea`,
@@ -66,8 +67,8 @@ Vor Änderungen lesen und nach Änderungen aktuell halten:
 - Item-Namen: Der englische Name (`name_en` + `slot_names_en` aus `tools/sets.yaml`) kommt nach `item_template.name`,
   der deutsche (`name_de` + `slot_names_de`) nach `item_template_locale` mit `locale` = `'deDE'`.
 - Für DBCs ohne Texte (wie `Item.dbc`) reicht eine gemeinsame Grundlage: `/root/client-enUS/DBFilesClient/Item.dbc`.
-  Für DBCs mit Texten bräuchte jede Sprache ihre eigene Grundlage und ihren eigenen Patch.
-  Das kommt bisher nicht vor.
+  DBCs mit Texten (`Spell.dbc`) baut der Generator je Sprache auf ihrer eigenen Grundlage
+  (`DBFilesClient/` bzw. `DBFilesClient-deDE/`), jede kommt nur in den Patch ihrer Sprache.
 - Keine Passwörter oder Zugangsdaten in dieses Repository schreiben, es landet auf GitHub.
 
 ## Generieren und Freigeben

@@ -2,6 +2,25 @@
 
 Neueste zuerst. Jeder Eintrag nennt, ob ein Neubau, ein neuer Client-Patch oder nur ein Neustart nötig ist.
 
+## 2026-12-21: Schmuckstücke, Prototyp str_dps (Phase C)
+
+Nötig: **Neubau**, Neustart und **neuer Client-Patch** (jetzt mit `Spell.dbc`, je Sprache verschieden), danach `Cache`
+löschen.
+
+- Zwei Schmuckstücke für Krieger-DPS, Vergelter und Todesritter-DPS ab Level 20 (16 Stufen): „Insignia of the
+  Vanguard“ / „Insignie der Vorhut“ (Trefferwertung, Proc Stärke für 15 s) und „Fang of the Vanguard“ / „Reißzahn der
+  Vorhut“ (kritische Trefferwertung, On-Use 20 s Angriffskraft bis 49, ab 50 Rüstungsdurchschlag, 2 min Abklingzeit,
+  Kategorie 1141). Erhältlich beim Quartiermeister und mit `.heirloom give str_dps_trinkets`.
+- 48 eigene Zauber (IDs 81000–81059) in `spell_dbc` und den Client-Patches, interne Abklingzeit des Procs (45 s) in
+  `spell_proc`.
+- Der Quartiermeister zeigt Gruppen erst ab ihrer niedrigsten Stufe, `.heirloom give` lehnt darunter ab.
+- Abklingzeit beim Stufenwechsel: Wird ein On-Use-Schmuckstück umgewandelt (Levelaufstieg, Login, Erhalt, Post), läuft
+  die Abklingzeit beim neuen Zauber weiter, die 20-s-Sperre der Kategorie 1141 ebenso. Neuer Schritt im Selbsttest.
+- Zwei Teile desselben Sets und Slots lassen sich nicht gleichzeitig anlegen (Schmuckstücke, Ringe, alle Slots außer
+  Einhandwaffen, die Sets ohne Schild doppelt bekommen). Meldung auf Deutsch oder Englisch je nach Client.
+- README: Hinweis auf Konflikte mit anderen Patches, die die `Spell.dbc` ändern.
+- Neue Tests in `tools/tests/test_trinkets.py`.
+
 ## 2026-12-21: Fünf Verzauberungsrollen entfernt
 
 Nötig: nur Neustart. Kein Neubau, kein neuer Patch.

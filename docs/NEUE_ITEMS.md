@@ -52,8 +52,8 @@ Wir bauen ein Bären-Set für Druiden: viel Ausdauer, Beweglichkeit und Ausweich
 grep -E '^    id_index:|^  id_index:' tools/sets.yaml
 ```
 
-Vergeben sind 0 bis 18 (Sets) und 19 bis 24 (Hals und Ringe), 25 bis 30 sind für Schmuckstücke reserviert
-(`reserved` in `sets.yaml`). Die nächste freie Nummer ist also **31**, die letzte mögliche 49.
+Vergeben sind 0 bis 18 (Sets), 19 bis 24 (Hals und Ringe) und 25 (Schmuckstücke `str_dps`), 26 bis 30 sind für die
+übrigen Schmuckstücke reserviert (`reserved` in `sets.yaml`). Die nächste freie Nummer ist also **31**, die letzte mögliche 49.
 
 **b) Unter `sets:` eintragen**, zum Beispiel direkt nach `druid_feral`. Die Einrückung (2 und 4 Leerzeichen) ist wichtig:
 

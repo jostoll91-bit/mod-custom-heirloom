@@ -57,9 +57,15 @@ Ohne Patch kennt der Client die Items nicht: Sie erscheinen mit Fragezeichen und
 3. Den Ordner `Cache` im WoW-Verzeichnis löschen. Sonst zeigen Tooltips alte Werte und Namen.
 4. WoW starten.
 
-Beide Dateien haben denselben Inhalt (`Item.dbc`), nur Name und Ordner unterscheiden sich. Die Item-Namen kommen vom
-Server, in der Sprache des Clients. Ein neuer Patch ist nur nötig, wenn Items dazukommen oder sich Optik oder Art
-ändert. Das meldet `tools/release.py`. Bei reinen Werteänderungen genügt es, `Cache` zu löschen.
+Beide Dateien enthalten dieselbe `Item.dbc` und je eine eigene `Spell.dbc` (Zauber der Schmuckstücke, mit den Texten
+der jeweiligen Sprache). Deshalb gehört jede Datei nur zu ihrem Client. Die Item-Namen kommen vom Server, in der Sprache
+des Clients. Ein neuer Patch ist nötig, wenn Items oder Zauber dazukommen oder sich Optik, Art oder die Höhe eines
+Effekts ändert. Das meldet `tools/release.py`. Bei reinen Werteänderungen an Items genügt es, `Cache` zu löschen.
+
+**Andere Patches mit `Spell.dbc`:** Ändert ein anderer Patch im Client ebenfalls die `Spell.dbc`, gewinnt der mit dem
+höheren Namen (z. B. `patch-enUS-5.MPQ` vor `-4`), und die Zauber der anderen Seite fehlen. Dann zeigen die
+Schmuckstücke keinen Tooltip-Text und das On-Use lässt sich nicht benutzen, oder der andere Patch verliert seine
+Zauber. Beide Änderungen müssen dann in eine gemeinsame `Spell.dbc`. `patch-enUS-M.MPQ` enthält keine `Spell.dbc`.
 
 ## Konfiguration
 
@@ -132,8 +138,8 @@ verwendbar“. `check` und `selftest` melden je Prüfpunkt **OK** oder **FEHLER*
 | Befehl | Wirkung |
 |---|---|
 | `.heirloom check` | Ändert nichts. Prüft, ob jeder Eintrag der Zuordnungstabelle in `item_template` und `item_dbc` steht, in der Datenbank und im laufenden Server, ob das Modul aktiv ist, ob alle Verzauberungsrollen geladen sind und ob die Preise gültig sind. Geht auch in der Serverkonsole (ohne Punkt: `heirloom check`). |
-| `.heirloom selftest` | Testet die Umwandlung am eigenen Charakter mit einem Test-Item und entfernt es danach wieder. Das Ergebnis erscheint, sobald die Datenbank gespeichert hat. |
-| `.heirloom give <Set>` | Gibt dem eigenen Charakter das ganze Set samt Waffen in der Stufe seines Levels, z. B. `.heirloom give mage`. Ohne Namen listet er die Sets der eigenen Klasse. |
+| `.heirloom selftest` | Testet die Umwandlung am eigenen Charakter mit einem Test-Item und entfernt es danach wieder, dazu die Übertragung der Abklingzeit eines On-Use-Schmuckstücks auf die neue Stufe. Das Ergebnis erscheint, sobald die Datenbank gespeichert hat. |
+| `.heirloom give <Set>` | Gibt dem eigenen Charakter das ganze Set samt Waffen in der Stufe seines Levels, z. B. `.heirloom give mage`. Ohne Namen listet er die Sets der eigenen Klasse. Hals und Ringe heißen wie die Kategorie (`str_dps`), Schmuckstücke `<Kategorie>_trinkets` (`str_dps_trinkets`, erst ab Level 20). |
 
 `give` lehrt die Waffenfertigkeiten, legt an, was auf einen leeren Platz passt, und legt den Rest in den Rucksack (nicht
 in weitere Taschen). Einhandwaffen gibt es doppelt, wenn das Set keinen Schild hat. Sets anderer Klassen lehnt er ab.
@@ -145,6 +151,9 @@ Ablauf und was der Test nicht abdeckt, beschreibt [docs/ARCHITECTURE.md](docs/AR
 Items erzeugen: `.additem 950040` (Brust, Stufe 1). Das Item springt sofort auf die Stufe, die zum Level passt.
 
 ## Wichtig
+
+Zwei Teile desselben Sets und Slots (z. B. zwei Stufen desselben Rings) lassen sich nicht gleichzeitig anlegen,
+ausgenommen Einhandwaffen. Die Abklingzeit eines On-Use-Schmuckstücks läuft beim Stufenwechsel weiter.
 
 **Erbstücke nie einfach aus der Datenbank entfernen.** Findet der Server zu einem Item keinen Eintrag in
 `item_template`, löscht er es beim Login endgültig aus dem Inventar. Vor dem Entfernen des Moduls
