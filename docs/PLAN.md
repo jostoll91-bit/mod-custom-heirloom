@@ -383,7 +383,8 @@ Test `test_same_tier_same_item_level`.
 ### Verzauberungs-Rollen
 - Aus `Spell.dbc`: Effekt 53 (ENCHANT_ITEM), `BaseLevel` 0; dazu die Rollen-Items aus `item_template`
   (Klasse 0, Unterklasse 6, `spellid_1` = Zauber). Slot aus `EquippedItemClass`/`InventoryTypeMask`/`SubClassMask`.
-- Nur Umhang, Brust, Armschienen, Handschuhe, Stiefel, Schild, Einhand, Zweihand. Liste en/de mit Item-IDs, nach Slot
+- Nur Umhang, Brust, Armschienen, Handschuhe, Stiefel, Schild, Einhand, Zweihand; ausdrücklich kein Kopf,
+  keine Schultern, keine Beine (Entscheidung des Nutzers). Liste en/de mit Item-IDs, nach Slot
   gruppiert, als Datei in `docs/`. Du wählst aus, die Auswahl kommt in `sets.yaml`.
 - **Entscheidung des Nutzers (2026-12-21):** Es bleibt bei `BaseLevel` 0, höhere Verzauberungen bringt der Spieler
   selbst mit.
@@ -407,11 +408,22 @@ Test `test_same_tier_same_item_level`.
 ## Phase C: Schmuckstücke (Planung)
 
 Umsetzung nach Phase B, auf dem Klon. Je Kategorie zwei Schmuckstücke: eins mit Proc, eins mit On-Use, beide mit
-einem passiven Wert. Vorgehen: erst Prototyp `str_dps`, dann die übrigen Kategorien.
+einem passiven Wert. Keine komplexen Effekte (kein Schaden, keine Heilung, keine Stapel), nur Wertebuffs. Das On-Use
+ist im Schnitt etwa 25 % stärker als das Proc. Vorgehen: erst Prototyp `str_dps`, dann die übrigen Kategorien.
+
+| Kategorie | Proc | On-Use |
+|---|---|---|
+| `str_dps` | Stärke | Rüstungsdurchschlag (bis Stufe 49 Angriffskraft) |
+| `agi_dps` | Beweglichkeit | Kritisch |
+| `caster_dps` | Zaubermacht | Tempo |
+| `healer` | Zaubermacht | Tempo |
+| `str_tank` | Ausweichen | Rüstung |
+| `agi_tank` | Beweglichkeit | Rüstung |
 
 ### Entscheidungen des Nutzers (2026-12-21)
 1. **druid_feral** bekommt beide Kategorien, `agi_dps` und `agi_tank` (wie bei Hals und Ringen in Phase A).
-2. **Ab Stufe 20**, also 16 Stufen (20 bis 80). Steht ausdrücklich in `sets.yaml` als `trinkets.min_level: 20`.
+2. **Ab Stufe 20**, also 16 Stufen (20 bis 80 der Stufenliste). Kommt bei der Umsetzung ausdrücklich in `sets.yaml` als
+   `trinkets.min_level: 20`, bis dahin als Kommentar bei `reserved`.
 3. **Abklingzeit:** Das On-Use behält die gemeinsame Kategorie der WotLK-On-Use-Schmuckstücke
    (`spellcategory 1141`, 20 s), verhält sich also wie ein normales WotLK-On-Use. Das Burst-Makro (`/use 13`,
    `/use 14`) funktioniert trotzdem, weil jeder Charakter nur ein On-Use und ein Proc von uns trägt. Tests: Proc und
@@ -420,6 +432,9 @@ einem passiven Wert. Vorgehen: erst Prototyp `str_dps`, dann die übrigen Katego
 5. **Spell-IDs:** Bereich prüfen (Ergebnis unten).
 6. **README:** Hinweis, dass der Client-Patch ab Phase C die `Spell.dbc` enthält und mit anderen Patches kollidiert,
    die ebenfalls die `Spell.dbc` ändern.
+7. **Spell.dbc in beiden Patches** (`patch-enUS-4.MPQ` und `patch-deDE-4.MPQ`). Weil `Spell.dbc` Texte enthält, braucht
+   jede Sprache ihre eigene Grundlage (`DBFilesClient/` bzw. `DBFilesClient-deDE/`); die beiden Patches sind ab
+   Phase C also nicht mehr identisch. CLAUDE.md dann anpassen.
 
 ### Spell-IDs: Prüfung und Wahl
 - **Bestand:** `Spell.dbc` (enUS, deDE und Server gleich): 49 839 Zeilen, IDs 1 bis 80 864, 234 Felder,

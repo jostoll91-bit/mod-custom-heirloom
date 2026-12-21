@@ -556,7 +556,8 @@ weapon_types:
 #               Hals/Ring zu Brust bei blauen Items (Median, sonst je Stufe, siehe docs/SETS.md)
 #    stats    = Sekundärwerte je Slot (Ausdauer und Primärwert kommen immer dazu), höchstens 3
 #    looks    = Item, dessen Icon (DisplayID) das Teil auf allen Stufen bekommt
-#  Reserviert für Phase C (Schmuckstücke): id_index 25-30 und Slots 26-27.
+#  Reserviert für Phase C (Schmuckstücke): id_index 25-30 und Slots 26-27. Schmuckstücke erst ab Stufe 20
+#  (wird trinkets.min_level: 20), Spell-IDs 81000-81999, Entscheidungen in docs/PLAN.md, Phase C.
 # ---------------------------------------------------------------------
 jewelry_slots:
   neck:   { index: 23, inventory_type: 2,  unique: false, name_en: Pendant, name_de: Anhänger }
