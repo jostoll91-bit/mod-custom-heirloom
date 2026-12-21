@@ -29,6 +29,7 @@ SPELL_EFFECT_APPLY_AURA = 6
 AURA_PROC_TRIGGER_SPELL = 42
 AURA_MOD_STAT, AURA_MOD_ATTACK_POWER, AURA_MOD_RANGED_ATTACK_POWER = 29, 99, 124
 AURA_MOD_DAMAGE_DONE, AURA_MOD_HEALING_DONE, AURA_MOD_RATING = 13, 135, 189
+AURA_MOD_RESISTANCE, SPELL_SCHOOL_MASK_NORMAL = 22, 1       # resistance of the physical school = armor
 MOD_STAT = {0: "strength", 1: "agility", 2: "stamina", 3: "intellect", 4: "spirit"}
 # Ratings that a buff of a template may carry, as bits of CombatRating
 RATING_BIT = {"armor_penetration": 24, "crit": 8, "haste": 18, "hit": 5, "expertise": 23, "dodge": 2, "parry": 3,
@@ -93,6 +94,8 @@ class SpellData:
                 stat = "attack_power"
             elif aura == AURA_MOD_DAMAGE_DONE and misc & 126:
                 stat = "spell_power"
+            elif aura == AURA_MOD_RESISTANCE and misc == SPELL_SCHOOL_MASK_NORMAL:
+                stat = "armor"
             elif aura == AURA_MOD_RATING and misc > 0:
                 stat = next((name for name, bit in RATING_BIT.items() if misc & (1 << bit)), "rating")
             elif (aura == AURA_MOD_RANGED_ATTACK_POWER and AURA_MOD_ATTACK_POWER in auras) or (
@@ -168,6 +171,8 @@ def measure_effects(db, spells, config):
         else:
             continue
         found = spells.buff_points(buff, costs)
+        if found and found[0] == "armor":
+            continue                                        # armor has no stat cost, see measure_armor
         duration = spells.duration(buff) if buff in spells.spells else None
         if not found or not duration or cooldown <= 0 or (chance is not None and not 0 < chance <= 100):
             continue
@@ -188,6 +193,43 @@ def proc_ratio(effects):
     return median(ratios)
 
 
+ArmorPair = namedtuple("ArmorPair", "entry name item_level armor duration cooldown others points ratio")
+
+
+def measure_armor(db, spells, config):
+    """Armor per point: every real on-use trinket that only raises armor, against the on-use trinkets of the same item
+    level with the same duration and cooldown that raise one stat. Ratio = armor / median points of the others, the
+    cost of one point of armor is 1 / median ratio."""
+    costs = config["budget"]["stat_costs"]
+    rows = db.query(
+        "SELECT entry, name, ItemLevel, spellid_1, spellcooldown_1 FROM item_template "
+        f"WHERE InventoryType = {TRINKET} AND spelltrigger_1 = {TRIGGER_ON_USE} AND spellid_1 > 0 "
+        "AND spellcooldown_1 > 0 ORDER BY ItemLevel, entry")
+    found = []
+    for row in rows:
+        spell_id = int(row["spellid_1"])
+        buff = spells.buff_points(spell_id, costs) if spell_id in spells.spells else None
+        if buff and spells.duration(spell_id):
+            found.append((row, buff, spells.duration(spell_id)))
+    pairs = []
+    for row, (stat, value, _), duration in found:
+        if stat != "armor":
+            continue
+        others = [(other, points) for other, (other_stat, _, points), other_duration in found
+                  if other_stat not in ("armor", "rating") and other["ItemLevel"] == row["ItemLevel"]
+                  and other_duration == duration and other["spellcooldown_1"] == row["spellcooldown_1"]]
+        if not others:
+            continue
+        points = median(points for _, points in others)
+        pairs.append(ArmorPair(int(row["entry"]), row["name"], int(row["ItemLevel"]), value, duration,
+                               int(row["spellcooldown_1"]) / 1000,
+                               ", ".join(f"{other['entry']} {other['name']} ({points:.0f} P.)"
+                                         for other, points in others), points, value / points))
+    if len(pairs) < 2:
+        raise SystemExit("Zu wenige echte On-Use-Schmuckstücke mit Rüstung für die Umrechnung")
+    return pairs, median(pair.ratio for pair in pairs)
+
+
 def spell_id(config, group, kind, tier_index):
     settings = config["trinkets"]
     return (settings["spell_id_start"] + config["trinkets"]["groups"][group]["spell_index"] * IDS_PER_GROUP
@@ -206,7 +248,8 @@ def build_spell(spells, template, spell, value=None, trigger=None):
             row[TRIGGER_SPELL + i] = trigger
         elif value is not None and row[APPLY_AURA + i] in (AURA_MOD_STAT, AURA_MOD_ATTACK_POWER,
                                                            AURA_MOD_RANGED_ATTACK_POWER, AURA_MOD_RATING,
-                                                           AURA_MOD_DAMAGE_DONE, AURA_MOD_HEALING_DONE):
+                                                           AURA_MOD_DAMAGE_DONE, AURA_MOD_HEALING_DONE,
+                                                           AURA_MOD_RESISTANCE):
             if _signed(row[DIE_SIDES + i]) > 1:
                 raise SystemExit(f"Vorlage {template}: Wert mit Zufallsbereich, nicht als Vorlage geeignet")
             row[BASE_POINTS + i] = struct.unpack("<I", struct.pack("<i", value - 1))[0]
@@ -258,27 +301,42 @@ def spell_dbc_row(numbers, texts, columns, unsigned):
     return row
 
 
-def load_mechanics(db, spells, config):
-    """Chance and internal cooldown of the proc template, cooldown and category of the on-use template."""
+def buff_stat(config, buff):
+    """The stat a buff of trinkets.buffs raises: its name, unless it names one with 'stat'."""
+    return config["trinkets"]["buffs"][buff].get("stat", buff)
+
+
+def load_mechanics(db, spells, config, armor_cost):
+    """Chance, internal cooldown and spell_proc row of every proc template, cooldown and category of the on-use
+    template. armor_cost: points per armor (measure_armor), checked here for the buff templates."""
     settings = config["trinkets"]
-    aura = settings["proc"]["aura"]
-    if aura not in spells.spells or [spells.spells[aura][APPLY_AURA + i] for i in range(3)].count(
-            AURA_PROC_TRIGGER_SPELL) != 1:
-        raise SystemExit(f"trinkets.proc.aura {aura}: keine Proc-Aura mit genau einem ausgelösten Zauber")
-    proc = proc_row(db, aura, aura)
-    if not proc["Cooldown"] or proc["ProcsPerMinute"]:
-        raise SystemExit(f"trinkets.proc.aura {aura}: braucht eine interne Abklingzeit und keine Procs pro Minute")
+    procs = {}
+    for name, trigger in settings["procs"].items():
+        aura = trigger["aura"]
+        if aura not in spells.spells or [spells.spells[aura][APPLY_AURA + i] for i in range(3)].count(
+                AURA_PROC_TRIGGER_SPELL) != 1:
+            raise SystemExit(f"trinkets.procs.{name} {aura}: keine Proc-Aura mit genau einem ausgelösten Zauber")
+        proc = proc_row(db, aura, aura)
+        if not proc["Cooldown"] or proc["ProcsPerMinute"]:
+            raise SystemExit(f"trinkets.procs.{name} {aura}: braucht eine interne Abklingzeit und keine Procs pro "
+                             "Minute")
+        scripts = db.query(f"SELECT ScriptName FROM spell_script_names WHERE spell_id = {aura}")
+        if scripts:
+            raise SystemExit(f"trinkets.procs.{name} {aura}: hat ein Skript ({scripts[0]['ScriptName']}), das die "
+                             "Kopie nicht hätte")
+        procs[name] = {"cooldown": proc["Cooldown"] / 1000,
+                       "chance": proc["Chance"] or spells.spells[aura][PROC_CHANCE], "row": proc}
     rows = db.query("SELECT spelltrigger_1, spellcooldown_1, spellcategory_1, spellcategorycooldown_1 "
                     f"FROM item_template WHERE entry = {settings['use']['item']}")
     if len(rows) != 1 or int(rows[0]["spelltrigger_1"]) != TRIGGER_ON_USE or int(rows[0]["spellcooldown_1"]) <= 0:
         raise SystemExit(f"trinkets.use.item {settings['use']['item']}: kein Item mit On-Use und Abklingzeit")
     item = {key: int(value) for key, value in rows[0].items()}
-    for stat, buff in settings["buffs"].items():
-        found = spells.buff_points(buff["template"], config["budget"]["stat_costs"], template=True)
-        if not found or found[0] != stat or not spells.duration(buff["template"]):
-            raise SystemExit(f"trinkets.buffs.{stat}: Vorlage {buff['template']} erhöht nicht genau {stat}")
-    return {"proc_cooldown": proc["Cooldown"] / 1000,
-            "proc_chance": proc["Chance"] or spells.spells[aura][PROC_CHANCE], "proc_row": proc,
-            "use_cooldown": item["spellcooldown_1"] / 1000,
+    costs = {**config["budget"]["stat_costs"], "armor": armor_cost}
+    for name, buff in settings["buffs"].items():
+        found = spells.buff_points(buff["template"], costs, template=True)
+        if not found or found[0] != buff_stat(config, name) or not spells.duration(buff["template"]):
+            raise SystemExit(f"trinkets.buffs.{name}: Vorlage {buff['template']} erhöht nicht genau "
+                             f"{buff_stat(config, name)}")
+    return {"procs": procs, "use_cooldown": item["spellcooldown_1"] / 1000,
             "use_item": {"cooldown": item["spellcooldown_1"], "category": item["spellcategory_1"],
                          "category_cooldown": item["spellcategorycooldown_1"]}}

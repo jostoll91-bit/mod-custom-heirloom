@@ -14,6 +14,7 @@
 #  v0.8: Optik aller 19 Sets in fünf Abschnitten (Todesritter drei), Waffen je Abschnitt, Roben.
 #  v0.4: id_index je Set für dauerhaft stabile Item-IDs.
 #  v0.9: feste Stufenliste (global.tiers) statt Intervall, Waffentempo je Set, Hals und Ringe nach Kategorien.
+#  v1.0: Schmuckstücke aller sechs Kategorien, ab Level 1 (Phase C).
 # =====================================================================
 
 global:
@@ -584,9 +585,6 @@ jewelry_slots:
   ring_a: { index: 24, inventory_type: 11, unique: true,  name_en: Band,    name_de: Reif }
   ring_b: { index: 25, inventory_type: 11, unique: true,  name_en: Signet,  name_de: Siegel }
 
-reserved:
-  id_index: [26, 27, 28, 29, 30]        # Schmuckstücke der übrigen Kategorien (Phase C, nach dem Prototyp str_dps)
-
 categories:
   str_dps:
     id_index: 19
@@ -659,39 +657,58 @@ categories:
 #  Schmuckstücke (Phase C): je Kategorie eins mit Proc und eins mit On-Use, beide mit einem passiven Wert.
 #  trinket_slots: feste Slot-Nummern (index) wie bei jewelry_slots. Beide einzigartig anlegbar.
 #  trinkets:
-#    min_level        erste Stufe; darunter gibt es keine Schmuckstücke (Stufen aus global.tiers)
+#    Schmuckstücke gibt es auf allen Stufen ab Level 1, wie alle anderen Teile: Der Quartiermeister gibt alles auf
+#    einmal, kein Teil braucht einen zweiten Besuch (Regel in docs/PLAN.md).
 #    spell_id_start   eigener Bereich 81000-81999, frei in Spell.dbc und spell_dbc (Prüfung im Generator).
 #                     Spell-ID = spell_id_start + spell_index * 100 + Art * 20 + Stufenindex,
 #                     Art 0 = Proc-Aura (Anlegen), 1 = Proc-Buff, 2 = On-Use-Buff. Nie ändern: Auren und
 #                     Abklingzeiten stehen mit der ID in der Charakter-Datenbank.
-#    attack_interval  angenommene Sekunden zwischen zwei Treffern. Erwartete Wartezeit auf einen Proc =
-#                     attack_interval / Proc-Chance, Laufzeit = Dauer / (interne Abklingzeit + Wartezeit).
-#                     Gilt gleich für die Messung an echten Schmuckstücken und für unsere.
+#    attack_interval  angenommene Sekunden zwischen zwei Auslösern (Treffer, Zauber, erlittener Treffer). Erwartete
+#                     Wartezeit auf einen Proc = attack_interval / Proc-Chance, Laufzeit = Dauer / (interne
+#                     Abklingzeit + Wartezeit). Gilt gleich für die Messung an echten Schmuckstücken und für unsere.
 #    use_factor       On-Use im Schnitt so viel stärker als der Proc (Entscheidung des Nutzers: 25 %)
 #    measure          echte Schmuckstücke für die Messung: Qualität und Mindestlevel. Gemessen wird je Item
 #                     Durchschnitt des Effekts / passiver Wert (beides in Punkten nach stat_costs).
-#    buffs            Vorlage (Spell-ID) und Texte je Wert, den ein Proc oder On-Use erhöhen kann. Von der Vorlage
-#                     kommen Dauer, Symbol und Auren; der Generator ersetzt nur die Höhe. $s1 und $d füllt der
-#                     Client aus dem Spell.
-#    proc / use       Vorlagen der Mechanik: aura = Proc-Aura (Chance, Auslöser; interne Abklingzeit aus
-#                     spell_proc), item = Item, von dem Abklingzeit und Kategorie des On-Use kommen
+#    procs            Auslöser: aura = Vorlage der Proc-Aura (Chance und Auslöser aus Spell.dbc, interne Abklingzeit
+#                     und Filter aus spell_proc), text_en/text_de = Text, {effect} ersetzt der Generator durch
+#                     effect_en/effect_de des Buffs.
+#    use              item = Item, von dem Abklingzeit und Kategorie des On-Use kommen
 #                     (Kategorie 1141, 20 s, wie alle WotLK-On-Use-Schmuckstücke).
-#    groups           je Kategorie: id_index (Items), spell_index (Spells), passive Werte, Buffs, Optik,
-#                     Namen von Items und Spells. use_buffs: Wert je Levelbereich (from).
+#    buffs            Vorlage (Spell-ID) und Texte je Buff. Name = Wert, außer stat ist angegeben (zwei Buffs mit
+#                     demselben Wert, aber anderer Vorlage). Von der Vorlage kommen Dauer, Symbol und Auren; der
+#                     Generator ersetzt nur die Höhe. $s1 und $d füllt der Client aus dem Spell. Rüstung (armor)
+#                     rechnet der Generator über echte On-Use-Schmuckstücke in Punkte um (Bericht).
+#    groups           je Kategorie: id_index (Items), spell_index (Spells), passive Werte, Auslöser, Buffs, Optik,
+#                     Namen von Items und Spells. use.buffs: Buff je Levelbereich (from, der erste ab Level 1).
 # ---------------------------------------------------------------------
 trinket_slots:
   trinket_proc: { index: 26, inventory_type: 12, unique: true }
   trinket_use:  { index: 27, inventory_type: 12, unique: true }
 
 trinkets:
-  min_level: 20
   spell_id_start: 81000
   spell_id_end: 81999
   attack_interval: 1.5
   use_factor: 1.25
   measure: { qualities: [3, 4], min_level: 60 }
-  proc: { aura: 60436 }                     # Grim Toll: 15 % bei Nah- und Fernkampftreffern, 45 s intern
   use: { item: 37723 }                      # Incisor Fragment: 2 min, Kategorie 1141 (20 s)
+  procs:
+    melee:                                  # Grim Toll: 15 % bei Nah- und Fernkampftreffern, 45 s intern
+      aura: 60436
+      text_en: "Your melee and ranged attacks have a chance to {effect}."
+      text_de: "Eure Nahkampf- und Distanzangriffe haben eine Chance, {effect}."
+    harmful_spell:                          # Flare of the Heavens: 10 % bei Treffern schädlicher Zauber, 45 s intern
+      aura: 64714
+      text_en: "Your harmful spells have a chance to {effect}."
+      text_de: "Eure Schaden verursachenden Zauber haben eine Chance, {effect}."
+    healing_spell:                          # Forethought Talisman: 20 % bei Heilzaubern, 45 s intern
+      aura: 60529
+      text_en: "Your healing spells have a chance to {effect}."
+      text_de: "Eure Heilzauber haben eine Chance, {effect}."
+    struck_melee:                           # The Black Heart: 25 % bei erlittenen Nahkampftreffern, 50 s intern
+      aura: 67653
+      text_en: "Each time a melee attack strikes you, you have a chance to {effect}."
+      text_de: "Jedes Mal, wenn Euch ein Nahkampfangriff trifft, habt Ihr eine Chance, {effect}."
   buffs:
     strength:
       template: 60229                       # Darkmoon Card: Greatness (Stärke), 15 s
@@ -699,8 +716,41 @@ trinkets:
       text_de: "Erhöht Eure Stärke $d lang um $s1."
       aura_en: "Strength increased by $s1."
       aura_de: "Stärke um $s1 erhöht."
-      proc_en: "Your melee and ranged attacks have a chance to increase your Strength by $s1 for $d."
-      proc_de: "Eure Nahkampf- und Distanzangriffe haben eine Chance, Eure Stärke $d lang um $s1 zu erhöhen."
+      effect_en: "increase your Strength by $s1 for $d"
+      effect_de: "Eure Stärke $d lang um $s1 zu erhöhen"
+    agility:
+      template: 60233                       # Darkmoon Card: Greatness (Beweglichkeit), 15 s
+      text_en: "Increases your Agility by $s1 for $d."
+      text_de: "Erhöht Eure Beweglichkeit $d lang um $s1."
+      aura_en: "Agility increased by $s1."
+      aura_de: "Beweglichkeit um $s1 erhöht."
+      effect_en: "increase your Agility by $s1 for $d"
+      effect_de: "Eure Beweglichkeit $d lang um $s1 zu erhöhen"
+    spell_power:
+      template: 64713                       # Flare of the Heavens, 10 s
+      text_en: "Increases spell power by $s1 for $d."
+      text_de: "Erhöht die Zaubermacht $d lang um $s1."
+      aura_en: "Spell power increased by $s1."
+      aura_de: "Zaubermacht um $s1 erhöht."
+      effect_en: "increase your spell power by $s1 for $d"
+      effect_de: "Eure Zaubermacht $d lang um $s1 zu erhöhen"
+    spell_power_heal:
+      stat: spell_power
+      template: 60479                       # Forge Ember, 10 s (eigenes Symbol für die Heiler)
+      text_en: "Increases spell power by $s1 for $d."
+      text_de: "Erhöht die Zaubermacht $d lang um $s1."
+      aura_en: "Spell power increased by $s1."
+      aura_de: "Zaubermacht um $s1 erhöht."
+      effect_en: "increase your spell power by $s1 for $d"
+      effect_de: "Eure Zaubermacht $d lang um $s1 zu erhöhen"
+    dodge:
+      template: 75477                       # Petrified Twilight Scale (Scaly Nimbleness), 10 s
+      text_en: "Increases dodge rating by $s1 for $d."
+      text_de: "Erhöht die Ausweichwertung $d lang um $s1."
+      aura_en: "Dodge rating increased by $s1."
+      aura_de: "Ausweichwertung um $s1 erhöht."
+      effect_en: "increase your dodge rating by $s1 for $d"
+      effect_de: "Eure Ausweichwertung $d lang um $s1 zu erhöhen"
     attack_power:
       template: 60439                       # Loatheb's Shadow, 20 s
       text_en: "Increases attack power by $s1 for $d."
@@ -713,12 +763,38 @@ trinkets:
       text_de: "Erhöht Eure Rüstungsdurchschlagwertung $d lang um $s1."
       aura_en: "Armor penetration rating increased by $s1."
       aura_de: "Rüstungsdurchschlagwertung um $s1 erhöht."
+    crit:
+      template: 24543                       # Hazza'rah's Charm of Destruction (Massive Destruction), 20 s
+      text_en: "Increases your critical strike rating by $s1 for $d."
+      text_de: "Erhöht Eure kritische Trefferwertung $d lang um $s1."
+      aura_en: "Critical strike rating increased by $s1."
+      aura_de: "Kritische Trefferwertung um $s1 erhöht."
+    haste:
+      template: 64527                       # Platinum Disks of Swiftness, 20 s
+      text_en: "Increases your haste rating by $s1 for $d."
+      text_de: "Erhöht Eure Tempowertung $d lang um $s1."
+      aura_en: "Haste rating increased by $s1."
+      aura_de: "Tempowertung um $s1 erhöht."
+    haste_heal:
+      stat: haste
+      template: 67683                       # Shard of the Crystal Heart (Celerity), 20 s (eigenes Symbol)
+      text_en: "Increases your haste rating by $s1 for $d."
+      text_de: "Erhöht Eure Tempowertung $d lang um $s1."
+      aura_en: "Haste rating increased by $s1."
+      aura_de: "Tempowertung um $s1 erhöht."
+    armor:
+      template: 65011                       # Furnace Stone, 20 s
+      text_en: "Increases armor by $s1 for $d."
+      text_de: "Erhöht die Rüstung $d lang um $s1."
+      aura_en: "Armor increased by $s1."
+      aura_de: "Rüstung um $s1 erhöht."
   groups:
     str_dps:
       id_index: 25
       spell_index: 0
       proc:
         passive: hit
+        trigger: melee
         buff: strength
         look: 40256                         # Grim Toll
         name_en: Insignia
@@ -727,12 +803,112 @@ trinkets:
         spell_de: "Macht"
       use:
         passive: crit
-        buffs: [ { from: 20, stat: attack_power }, { from: 50, stat: armor_penetration } ]
+        buffs: [ { from: 1, buff: attack_power }, { from: 50, buff: armor_penetration } ]
         look: 37723                         # Incisor Fragment
         name_en: Fang
         name_de: Reißzahn
         spell_en: "Fury"
         spell_de: "Zorn"
+    agi_dps:
+      id_index: 26
+      spell_index: 1
+      proc:
+        passive: hit
+        trigger: melee
+        buff: agility
+        look: 40684                         # Mirror of Truth
+        name_en: Talon
+        name_de: Kralle
+        spell_en: "Grace"
+        spell_de: "Anmut"
+      use:
+        passive: attack_power
+        buffs: [ { from: 1, buff: crit } ]
+        look: 45131                         # Jouster's Fury
+        name_en: Emblem
+        name_de: Emblem
+        spell_en: "Keen Edge"
+        spell_de: "Scharfe Schneide"
+    caster_dps:
+      id_index: 27
+      spell_index: 2
+      proc:
+        passive: crit
+        trigger: harmful_spell
+        buff: spell_power
+        look: 45518                         # Flare of the Heavens
+        name_en: Orb
+        name_de: Kugel
+        spell_en: "Surge"
+        spell_de: "Woge"
+      use:
+        passive: spell_power
+        buffs: [ { from: 1, buff: haste } ]
+        look: 46088                         # Platinum Disks of Swiftness
+        name_en: Tome
+        name_de: Foliant
+        spell_en: "Quickening"
+        spell_de: "Beschleunigung"
+    healer:
+      id_index: 28
+      spell_index: 3
+      proc:
+        passive: mp5
+        trigger: healing_spell
+        buff: spell_power_heal
+        look: 40258                         # Forethought Talisman
+        name_en: Chalice
+        name_de: Kelch
+        spell_en: "Blessing"
+        spell_de: "Segen"
+      use:
+        passive: spell_power
+        buffs: [ { from: 1, buff: haste_heal } ]
+        look: 48722                         # Shard of the Crystal Heart
+        name_en: Phial
+        name_de: Phiole
+        spell_en: "Devotion"
+        spell_de: "Hingabe"
+    str_tank:
+      id_index: 29
+      spell_index: 4
+      proc:
+        passive: stamina
+        trigger: struck_melee
+        buff: dodge
+        look: 47216                         # The Black Heart
+        name_en: Badge
+        name_de: Abzeichen
+        spell_en: "Vigilance"
+        spell_de: "Wachsamkeit"
+      use:
+        passive: defense
+        buffs: [ { from: 1, buff: armor } ]
+        look: 45313                         # Furnace Stone
+        name_en: Stone
+        name_de: Stein
+        spell_en: "Rockwall"
+        spell_de: "Felsenwall"
+    agi_tank:
+      id_index: 30
+      spell_index: 5
+      proc:
+        passive: stamina
+        trigger: struck_melee
+        buff: agility
+        look: 54571                         # Petrified Twilight Scale
+        name_en: Fetish
+        name_de: Fetisch
+        spell_en: "Instinct"
+        spell_de: "Instinkt"
+      use:
+        passive: defense
+        buffs: [ { from: 1, buff: armor } ]
+        look: 36993                         # Seal of the Pantheon
+        name_en: Rune
+        name_de: Rune
+        spell_en: "Tough Hide"
+        spell_de: "Zähes Fell"
 
 # ---------------------------------------------------------------------
 #  Waffen je Set

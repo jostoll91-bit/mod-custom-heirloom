@@ -124,16 +124,7 @@ void HeirloomMgr::LoadTiers()
     _setNames.clear();
     for (HeirloomCore::SetRow const& row : HeirloomCore::LoadSetRows())
     {
-        uint8 minLevel = std::numeric_limits<uint8>::max();
-        for (auto const& [key, tiers] : _entriesBySlot)
-            if (uint32(key >> 32) == row.SetId)
-                for (auto const& [tierLevel, entry] : tiers)
-                    minLevel = std::min(minLevel, tierLevel);
-
-        if (minLevel == std::numeric_limits<uint8>::max())
-            minLevel = 0;                                   // no tiers: nothing to give anyway
-
-        _sets[row.Name] = { row.SetId, row.ClassMask, row.MenuEn, row.MenuDe, minLevel };
+        _sets[row.Name] = { row.SetId, row.ClassMask, row.MenuEn, row.MenuDe };
         _setNames[row.SetId] = row.Name;
     }
 
@@ -405,9 +396,6 @@ HeirloomMgr::CheckResult HeirloomMgr::GiveSet(Player* player, std::string const&
         return { false, text };
     }
 
-    if (HeirloomCore::GetLevel(player) < set->second.MinLevel)
-        return { false, Acore::StringFormat("{} gibt es erst ab Level {}.", name, set->second.MinLevel) };
-
     uint32 given = 0;
     uint32 missing = 0;
     for (auto const& [entry, count] : GetSetEntries(set->second.SetId, HeirloomCore::GetLevel(player)))
@@ -530,7 +518,7 @@ void HeirloomMgr::ShowQuartermaster(Player* player, Creature* creature) const
     for (auto const& [setId, name] : _setNames)
     {
         SetInfo const& info = _sets.at(name);
-        if (!HeirloomCore::MatchesClass(player, info.ClassMask) || HeirloomCore::GetLevel(player) < info.MinLevel)
+        if (!HeirloomCore::MatchesClass(player, info.ClassMask))
             continue;
 
         uint32 const missing = uint32(GetMissingEntries(player, setId).size());
@@ -607,8 +595,7 @@ void HeirloomMgr::ShowEnchantPage(Player* player, Creature* creature, uint32 gro
 void HeirloomMgr::DeliverSet(Player* player, Creature* creature, uint32 setId) const
 {
     auto const name = _setNames.find(setId);
-    if (name == _setNames.end() || !HeirloomCore::MatchesClass(player, _sets.at(name->second).ClassMask)
-        || HeirloomCore::GetLevel(player) < _sets.at(name->second).MinLevel)
+    if (name == _setNames.end() || !HeirloomCore::MatchesClass(player, _sets.at(name->second).ClassMask))
         return ShowQuartermaster(player, creature);
 
     SetInfo const& info = _sets.at(name->second);

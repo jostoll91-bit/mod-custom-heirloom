@@ -13,6 +13,7 @@
 | `.levelup` mit angelegtem Erbstück | OK |
 | Test im Spiel Phase A (Stufen, Tempo, Hals, Ringe, Schilde) | OK, 2026-12-21, Modulstand `9bedc77` |
 | Test im Spiel Phase B (Quartiermeister, Rollen, Post, Preise, deDE) | OK, 2026-12-21, Modulstand `30493b9` |
+| Test im Spiel Phase C, Prototyp `str_dps` (Schmuckstücke, Abklingzeit beim Stufenwechsel, Doppelt-Anlegen) | OK, 2026-12-21, Modulstand `439b4e5` |
 
 Nach jedem Update diese Tabelle anpassen. Commit ermitteln: `git -C /root/azerothcore-wotlk rev-parse HEAD`
 
@@ -211,7 +212,8 @@ Selbsttest:
 | `item_dbc` | world | Modul-SQL schreibt, `check` liest | `db_world/item_dbc.sql`, gelesen in `game/DataStores/DBCStores.cpp` |
 | `item_template_locale` | world | Modul-SQL schreibt | `db_world/item_template_locale.sql` |
 | `spell_dbc` | world | Modul-SQL schreibt (ID 81000–81999), Generator liest Spaltennamen und -typen | `db_world/spell_dbc.sql`, gelesen in `game/DataStores/DBCStores.cpp` über `shared/DataStores/DBCDatabaseLoader.cpp` (Spalten nach Position, Texte je Locale wie in der DBC) |
-| `spell_proc` | world | Modul-SQL schreibt (SpellId 81000–81999), Generator liest die Zeile der Vorlage | `db_world/spell_proc.sql`, gelesen in `game/Spells/SpellMgr.cpp` (`LoadSpellProcs`) |
+| `spell_proc` | world | Modul-SQL schreibt (SpellId 81000–81999), Generator liest die Zeilen der Vorlagen |
+| `spell_script_names` | world | Generator liest (Proc-Vorlagen dürfen kein Skript haben) | `db_world/spell_script_names.sql` | `db_world/spell_proc.sql`, gelesen in `game/Spells/SpellMgr.cpp` (`LoadSpellProcs`) |
 | `item_instance` | characters | über den Kern, `selftest` liest | `db_characters/item_instance.sql` |
 | `character_inventory` | characters | nur über den Kern | `db_characters/character_inventory.sql` |
 

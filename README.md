@@ -139,7 +139,7 @@ verwendbar“. `check` und `selftest` melden je Prüfpunkt **OK** oder **FEHLER*
 |---|---|
 | `.heirloom check` | Ändert nichts. Prüft, ob jeder Eintrag der Zuordnungstabelle in `item_template` und `item_dbc` steht, in der Datenbank und im laufenden Server, ob das Modul aktiv ist, ob alle Verzauberungsrollen geladen sind und ob die Preise gültig sind. Geht auch in der Serverkonsole (ohne Punkt: `heirloom check`). |
 | `.heirloom selftest` | Testet die Umwandlung am eigenen Charakter mit einem Test-Item und entfernt es danach wieder, dazu die Übertragung der Abklingzeit eines On-Use-Schmuckstücks auf die neue Stufe. Das Ergebnis erscheint, sobald die Datenbank gespeichert hat. |
-| `.heirloom give <Set>` | Gibt dem eigenen Charakter das ganze Set samt Waffen in der Stufe seines Levels, z. B. `.heirloom give mage`. Ohne Namen listet er die Sets der eigenen Klasse. Hals und Ringe heißen wie die Kategorie (`str_dps`), Schmuckstücke `<Kategorie>_trinkets` (`str_dps_trinkets`, erst ab Level 20). |
+| `.heirloom give <Set>` | Gibt dem eigenen Charakter das ganze Set samt Waffen in der Stufe seines Levels, z. B. `.heirloom give mage`. Ohne Namen listet er die Sets der eigenen Klasse. Hals und Ringe heißen wie die Kategorie (`str_dps`), Schmuckstücke `<Kategorie>_trinkets` (`str_dps_trinkets`). |
 
 `give` lehrt die Waffenfertigkeiten, legt an, was auf einen leeren Platz passt, und legt den Rest in den Rucksack (nicht
 in weitere Taschen). Einhandwaffen gibt es doppelt, wenn das Set keinen Schild hat. Sets anderer Klassen lehnt er ab.

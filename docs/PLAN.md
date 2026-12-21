@@ -422,13 +422,49 @@ Ergänzungen zum Plan unten:
 - Rund 2 Tage. Risiko: Doppelte Ausgabe bei schnellem Klicken (Prüfung je Klick, Ausgabe in einer Transaktion),
   Spawns kollidieren mit Kern-Updates (freier GUID-Bereich, Prüfung im Generator).
 
-## Phase C: Schmuckstücke (Planung)
+## Phase C: Schmuckstücke
 
-**Stand 2026-12-21: Prototyp `str_dps` vom Nutzer abgenommen, gebaut und freigegeben.** Test im Spiel steht aus
-([PLAYTEST.md](PLAYTEST.md#schmuckstücke-prototyp-str_dps-phase-c)); erst danach die übrigen fünf Kategorien.
+**Stand 2026-12-21: Prototyp `str_dps` im Spiel getestet, alle Punkte bestanden**
+([PLAYTEST.md](PLAYTEST.md#ergebnisse)). **Alle sechs Kategorien ab Level 1 umgesetzt, vom Nutzer abgenommen
+(Buff-Namen der On-Use-Schmuckstücke von agi_dps, str_tank und agi_tank umbenannt), gebaut und freigegeben.** Test im
+Spiel steht aus ([PLAYTEST.md](PLAYTEST.md#schmuckstücke-aller-kategorien-phase-c)), Einzelheiten im Abschnitt „Übrige fünf
+Kategorien“ unten.
+
+**Regel (Entscheidung des Nutzers, 2026-12-21):** Der Quartiermeister gibt immer alle Teile eines Sets samt Hals, Ringen
+und Schmuckstücken auf einmal. Kein Teil darf eine Levelsperre haben, die einen zweiten Besuch nötig macht. Kleine Werte
+auf den niedrigen Stufen sind in Ordnung. Test `test_on_every_tier_from_level_1`, im Modul `test_no_level_lock_in_the_module`.
+
+### Ab Level 1 (Änderung nach dem Prototyp-Test)
+- Schmuckstücke gibt es auf allen 20 Stufen, für alle sechs Kategorien. `trinkets.min_level` entfällt (der Generator
+  lehnt es ab), `use.buffs` beginnt bei Level 1. Neu sind die Stufen 1, 5, 10, 15 von `str_dps` mit den bisher
+  freien Indizes 0–3: keine bestehende Item- oder Spell-ID ändert sich, `release.py` meldet 0 geändert, 0 entfernt.
+- Die Sperre unter der niedrigsten Stufe ist aus dem Modul entfernt (`SetInfo::MinLevel`, Quartiermeister,
+  `.heirloom give`).
+- Jeder passive Wert und jeder Buff mindestens 1. `str_dps` On-Use auf 1–49 Angriffskraft, ab 50 Rüstungsdurchschlag.
+- Der passive Wert ist auf allen Stufen derselbe (also auch Trefferwertung auf Stufe 1), `stat_min_level` gilt für
+  Schmuckstücke nicht: Das Item soll auf allen Stufen gleich aussehen.
+
+### Übrige fünf Kategorien
+- Auslöser je Kategorie (`trinkets.procs`), Chance und interne Abklingzeit von der Vorlage:
+  Nah- und Fernkampf Grim Toll (60436: 15 %, 45 s) für `str_dps`, `agi_dps`;
+  schädliche Zauber Flare of the Heavens (64714: 10 %, 45 s, Treffer schädlicher Zauber) für `caster_dps`;
+  Heilzauber Forethought Talisman (60529: 20 %, 45 s, nur Heilung) für `healer`;
+  erlittene Nahkampftreffer The Black Heart (67653: 25 %, 50 s) für `str_tank`, `agi_tank`.
+  Verworfen: Petrified Twilight Scale und Commendation of Kael'thas (Skript „unter 35 % Gesundheit“), Sundial of the
+  Exiled (überschreibt die `ProcFlags` in `spell_proc`, sonst gleichwertig).
+- Buff-Vorlagen: Beweglichkeit 60233 (Greatness, 15 s), Zaubermacht 64713 (Flare of the Heavens, 10 s) bzw. für Heiler
+  60479 (Forge Ember, 10 s), Ausweichwertung 75477 (Scaly Nimbleness, 10 s), kritische Trefferwertung 24543 (Hazza'rah's
+  Charm of Destruction, 20 s; das einzige reine Krit-On-Use mit 20 s), Tempo 64527 (Platinum Disks of Swiftness) bzw.
+  für Heiler 67683 (Shard of the Crystal Heart), Rüstung 65011 (Furnace Stone, 20 s).
+- Rüstung in Punkte: Seal of the Pantheon (3570 Rüstung, Itemlevel 187) gegen Tome of Arcane Phenomena (256 Tempo),
+  Furnace Stone (5152, Itemlevel 219) gegen Energy Siphon und Royal Seal of King Llane; Median 14,0 Rüstung je Punkt.
+- Passive Werte: `agi_dps` Trefferwertung / Angriffskraft, `caster_dps` kritische Trefferwertung / Zaubermacht,
+  `healer` Mana alle 5 s / Zaubermacht, `str_tank` und `agi_tank` Ausdauer / Verteidigung (jeweils Proc / On-Use).
+- Item-IDs aus `id_index` 26–30, Spells aus `spell_index` 1–5 (81100–81559). Healer und Zauber-DPS haben eigene
+  Spells, Namen und Proc-Texte.
 
 ### Umsetzung Prototyp str_dps
-- `sets.yaml`: `trinket_slots` (26, 27) und `trinkets` mit `min_level: 20`, Spell-Bereich, Vorlagen und Gruppe
+- `sets.yaml`: `trinket_slots` (26, 27) und `trinkets` mit `min_level: 20` (inzwischen entfallen), Spell-Bereich, Vorlagen und Gruppe
   `str_dps` (`id_index` 25, `spell_index` 0). Felder in [SETS.md](SETS.md#trinket_slots-trinkets).
 - Vorlagen: Proc-Aura Grim Toll (60436, 15 % bei Nah- und Fernkampftreffern, 45 s intern), Proc-Buff Darkmoon Card:
   Greatness Stärke (60229, 15 s), On-Use Loatheb's Shadow (60439, Angriffskraft, 20 s) und Incisor Fragment (60299,
@@ -442,7 +478,7 @@ Ergänzungen zum Plan unten:
   Procs), On-Use = Proc x 1,25. Echte On-Use-Schmuckstücke liegen bei 0,667 (28 Stück), unsere also deutlich darüber,
   wie entschieden.
 - C++: Sets und Kategorien, deren niedrigste Stufe über dem Level liegt, zeigt der Quartiermeister nicht, `.heirloom
-  give` lehnt ab. Sonst keine Änderung, Umwandlung und Ausgabe laufen über `set_id` und Slot wie bisher.
+  give` lehnt ab (am 2026-12-21 wieder entfernt, siehe Regel oben). Sonst keine Änderung, Umwandlung und Ausgabe laufen über `set_id` und Slot wie bisher.
 - Die zwei Grenzen aus dem ersten Bericht sind auf Wunsch des Nutzers behoben: Abklingzeit beim Stufenwechsel wird
   übertragen, zwei Teile desselben Sets und Slots lassen sich nicht gleichzeitig anlegen (Einhandwaffen ausgenommen).
   Einzelheiten und wann es zwei Stufen überhaupt gibt: [ARCHITECTURE.md](ARCHITECTURE.md#abklingzeit-beim-stufenwechsel).
@@ -453,7 +489,7 @@ ist im Schnitt etwa 25 % stärker als das Proc. Vorgehen: erst Prototyp `str_dps
 
 | Kategorie | Proc | On-Use |
 |---|---|---|
-| `str_dps` | Stärke | Rüstungsdurchschlag (bis Stufe 49 Angriffskraft) |
+| `str_dps` | Stärke | Rüstungsdurchschlag (Stufe 1–49 Angriffskraft) |
 | `agi_dps` | Beweglichkeit | Kritisch |
 | `caster_dps` | Zaubermacht | Tempo |
 | `healer` | Zaubermacht | Tempo |
@@ -462,7 +498,7 @@ ist im Schnitt etwa 25 % stärker als das Proc. Vorgehen: erst Prototyp `str_dps
 
 ### Entscheidungen des Nutzers (2026-12-21)
 1. **druid_feral** bekommt beide Kategorien, `agi_dps` und `agi_tank` (wie bei Hals und Ringen in Phase A).
-2. **Ab Stufe 20**, also 16 Stufen (20 bis 80 der Stufenliste). Kommt bei der Umsetzung ausdrücklich in `sets.yaml` als
+2. ~~**Ab Stufe 20**~~ (ersetzt am 2026-12-21: ab Stufe 1, siehe Regel oben), also 16 Stufen (20 bis 80 der Stufenliste). Kommt bei der Umsetzung ausdrücklich in `sets.yaml` als
    `trinkets.min_level: 20`, bis dahin als Kommentar bei `reserved`.
 3. **Abklingzeit:** Das On-Use behält die gemeinsame Kategorie der WotLK-On-Use-Schmuckstücke
    (`spellcategory 1141`, 20 s), verhält sich also wie ein normales WotLK-On-Use. Das Burst-Makro (`/use 13`,
@@ -475,7 +511,7 @@ ist im Schnitt etwa 25 % stärker als das Proc. Vorgehen: erst Prototyp `str_dps
 7. **Spell.dbc in beiden Patches** (`patch-enUS-4.MPQ` und `patch-deDE-4.MPQ`). Weil `Spell.dbc` Texte enthält, braucht
    jede Sprache ihre eigene Grundlage (`DBFilesClient/` bzw. `DBFilesClient-deDE/`); die beiden Patches sind ab
    Phase C also nicht mehr identisch. CLAUDE.md dann anpassen.
-8. **IDs und Itemlevel:** Item-IDs aus den reservierten `id_index` 25–30 (je Kategorie, Reihenfolge wie `str_dps`,
+8. **IDs und Itemlevel:** Item-IDs aus den `id_index` 25–30 (je Kategorie, Reihenfolge wie `str_dps`,
    `agi_dps`, `caster_dps`, `healer`, `str_tank`, `agi_tank`) und Slots 26 (`trinket_proc`) und 27 (`trinket_use`),
    siehe Phase A, A4. Itemlevel aus der gemeinsamen Kurve (`Calibrator.item_level_curve`), der Test
    `test_same_tier_same_item_level` muss die Schmuckstücke mit erfassen.
@@ -492,5 +528,5 @@ ist im Schnitt etwa 25 % stärker als das Proc. Vorgehen: erst Prototyp `str_dps
   bei so hohen IDs ist nirgends belegt.
 - **Wahl (vom Nutzer bestätigt, 2026-12-21):** **81 000 bis 81 999**, frei in `Spell.dbc` und in `spell_dbc`. Knapp
   über der höchsten Original-ID, die Index-Tabelle des Clients wächst kaum. Da 3.3.5a keine neuen Original-Zauber mehr bekommt, ist der Bereich
-  dauerhaft frei. Gebraucht werden rund 290 IDs (6 Kategorien x 16 Stufen x 3 Spells: Proc-Aura, Proc-Buff,
+  dauerhaft frei. Gebraucht werden 360 IDs (6 Kategorien x 20 Stufen x 3 Spells: Proc-Aura, Proc-Buff,
   On-Use-Buff). Der Generator prüft vor dem Schreiben gegen `Spell.dbc` und `spell_dbc`.

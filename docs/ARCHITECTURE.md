@@ -106,7 +106,7 @@ Schmuckstücke in [SETS.md](SETS.md#trinket_slots-trinkets).
 
 ### Zauber der Schmuckstücke
 Proc und On-Use brauchen eigene Zauber (IDs 81000–81999), weil die Höhe des Buffs je Stufe wächst. Jeder ist die Kopie
-eines Original-Zaubers (`trinkets.buffs.*.template`, `trinkets.proc.aura`): Der Generator ändert nur ID, Höhe, den
+eines Original-Zaubers (`trinkets.buffs.*.template`, `trinkets.procs.*.aura`): Der Generator ändert nur ID, Höhe, den
 ausgelösten Zauber, die Texte, setzt Stapel und Zauberlevel auf 0. Der Server lädt sie aus `spell_dbc` (nach der
 `Spell.dbc`, wie `item_dbc`), die interne Abklingzeit des Procs aus `spell_proc` (Kopie der Zeile der Vorlage). Der
 Client braucht sie in seiner `Spell.dbc` für Tooltip, Buff-Leiste und das Benutzen. Weil die `Spell.dbc` Texte hat, baut
@@ -114,6 +114,14 @@ der Generator sie je Sprache auf der `Spell.dbc` des jeweiligen Clients; der deu
 Textspalte (Locale deDE = 3), in `spell_dbc` also in der Spalte, die dort `..._frFR` heißt: Der Server liest die
 Spalten nach ihrer Position wie in der DBC. Das On-Use behält Abklingzeit und Kategorie 1141 (20 s) der
 WotLK-On-Use-Schmuckstücke am Item, der Proc hat keine Kategorie, beide blockieren sich also nicht.
+
+Der Auslöser eines Procs steckt ganz in der Vorlage der Proc-Aura: `ProcFlags` und Chance aus der `Spell.dbc`,
+`SpellTypeMask`, `SpellPhaseMask` und interne Abklingzeit aus ihrer Zeile in `spell_proc`. Je Auslöser gibt es eine
+Vorlage (`trinkets.procs`): Nah- und Fernkampftreffer, Treffer schädlicher Zauber, Heilzauber, erlittene
+Nahkampftreffer. Vorlagen mit Skript (`spell_script_names`) lehnt der Generator ab, denn das Skript hinge nur an der
+Original-ID. Rüstung beim On-Use ist eine Aura auf den physischen Widerstand (`SPELL_AURA_MOD_RESISTANCE`, Schule 1); in
+Punkte umgerechnet wird sie über echte On-Use-Schmuckstücke mit Rüstung gegen solche mit gleichem Itemlevel, gleicher
+Dauer und Abklingzeit (Tabelle im Bericht).
 
 ### Tabelle item_dbc statt DBC-Datei
 Der Server braucht jedes Item auch in der `Item.dbc`. Statt die Datei zu ändern, füllt das Modul die Tabelle `item_dbc`,
@@ -145,9 +153,8 @@ eigenen Tabellen an.
 | `class_mask` | Klassen-Bit wie `AllowableClass` |
 | `menu_en`, `menu_de` | Text im Menü des Quartiermeisters, aus `role` und dem Namen des Sets bzw. der Kategorie |
 
-Schmuckstücke stehen als eigene Zeile `<Kategorie>_trinkets` darin. Das Modul liest beim Laden die niedrigste Stufe
-jeder Zeile: Liegt sie über dem Level des Charakters (Schmuckstücke unter 20), zeigt der Quartiermeister die Zeile nicht
-an und `.heirloom give` lehnt ab.
+Schmuckstücke stehen als eigene Zeile `<Kategorie>_trinkets` darin. Wie alle Sets gibt es sie ab Level 1, eine
+Levelsperre gibt es nicht (Regel in [PLAN.md](PLAN.md#phase-c-schmuckstücke)).
 
 Fehlt sie, arbeitet das Modul normal weiter, nur `.heirloom give` und der Quartiermeister finden keine Sets. Weil sie
 ganz aus dem Modul-SQL entsteht, legt das SQL sie jedes Mal neu an (`DROP TABLE`), so kommen neue Spalten ohne

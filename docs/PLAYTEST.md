@@ -79,6 +79,10 @@ Je Kategorie ein Hals und zwei verschiedene Ringe. `.heirloom give` ohne Namen z
 - Alle 11 Positionen passen, kein NPC verschoben.
 - Danach entfernt: fünf schwache Rollen (siehe [CHANGELOG](../CHANGELOG.md)), jetzt 50 Rollen.
 
+**Phase C, Prototyp `str_dps`, 2026-12-21 (Klon, Modulstand `439b4e5`):** alle Punkte bestanden (Holen, Tooltips auf
+beiden Clients, Proc, On-Use per Makro, gemeinsame 20-s-Sperre, Abklingzeit beim Levelaufstieg und Relog, Wechsel
+49/50, Selbsttest, Doppelt-Anlegen). Danach geändert: Schmuckstücke ab Level 1 statt 20, Punkt 1 gilt so nicht mehr.
+
 ## Erbstück-Quartiermeister (Phase B)
 
 Vorbereitung: Neustart mit dem neuen Build. Im Log `... and 50 enchantment scrolls`, `.heirloom check` alles OK
@@ -101,6 +105,9 @@ mir Bescheid geben (ich übernehme die Position mit `tools/export_npcs.py`).
       `.reload config`, dann zeigt die Bestätigung 1 Gold je Teil; mit zu wenig Gold gibt es nichts
 
 ## Schmuckstücke, Prototyp str_dps (Phase C)
+
+**Ergebnis 2026-12-21: alle Punkte bestanden** (siehe [Ergebnisse](#ergebnisse)). Die Sperre unter Level 20 aus Punkt 1
+gibt es seitdem nicht mehr, Schmuckstücke gibt es ab Level 1; den Test dafür enthält der nächste Abschnitt.
 
 Vorbereitung: Neustart mit dem neuen Build, **neue Patches** auf beiden Clients (jetzt mit `Spell.dbc`, je Sprache
 verschieden: `patch-enUS-4.MPQ` nur nach `Data/enUS/`, `patch-deDE-4.MPQ` nur nach `Data/deDE/`), `Cache` löschen.
@@ -145,6 +152,29 @@ Soll-Werte (Insignie = Proc, Reißzahn = On-Use):
    Insignia of the Vanguard …“. Die eine gegen die andere tauschen (gleicher Platz) geht. Dasselbe mit einem Ring
    (`.heirloom give str_dps` auf 80, dann Level 60, `.additem 969492` = Reif der Vorhut Stufe 60). Danach
    `AllowDowngrade = 1` und `.reload config`.
+
+## Schmuckstücke aller Kategorien (Phase C)
+
+Vorbereitung wie beim Prototyp: Neustart mit dem neuen Build, **neue Patches** auf beiden Clients, `Cache` löschen.
+Soll-Werte je Kategorie und Stufe stehen im Bericht (`tools/output/bericht.md`, Abschnitt „Übersicht“).
+
+- [ ] **Alles auf einmal:** neuer Charakter auf Level 1 (je eine Klasse aus jeder Kategorie, Feral-Druide für zwei):
+      Der Quartiermeister bietet Set, Hals/Ringe und Schmuckstücke an, alles kommt beim ersten Besuch.
+      `.heirloom give <Kategorie>_trinkets` auf Level 1 geht ebenso.
+- [ ] **Stufe 1:** Werte mindestens 1, Krieger-DPS mit Angriffskraft beim On-Use. `.character level 5`, `10`, `15`, `20`:
+      Werte steigen, die Teile wandeln sich ohne Relog um.
+- [ ] **Tooltips** beider Clients für alle zwölf neuen Teile: Name, passiver Wert, „Anlegen: …“ bzw. „Benutzen: …“, kein
+      `$` im Text. Heiler und Zauber-DPS haben verschiedene Namen und Texte.
+- [ ] **Procs nach Auslöser** (je auf einer Puppe bzw. an einem Gegner):
+      `agi_dps` bei Nah- und Fernkampftreffern (Beweglichkeit),
+      `caster_dps` nur bei Treffern schädlicher Zauber, nicht beim Heilen (Zaubermacht),
+      `healer` nur bei Heilzaubern, nicht beim Schaden (Zaubermacht),
+      `str_tank` und `agi_tank` nur, wenn ein Gegner sie im Nahkampf trifft (Ausweichwertung bzw. Beweglichkeit).
+      Danach frühestens nach der internen Abklingzeit erneut (45 s, Tanks 50 s).
+- [ ] **On-Use:** kritische Trefferwertung (`agi_dps`), Tempowertung (`caster_dps`, `healer`), Rüstung (Tanks; Rüstung
+      im Charakterfenster steigt um den Wert im Tooltip). 20 s, 2 min Abklingzeit, 20-s-Sperre mit fremden
+      On-Use-Schmuckstücken wie beim Prototyp.
+- [ ] **Prototyp unverändert:** `str_dps` auf Level 20 und 80 wie in der Tabelle oben.
 
 ## Durch die Optik-Abschnitte schalten
 

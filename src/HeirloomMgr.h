@@ -111,7 +111,6 @@ private:
         uint32 ClassMask = 0;
         std::string MenuEn;
         std::string MenuDe;
-        uint8 MinLevel = 0;                                 // lowest tier of any slot, e.g. 20 for trinkets
     };
 
     struct Scroll

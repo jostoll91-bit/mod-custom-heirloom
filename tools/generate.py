@@ -19,8 +19,9 @@ from heirloom.output import write_dbc, write_mpq, write_spell_dbc, write_sql
 from heirloom.scaling import OriginalHeirlooms
 from heirloom.stats import assign_secondaries, build_stats, fixed_stats, norm
 from heirloom.trinkets import (DESCRIPTION, KINDS, NAME, TOOLTIP, TRIGGER_ON_EQUIP, TRIGGER_ON_USE, SpellData,
-                               build_spell, check_free, load_mechanics, load_trinket_references, measure_effects,
-                               proc_ratio, refer_to, spell_dbc_columns, spell_dbc_row, spell_id, uptime)
+                               buff_stat, build_spell, check_free, load_mechanics, load_trinket_references,
+                               measure_armor, measure_effects, proc_ratio, refer_to, spell_dbc_columns, spell_dbc_row,
+                               spell_id, uptime)
 from heirloom.weapons import build_weapons, dps_of, load_weapons, read_models, weapon_calibrator
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
@@ -120,16 +121,20 @@ def trinket_groups(config):
 
 
 def validate_trinkets(config):
-    """Each group belongs to a category, its spell IDs stay inside the own range, every buff has a template."""
+    """Each group belongs to a category, its spell IDs stay inside the own range, every buff has a template, and every
+    trinket exists on every tier (no level lock, docs/PLAN.md)."""
     if not trinket_groups(config):
         return
     settings, tiers = config["trinkets"], config["global"]["tiers"]
-    if settings["min_level"] not in tiers:
-        raise SystemExit("trinkets.min_level muss eine Stufe aus global.tiers sein")
+    if "min_level" in settings:
+        raise SystemExit("trinkets.min_level gibt es nicht mehr: Schmuckstücke gibt es auf allen Stufen")
     if set(config["trinket_slots"]) != {"trinket_proc", "trinket_use"}:
         raise SystemExit("trinket_slots braucht genau trinket_proc und trinket_use")
     if not 0 < settings["use_factor"] or not 0 < settings["attack_interval"]:
         raise SystemExit("trinkets: use_factor und attack_interval müssen positiv sein")
+    for name, trigger in settings["procs"].items():
+        if any("{effect}" not in trigger[key] for key in ("text_en", "text_de")):
+            raise SystemExit(f"trinkets.procs.{name}: text_en und text_de brauchen {{effect}}")
     spell_indexes = [group.get("spell_index") for group in trinket_groups(config).values()]
     if None in spell_indexes or len(set(spell_indexes)) != len(spell_indexes):
         raise SystemExit("Jede Schmuckstück-Gruppe braucht ein eigenes spell_index")
@@ -140,15 +145,18 @@ def validate_trinkets(config):
             if not settings["spell_id_start"] <= spell_id(config, name, kind, len(tiers) - 1) <= settings[
                     "spell_id_end"]:
                 raise SystemExit(f"trinkets.groups.{name}: Spell-IDs außerhalb von spell_id_start bis spell_id_end")
-        buffs = [group["proc"]["buff"], *(entry["stat"] for entry in group["use"]["buffs"])]
+        if group["proc"].get("trigger") not in settings["procs"]:
+            raise SystemExit(f"trinkets.groups.{name}: proc.trigger muss unter trinkets.procs stehen")
+        buffs = [group["proc"]["buff"], *(entry["buff"] for entry in group["use"]["buffs"])]
         unknown = [buff for buff in buffs if buff not in settings["buffs"]]
         if unknown:
             raise SystemExit(f"trinkets.groups.{name}: kein Eintrag unter trinkets.buffs für {unknown}")
-        if "proc_en" not in settings["buffs"][group["proc"]["buff"]]:
-            raise SystemExit(f"trinkets.groups.{name}: trinkets.buffs.{group['proc']['buff']} braucht proc_en/proc_de")
+        if "effect_en" not in settings["buffs"][group["proc"]["buff"]]:
+            raise SystemExit(f"trinkets.groups.{name}: trinkets.buffs.{group['proc']['buff']} braucht "
+                             "effect_en/effect_de")
         starts = [entry["from"] for entry in group["use"]["buffs"]]
-        if starts[0] != settings["min_level"] or starts != sorted(set(starts)):
-            raise SystemExit(f"trinkets.groups.{name}: use.buffs muss mit min_level beginnen und aufsteigen")
+        if starts[0] != tiers[0] or starts != sorted(set(starts)):
+            raise SystemExit(f"trinkets.groups.{name}: use.buffs muss mit Level {tiers[0]} beginnen und aufsteigen")
         for kind in ("proc", "use"):
             if group[kind]["passive"] not in STAT_TYPE:
                 raise SystemExit(f"trinkets.groups.{name}: unbekannter passiver Wert {group[kind]['passive']}")
@@ -309,22 +317,24 @@ def trinket_name(name):
     return f"{name}_trinkets"
 
 
-def build_trinkets(config, name, calibrator, spells, ratio, looks, tiers, item_levels, mechanics):
-    """Proc and on-use trinket of a category, with their spells.
+def build_trinkets(config, name, calibrator, spells, ratio, looks, tiers, item_levels, mechanics, costs):
+    """Proc and on-use trinket of a category on every tier, with their spells.
 
     Passive value: original heirloom chest x the ratio trinket/chest of blue items (passive stats only), like the
     neck. Proc: average = passive x ratio (median of real trinkets), peak = average / share of time active. On-use:
-    average = proc average x use_factor, peak = average x cooldown / duration."""
-    settings, costs = config["trinkets"], config["budget"]["stat_costs"]
+    average = proc average x use_factor, peak = average x cooldown / duration. Every value is at least 1.
+    costs: stat_costs plus armor (measure_armor)."""
+    settings = config["trinkets"]
     category, group = config["categories"][name], config["trinkets"]["groups"][name]
     chest = category["chest"]
     first_id = config["global"]["item_id_start"] + group["id_index"] * IDS_PER_SET
-    active = [tier for tier in tiers if tier >= settings["min_level"]]
     curve = dict(zip(tiers, calibrator.jewelry_curve("trinket", ARMOR_SUBCLASS[chest["armor"]], chest["armor"],
                                                      STAT_TYPE[chest["stat"]])))
-    proc_template = spells.spells[settings["proc"]["aura"]]
+    trigger_name = group["proc"]["trigger"]
+    trigger, proc_mechanics = settings["procs"][trigger_name], mechanics["procs"][trigger_name]
+    proc_template = spells.spells[trigger["aura"]]
     proc_buff = settings["buffs"][group["proc"]["buff"]]
-    proc_share = uptime(spells.duration(proc_buff["template"]), mechanics["proc_cooldown"], mechanics["proc_chance"],
+    proc_share = uptime(spells.duration(proc_buff["template"]), proc_mechanics["cooldown"], proc_mechanics["chance"],
                         settings["attack_interval"])
 
     def cost(stat):
@@ -348,18 +358,16 @@ def build_trinkets(config, name, calibrator, spells, ratio, looks, tiers, item_l
         item_en, item_de = f"{own['name_en']} {category['name_en']}", f"{own['name_de']} {category['name_de']}"
         spell_en, spell_de = f"{own['spell_en']} {category['name_en']}", f"{own['spell_de']} {category['name_de']}"
         for tier_index, tier in enumerate(tiers):
-            if tier < settings["min_level"]:
-                continue
             passive_points = curve[tier].value * config["budget"]["power_factor"]
             proc_average = passive_points * ratio
             if kind == "proc":
-                stat, template = group["proc"]["buff"], proc_buff
+                buff_name = group["proc"]["buff"]
                 share, average = proc_share, proc_average
             else:
-                stat = at_level(own["buffs"], tier)["stat"]
-                template = settings["buffs"][stat]
-                share = min(spells.duration(template["template"]) / mechanics["use_cooldown"], 1)
+                buff_name = at_level(own["buffs"], tier)["buff"]
+                share = min(spells.duration(settings["buffs"][buff_name]["template"]) / mechanics["use_cooldown"], 1)
                 average = proc_average * settings["use_factor"]
+            template, stat = settings["buffs"][buff_name], buff_stat(config, buff_name)
             peak = max(1, round(average / share / cost(stat)))
             buff = spell_id(config, name, f"{kind}_buff", tier_index)
             new_spells.append({
@@ -371,11 +379,14 @@ def build_trinkets(config, name, calibrator, spells, ratio, looks, tiers, item_l
             spell = buff
             if kind == "proc":
                 spell = spell_id(config, name, "proc_aura", tier_index)
+                description = [trigger[f"text_{lang}"].replace("{effect}", template[f"effect_{lang}"])
+                               for lang in ("en", "de")]
                 new_spells.append({
-                    "id": spell, "template": proc_template[0], "group": name, "tier": tier, "kind": "proc_aura",
+                    "id": spell, "template": trigger["aura"], "group": name, "tier": tier, "kind": "proc_aura",
+                    "trigger": trigger_name,
                     "numbers": build_spell(spells, proc_template[0], spell, trigger=buff),
-                    "texts": texts(item_en, item_de, (refer_to(template["proc_en"], buff),
-                                                      refer_to(template["proc_de"], buff)))})
+                    "texts": texts(item_en, item_de, (refer_to(description[0], buff),
+                                                      refer_to(description[1], buff)))})
             passive = own["passive"]
             items.append({
                 "entry": first_id + definition["index"] * IDS_PER_SLOT + tier_index,
@@ -390,11 +401,9 @@ def build_trinkets(config, name, calibrator, spells, ratio, looks, tiers, item_l
                 "spell": {"id": spell, "trigger": TRIGGER_ON_EQUIP if kind == "proc" else TRIGGER_ON_USE,
                           **({"cooldown": -1, "category": 0, "category_cooldown": -1} if kind == "proc" else
                              mechanics["use_item"])},
-                "effect": {"stat": stat, "peak": peak, "share": share,
+                "effect": {"stat": stat, "buff": buff_name, "peak": peak, "share": share,
                            "average": peak * cost(stat) * share, "passive_points": passive_points},
             })
-    if not active:
-        raise SystemExit(f"{name}: keine Stufe ab trinkets.min_level")
     return items, new_spells, (first_id, first_id + IDS_PER_SET - 1)
 
 
@@ -616,31 +625,84 @@ def trinket_rows(config, items, tiers=None):
                   "Spell Anlegen / Benutzen"], rows)
 
 
+REPORT_TIERS = (1, 5, 10, 15, 20, 40, 60, 70, 80)
+
+
+def trinket_summary(config, trinkets):
+    """Passive values, peak and average of proc and on-use of every group on a few tiers, in the unit of the stat."""
+    rows = []
+    for name, (items, _) in trinkets["groups"].items():
+        for tier in REPORT_TIERS:
+            pieces = {item["slot"]: item for item in items if item["tier"] == tier}
+            if len(pieces) != 2:
+                continue
+            proc, use = pieces["trinket_proc"], pieces["trinket_use"]
+
+            def passive(item):
+                return ", ".join(f"{stat} {value}" for stat, value in item["stats"].items())
+
+            def average(item):
+                return f"{item['effect']['peak'] * item['effect']['share']:.1f}"
+            rows.append([name, tier, passive(proc), f"{proc['effect']['stat']} {proc['effect']['peak']}",
+                         average(proc), passive(use), f"{use['effect']['stat']} {use['effect']['peak']}",
+                         average(use), f"{use['effect']['average'] / proc['effect']['average']:.2f}"])
+    return table(["Kategorie", "Stufe", "Passiv Proc", "Proc-Spitze", "Proc-Ø", "Passiv On-Use", "On-Use-Spitze",
+                  "On-Use-Ø", "On-Use/Proc (Punkte)"], rows)
+
+
 def report_trinkets(config, trinkets):
     if not trinkets["groups"]:
         return []
     settings, mechanics, spells = config["trinkets"], trinkets["mechanics"], trinkets["spells"]
-    aura = settings["proc"]["aura"]
     lines = ["## Schmuckstücke", "",
-             f"Spell-IDs {trinkets['range'][0]}-{trinkets['range'][1]}. Vorlagen (Mechanik, Dauer, Symbol; ersetzt "
-             "werden nur Höhe, IDs und Texte):", "",
-             f"- Proc-Aura: {aura} {spells.name(aura)}, Chance {mechanics['proc_chance']:g} %, interne Abklingzeit "
-             f"{mechanics['proc_cooldown']:g} s (spell_proc)",
-             f"- On-Use: Abklingzeit und Kategorie von Item {settings['use']['item']}: "
-             f"{mechanics['use_item']['cooldown'] / 1000:g} s, Kategorie {mechanics['use_item']['category']} "
-             f"({mechanics['use_item']['category_cooldown'] / 1000:g} s)",
-             *(f"- Buff {stat}: {buff['template']} {spells.name(buff['template'])}, "
-               f"{spells.duration(buff['template']):g} s" for stat, buff in settings["buffs"].items()), "",
-             f"Laufzeit des Procs: Dauer / (interne Abklingzeit + {settings['attack_interval']:g} s / Chance). "
-             f"Proc-Ø = passiver Wert (Punkte) x {trinkets['ratio']:.3f} (Median echter Schmuckstücke), "
-             f"On-Use-Ø = Proc-Ø x {settings['use_factor']:g}. Spitze = Ø / Laufzeit. Ø in der Einheit des Werts, "
-             "in Klammern in Punkten (stat_costs).", ""]
+             f"Spell-IDs {trinkets['range'][0]}-{trinkets['range'][1]}, alle Stufen ab Level "
+             f"{config['global']['tiers'][0]}. Vorlagen (Mechanik, Dauer, Symbol; ersetzt werden nur Höhe, IDs und "
+             "Texte):", ""]
+    for name, trigger in settings["procs"].items():
+        own = mechanics["procs"][name]
+        row = own["row"]
+        lines.append(f"- Auslöser {name}: Proc-Aura {trigger['aura']} {spells.name(trigger['aura'])}, Chance "
+                     f"{own['chance']:g} %, interne Abklingzeit {own['cooldown']:g} s, spell_proc SpellTypeMask "
+                     f"{row['SpellTypeMask']}, SpellPhaseMask {row['SpellPhaseMask']}, ProcFlags "
+                     f"0x{row['ProcFlags'] or spells.spells[trigger['aura']][34]:x}"
+                     f"{'' if row['ProcFlags'] else ' (aus Spell.dbc)'}")
+    lines += [f"- On-Use: Abklingzeit und Kategorie von Item {settings['use']['item']}: "
+              f"{mechanics['use_item']['cooldown'] / 1000:g} s, Kategorie {mechanics['use_item']['category']} "
+              f"({mechanics['use_item']['category_cooldown'] / 1000:g} s)",
+              *(f"- Buff {buff}: {definition['template']} {spells.name(definition['template'])}, "
+                f"{spells.duration(definition['template']):g} s" for buff, definition in settings["buffs"].items()),
+              "",
+              f"Laufzeit des Procs: Dauer / (interne Abklingzeit + {settings['attack_interval']:g} s / Chance). "
+              f"Proc-Ø = passiver Wert (Punkte) x {trinkets['ratio']:.3f} (Median echter Schmuckstücke), "
+              f"On-Use-Ø = Proc-Ø x {settings['use_factor']:g}. Spitze = Ø / Laufzeit. Ø in der Einheit des Werts, "
+              "in Klammern in Punkten (stat_costs). Jeder Wert mindestens 1.", ""]
+    pairs, armor_ratio = trinkets["armor"]
+    lines += ["### Umrechnung Rüstung in Punkte", "",
+              "Echte On-Use-Schmuckstücke, die nur Rüstung geben, gegen On-Use-Schmuckstücke mit gleichem Itemlevel, "
+              "gleicher Dauer und Abklingzeit, die einen Wert erhöhen (Punkte nach stat_costs). Rüstung je Punkt = "
+              "Rüstung / Median der Punkte.", ""]
+    lines += table(["Item", "Name", "Itemlevel", "Rüstung", "Dauer", "Abklingzeit", "Vergleich", "Punkte",
+                    "Rüstung je Punkt"],
+                   [[pair.entry, pair.name, pair.item_level, f"{pair.armor:g}", f"{pair.duration:g} s",
+                     f"{pair.cooldown:g} s", pair.others, f"{pair.points:.0f}", f"{pair.ratio:.2f}"]
+                    for pair in pairs])
+    lines += [f"Median {armor_ratio:.2f} Rüstung je Punkt, also kostet 1 Rüstung {1 / armor_ratio:.4f} Punkte. "
+              f"Beispiel: On-Use-Ø 10 Punkte bei 20 s von 120 s = Spitze 10 / (20/120) / {1 / armor_ratio:.4f} = "
+              f"{round(10 / (20 / 120) * armor_ratio)} Rüstung.", ""]
+    lines += ["### Übersicht", ""] + trinket_summary(config, trinkets)
     for name, (items, _) in trinkets["groups"].items():
+        group = settings["groups"][name]
         lines += [f"### {name}: {len(items)} Items, ID {items[0]['entry']} bis {items[-1]['entry']}", ""]
         for slot in config["trinket_slots"]:
             first = next(item for item in items if item["slot"] == slot)
             lines += [f"- {slot}: {first['name_en']} / {first['name_de']}, Optik von Item {first['display_source']} "
                       f"(DisplayID {first['display']}), einzigartig anlegbar"]
+        category = config["categories"][name]
+        for kind in ("proc", "use"):
+            lines += [f"- Spell {kind}: {group[kind]['spell_en']} {category['name_en']} / {group[kind]['spell_de']} "
+                      f"{category['name_de']}"]
+        lines += [f"- Auslöser: {group['proc']['trigger']}, Proc-Buff {group['proc']['buff']}, On-Use "
+                  + ", ".join(f"ab {entry['from']} {entry['buff']}" for entry in group["use"]["buffs"])]
         lines += ["", "Passiver Wert: " + items[0]["sources"][0].source, ""]
         lines += trinket_rows(config, items)
     effects = trinkets["effects"]
@@ -812,7 +874,9 @@ def calculate_trinkets(db, config, names, arguments, references, originals, look
         return {"groups": {}}
     max_stats = config["budget"]["max_stats_per_item"]
     spells = SpellData(os.path.dirname(arguments.base_dbc), arguments.dbc_de)
-    mechanics = load_mechanics(db, spells, config)
+    armor = measure_armor(db, spells, config)
+    costs = {**config["budget"]["stat_costs"], "armor": 1 / armor[1]}
+    mechanics = load_mechanics(db, spells, config, costs["armor"])
     effects = measure_effects(db, spells, config)
     ratio = proc_ratio(effects)
     calibrator = Calibrator(references + load_trinket_references(db, config), config, tiers, originals,
@@ -820,7 +884,7 @@ def calculate_trinkets(db, config, names, arguments, references, originals, look
     groups, own_spells = {}, set()
     for name in names:
         items, new_spells, id_range = build_trinkets(config, name, calibrator, spells, ratio, looks, tiers,
-                                                     item_levels, mechanics)
+                                                     item_levels, mechanics, costs)
         check_items(items, max_stats)
         ranges.append(id_range)
         check_foreign_items(db, id_range, {str(item["entry"]): item["name_en"] for item in items})
@@ -832,7 +896,7 @@ def calculate_trinkets(db, config, names, arguments, references, originals, look
         raise SystemExit(f"Spell-IDs {first}-{last} schon vergeben: Spell.dbc {in_client[:5]}, spell_dbc "
                          f"{sorted(set(in_database) - own_spells)[:5]}")
     return {"groups": groups, "effects": effects, "ratio": ratio, "mechanics": mechanics, "spells": spells,
-            "range": (first, last)}
+            "range": (first, last), "armor": armor, "costs": costs}
 
 
 def main():
@@ -887,8 +951,8 @@ def main():
     if new_spells:
         with WorldDB(arguments.conf) as db:
             columns, unsigned = spell_dbc_columns(db)
-        procs = [{**trinkets["mechanics"]["proc_row"], "SpellId": spell["id"]} for spell in new_spells
-                 if spell["kind"] == "proc_aura"]
+        procs = [{**trinkets["mechanics"]["procs"][spell["trigger"]]["row"], "SpellId": spell["id"]}
+                 for spell in new_spells if spell["kind"] == "proc_aura"]
         spell_tables = [("spell_dbc", "ID", [trinkets["range"]],
                          [spell_dbc_row(spell["numbers"], spell["texts"], columns, unsigned) for spell in new_spells]),
                         ("spell_proc", "SpellId", [trinkets["range"]], procs)]

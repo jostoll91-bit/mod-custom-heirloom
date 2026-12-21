@@ -128,12 +128,12 @@ def test_tier_list(config):
 def test_everything_fits_into_the_id_range(config, items):
     """Sets, categories and the numbers reserved for later phases, all between item_id_start and 999999."""
     groups = [*config["sets"].values(), *config["categories"].values(), *config["trinkets"]["groups"].values()]
-    numbers = [group["id_index"] for group in groups] + config["reserved"]["id_index"]
+    numbers = [group["id_index"] for group in groups] + config.get("reserved", {}).get("id_index", [])
     assert len(set(numbers)) == len(numbers)
     assert config["global"]["item_id_start"] + (max(numbers) + 1) * IDS_PER_SET - 1 <= 999999
     slots = [slot["index"] for slot in [*config["slots"].values(), *config["weapon_types"].values(),
                                         *config["jewelry_slots"].values(), *config["trinket_slots"].values()]
-             ] + config["reserved"].get("index", [])
+             ] + config.get("reserved", {}).get("index", [])
     assert len(set(slots)) == len(slots) and max(slots) < IDS_PER_SET // IDS_PER_SLOT
     assert all(config["global"]["item_id_start"] <= item["entry"] <= 999999 for item in items)
 

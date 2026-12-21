@@ -2,6 +2,30 @@
 
 Neueste zuerst. Jeder Eintrag nennt, ob ein Neubau, ein neuer Client-Patch oder nur ein Neustart nötig ist.
 
+## 2026-12-21: Schmuckstücke aller Kategorien, ab Level 1 (Phase C)
+
+Nötig: **Neubau**, Neustart und **neuer Client-Patch** (beide Sprachen), danach `Cache` löschen.
+
+- Schmuckstücke gibt es ab Level 1 (vorher 20), auf allen 20 Stufen. Der Quartiermeister und `.heirloom give` haben
+  keine Levelsperre mehr: Ein Charakter bekommt beim ersten Besuch alles. Jeder Wert mindestens 1, Krieger-DPS auf
+  Stufe 1–49 mit Angriffskraft beim On-Use.
+- Neue Schmuckstücke (Proc / On-Use) für die übrigen fünf Kategorien:
+  - Beweglichkeit, Schaden: „Talon/Emblem of the Swift Blade“ / „Kralle/Emblem der flinken Klinge“ (Proc
+    Beweglichkeit bei Nah- und Fernkampftreffern, On-Use kritische Trefferwertung)
+  - Zauberschaden: „Orb/Tome of the Arcane Tempest“ / „Kugel/Foliant des arkanen Sturms“ (Proc Zaubermacht bei
+    schädlichen Zaubern, On-Use Tempowertung)
+  - Heilung: „Chalice/Phial of the Mending Light“ / „Kelch/Phiole des heilenden Lichts“ (Proc Zaubermacht bei
+    Heilzaubern, On-Use Tempowertung)
+  - Stärke, Tank: „Badge/Stone of the Rampart“ / „Abzeichen/Stein des Schutzwalls“ (Proc Ausweichwertung bei erlittenen
+    Nahkampftreffern, On-Use Rüstung)
+  - Beweglichkeit, Tank: „Fetish/Rune of the Ursine Guardian“ / „Fetisch/Rune des Bärenwächters“ (Proc Beweglichkeit bei
+    erlittenen Nahkampftreffern, On-Use Rüstung)
+- 360 eigene Zauber (81000–81559), bestehende Item- und Spell-IDs bleiben.
+- `sets.yaml`: `trinkets.procs` (Auslöser je Vorlage), `buffs.*.effect_en/de` statt `proc_en/de`, `buffs.*.stat`,
+  `use.buffs` mit `buff` statt `stat`; `trinkets.min_level` und `reserved` entfallen.
+- Generator: Rüstung beim On-Use, Umrechnung in Punkte über echte Schmuckstücke (im Bericht), Übersichtstabelle der
+  Schmuckstücke, Proc-Vorlagen mit Skript werden abgelehnt.
+
 ## 2026-12-21: Schmuckstücke, Prototyp str_dps (Phase C)
 
 Nötig: **Neubau**, Neustart und **neuer Client-Patch** (jetzt mit `Spell.dbc`, je Sprache verschieden), danach `Cache`
