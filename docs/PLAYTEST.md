@@ -72,9 +72,16 @@ Je Kategorie ein Hals und zwei verschiedene Ringe. `.heirloom give` ohne Namen z
 - Auffällig: Hals und Ringe hatten auf Stufe 80 nur Itemlevel 194 (Rüstung teils 200). Behoben durch eine einheitliche
   Itemlevel-Kurve für alle Items, siehe [CHANGELOG](../CHANGELOG.md).
 
+**Phase B, 2026-12-21 (Klon, Modulstand `30493b9`):** alle Punkte bestanden.
+
+- Menü (nur eigene Klasse, Zahl der fehlenden Teile), Ausgabe in der passenden Stufe, voller Rucksack per Post.
+- Verzauberungsrollen und Untermenüs, Preis-Config, deutsche Texte auf dem deDE-Client.
+- Alle 11 Positionen passen, kein NPC verschoben.
+- Danach entfernt: fünf schwache Rollen (siehe [CHANGELOG](../CHANGELOG.md)), jetzt 50 Rollen.
+
 ## Erbstück-Quartiermeister (Phase B)
 
-Vorbereitung: Neustart mit dem neuen Build. Im Log `... and 55 enchantment scrolls`, `.heirloom check` alles OK
+Vorbereitung: Neustart mit dem neuen Build. Im Log `... and 50 enchantment scrolls`, `.heirloom check` alles OK
 (neu: Verzauberungsrollen und Preise). Kein neuer Patch nötig.
 
 Orte, Teleport direkt zum NPC mit `.go creature <guid>`: 950000 Northshire, 950001 Coldridge Valley, 950002 Shadowglen,
@@ -82,15 +89,15 @@ Orte, Teleport direkt zum NPC mit `.go creature <guid>`: 950000 Northshire, 9500
 950008 Acherus (neben Lord Thorval), 950009 Shattrath (neben Khadgar), 950010 Dalaran (neben Erzmagier Pentarus). Steht einer schief oder im Boden: `.npc move`, danach
 mir Bescheid geben (ich übernehme die Position mit `tools/export_npcs.py`).
 
-- [ ] Alle 11 Quartiermeister stehen gut erreichbar, Name deutsch bzw. englisch je nach Client
-- [ ] Menü zeigt nur Sets und Kategorien der eigenen Klasse (Feral: zwei Kategorien), mit Zahl der fehlenden Teile
-- [ ] Neuer Charakter: Set anfordern gibt alle Teile in der passenden Stufe, Einhandwaffen doppelt ohne Schild
-- [ ] Ein Teil in die Bank legen, eins per Post an sich selbst: zählt beides als vorhanden
-- [ ] Ein Teil zerstören: Menü zeigt „1 Teil fehlt“, Anfordern gibt genau dieses Teil
-- [ ] Rucksack voll: Rest kommt per Post vom Quartiermeister
-- [ ] Verzauberungsrollen: Untermenüs je Slot, „Zurück“ funktioniert, Klingenbarrikade und Blutsauger mit „ab Level 75“
-- [ ] Eine Rolle auf ein angelegtes Erbstück anwenden, Stufe wechseln: Verzauberung bleibt
-- [ ] Preis testen: in `mod_custom_heirloom.conf` z. B. `CustomHeirloom.Vendor.CostType = 1`, `CostAmount = 10000`,
+- [x] Alle 11 Quartiermeister stehen gut erreichbar, Name deutsch bzw. englisch je nach Client
+- [x] Menü zeigt nur Sets und Kategorien der eigenen Klasse (Feral: zwei Kategorien), mit Zahl der fehlenden Teile
+- [x] Neuer Charakter: Set anfordern gibt alle Teile in der passenden Stufe, Einhandwaffen doppelt ohne Schild
+- [x] Ein Teil in die Bank legen, eins per Post an sich selbst: zählt beides als vorhanden
+- [x] Ein Teil zerstören: Menü zeigt „1 Teil fehlt“, Anfordern gibt genau dieses Teil
+- [x] Rucksack voll: Rest kommt per Post vom Quartiermeister
+- [x] Verzauberungsrollen: Untermenüs je Slot, „Zurück“ funktioniert, Klingenbarrikade und Blutsauger mit „ab Level 75“
+- [x] Eine Rolle auf ein angelegtes Erbstück anwenden, Stufe wechseln: Verzauberung bleibt
+- [x] Preis testen: in `mod_custom_heirloom.conf` z. B. `CustomHeirloom.Vendor.CostType = 1`, `CostAmount = 10000`,
       `.reload config`, dann zeigt die Bestätigung 1 Gold je Teil; mit zu wenig Gold gibt es nichts
 
 ## Durch die Optik-Abschnitte schalten

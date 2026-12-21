@@ -8,7 +8,8 @@ Ergebnis: 136 Verzauberungen für die geplanten Slots, jede mit genau einer Roll
 `RequiredLevel` 0, alle Zauber `MaxLevel` 0. Vier weitere für Ringe fehlen, weil Ringe nicht geplant sind.
 
 Spalte *Auswahl*: Rolle steht in `tools/enchants.yaml` und beim Erbstück-Quartiermeister (Stand 2026-12-21,
-55 Rollen; Regeln im Kopf von `tools/enchants.yaml`).
+50 Rollen; Regeln im Kopf von `tools/enchants.yaml`). Nach dem Playtest entfernt: Armschienen +1 Beweglichkeit und
++5 Gesundheit, Brust Absorption (25), Schild +30 Rüstung, Waffe +7 Frostzauberschaden.
 
 Spalte *ab Lvl*: Stufe, ab der der Charakter die Verzauberung nutzt (`SpellItemEnchantment.MinLevel`), sonst leer.
 
@@ -40,7 +41,7 @@ Spalte *ab Lvl*: Stufe, ab der der Charakter die Verzauberung nutzt (`SpellItemE
 | Auswahl | Wirkung (en) | Wirkung (de) | Zauber | Rolle | Rolle Lvl | ab Lvl |
 |---|---|---|---|---|---|---|
 |  | Absorption (10) | Absorption (10) | 7426 | 38767 | 0 |  |
-| **ja** | Absorption (25) | Absorption (25) | 13538 | 38798 | 0 |  |
+|  | Absorption (25) | Absorption (25) | 13538 | 38798 | 0 |  |
 |  | +1 All Stats | +1 alle Werte | 13626 | 38804 | 0 |  |
 |  | +2 All Stats | +2 alle Werte | 13700 | 38824 | 0 |  |
 |  | +3 All Stats | +3 alle Werte | 13941 | 38847 | 0 |  |
@@ -62,11 +63,11 @@ Spalte *ab Lvl*: Stufe, ab der der Charakter die Verzauberung nutzt (`SpellItemE
 
 | Auswahl | Wirkung (en) | Wirkung (de) | Zauber | Rolle | Rolle Lvl | ab Lvl |
 |---|---|---|---|---|---|---|
-| **ja** | +1 Agility | +1 Beweglichkeit | 7779 | 38777 | 0 |  |
+|  | +1 Agility | +1 Beweglichkeit | 7779 | 38777 | 0 |  |
 |  | +2 Defense Rating | +2 Verteidigungswertung | 7428 | 38768 | 0 |  |
 |  | +3 Defense Rating | +3 Verteidigungswertung | 13646 | 38811 | 0 |  |
 | **ja** | +5 Defense Rating | +5 Verteidigungswertung | 13931 | 38842 | 0 |  |
-| **ja** | +5 Health | +5 Gesundheit | 7418 | 38679 | 0 |  |
+|  | +5 Health | +5 Gesundheit | 7418 | 38679 | 0 |  |
 |  | +3 Intellect | +3 Intelligenz | 13622 | 38803 | 0 |  |
 |  | +5 Intellect | +5 Intelligenz | 13822 | 38829 | 0 |  |
 | **ja** | +7 Intellect | +7 Intelligenz | 20008 | 38852 | 0 |  |
@@ -133,7 +134,7 @@ Spalte *ab Lvl*: Stufe, ab der der Charakter die Verzauberung nutzt (`SpellItemE
 
 | Auswahl | Wirkung (en) | Wirkung (de) | Zauber | Rolle | Rolle Lvl | ab Lvl |
 |---|---|---|---|---|---|---|
-| **ja** | +30 Armor | +30 Rüstung | 13464 | 38791 | 0 |  |
+|  | +30 Armor | +30 Rüstung | 13464 | 38791 | 0 |  |
 |  | +8 Frost Resistance | +8 Frostwiderstand | 13933 | 38843 | 0 |  |
 | **ja** | +4 Mana and Health every 5 sec | Alle 5 Sek. 4 Gesundheit und Mana | 20016 | 38860 | 0 |  |
 | **ja** | +10 Shield Block Rating | +10 Blockwertung | 13689 | 38820 | 0 |  |
@@ -158,7 +159,7 @@ Spalte *ab Lvl*: Stufe, ab der der Charakter die Verzauberung nutzt (`SpellItemE
 |  | Demonslaying | Dämonentöten | 13915 | 38840 | 0 |  |
 |  | +6 Elemental Slayer | +6 Elementartöter | 13655 | 38814 | 0 |  |
 | **ja** | Fiery Weapon | Feurige Waffe | 13898 | 38838 | 0 |  |
-| **ja** | +7 Frost Spell Damage | +7 Frostzauberschaden | 21931 | 38876 | 0 |  |
+|  | +7 Frost Spell Damage | +7 Frostzauberschaden | 21931 | 38876 | 0 |  |
 | **ja** | Icy Weapon | Eisige Waffe | 20029 | 38868 | 0 |  |
 | **ja** | +22 Intellect | +22 Intelligenz | 23804 | 38884 | 0 |  |
 | **ja** | Lifestealing | Lebensdiebstahl | 20032 | 38871 | 0 |  |

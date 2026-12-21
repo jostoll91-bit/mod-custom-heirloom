@@ -6,6 +6,8 @@
 # Nach jeder Änderung: python3 tools/generate.py, Tests, release.py (Diff zeigen), freigeben, Neustart.
 # Regeln der Auswahl (Nutzer, 2026-12-21): je Slot und Wert nur die stärkste Stufe; ohne Sammelberufe, Angeln,
 # Reittiertempo, Töter-Verzauberungen und Einzelwiderstände; alle Waffen-Effekte bleiben.
+# Nach dem Playtest entfernt (Nutzer, 2026-12-21): Armschienen +1 Beweglichkeit und +5 Gesundheit, Brust
+# Absorption (25), Schild +30 Rüstung, Waffe +7 Frostzauberschaden.
 
 groups:
   cloak:
@@ -22,7 +24,6 @@ groups:
     name_en: "Chest"
     name_de: "Brust"
     spells:
-      - 13538  # Absorption (25)
       - 20025  # +4 alle Werte
       - 20026  # +100 Gesundheit
       - 20028  # +100 Mana
@@ -30,9 +31,7 @@ groups:
     name_en: "Bracers"
     name_de: "Armschienen"
     spells:
-      - 7779   # +1 Beweglichkeit
       - 13931  # +5 Verteidigungswertung
-      - 7418   # +5 Gesundheit
       - 20008  # +7 Intelligenz
       - 23801  # Alle 5 Sek. 5 Mana
       - 23802  # +15 Zaubermacht
@@ -64,7 +63,6 @@ groups:
     name_en: "Shield"
     name_de: "Schild"
     spells:
-      - 13464  # +30 Rüstung
       - 20016  # Alle 5 Sek. 4 Gesundheit und Mana
       - 13689  # +10 Blockwertung
       - 13905  # +7 Willenskraft
@@ -78,7 +76,6 @@ groups:
       - 64579  # Blutsauger (ab Level 75)
       - 20034  # Kreuzfahrer
       - 13898  # Feurige Waffe
-      - 21931  # +7 Frostzauberschaden
       - 20029  # Eisige Waffe
       - 23804  # +22 Intelligenz
       - 20032  # Lebensdiebstahl

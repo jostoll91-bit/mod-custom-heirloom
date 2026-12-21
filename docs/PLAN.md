@@ -373,8 +373,10 @@ Ergänzungen zum Plan unten:
 - Entscheidungen des Nutzers: Variante „Rollen über das Gossip-Menü“ (nicht über eine Händlerliste, weil der Preis
   aus der Config kommen soll); Auswahl nach Regeln (je Slot und Wert die stärkste Stufe; ohne Sammelberufe, Angeln,
   Reittiertempo, Töter, Einzelwiderstände; alle Waffen-Effekte, Laufgeschwindigkeit, Bedrohung +/−, Klingenbarrikade
-  und Blutsauger mit „ab Level 75“). Ergebnis: 55 Rollen in `tools/enchants.yaml`, markiert in
-  [VERZAUBERUNGEN.md](VERZAUBERUNGEN.md).
+  und Blutsauger mit „ab Level 75“). Ergebnis: 55 Rollen, nach dem Playtest 50 (fünf schwache entfernt), in
+  `tools/enchants.yaml`, markiert in [VERZAUBERUNGEN.md](VERZAUBERUNGEN.md).
+- **Test im Spiel 2026-12-21:** alle Punkte bestanden, alle 11 Positionen passen. Ergebnis in
+  [PLAYTEST.md](PLAYTEST.md#ergebnisse).
 - 11 statt 9 Positionen: zusätzlich Shattrath (neben Khadgar) und Dalaran (neben Erzmagier Pentarus, Krasus'
   Landeplatz). Positionen in `tools/npcs.yaml`, Blockformat mit `position: [x, y, z, o]`.
 - Preis je Teil bzw. je Rolle, Item-Preis nur aus den Taschen. Ungültige Config: nichts wird ausgegeben (statt
@@ -422,6 +424,9 @@ Ergänzungen zum Plan unten:
 
 ## Phase C: Schmuckstücke (Planung)
 
+**Stand 2026-12-21: Phase B abgeschlossen und im Spiel getestet, Phase C ist als Nächstes dran.** Start mit dem
+Prototyp `str_dps`, erst nach dessen Test im Spiel die übrigen fünf Kategorien.
+
 Umsetzung nach Phase B, auf dem Klon. Je Kategorie zwei Schmuckstücke: eins mit Proc, eins mit On-Use, beide mit
 einem passiven Wert. Keine komplexen Effekte (kein Schaden, keine Heilung, keine Stapel), nur Wertebuffs. Das On-Use
 ist im Schnitt etwa 25 % stärker als das Proc. Vorgehen: erst Prototyp `str_dps`, dann die übrigen Kategorien.
@@ -450,6 +455,10 @@ ist im Schnitt etwa 25 % stärker als das Proc. Vorgehen: erst Prototyp `str_dps
 7. **Spell.dbc in beiden Patches** (`patch-enUS-4.MPQ` und `patch-deDE-4.MPQ`). Weil `Spell.dbc` Texte enthält, braucht
    jede Sprache ihre eigene Grundlage (`DBFilesClient/` bzw. `DBFilesClient-deDE/`); die beiden Patches sind ab
    Phase C also nicht mehr identisch. CLAUDE.md dann anpassen.
+8. **IDs und Itemlevel:** Item-IDs aus den reservierten `id_index` 25–30 (je Kategorie, Reihenfolge wie `str_dps`,
+   `agi_dps`, `caster_dps`, `healer`, `str_tank`, `agi_tank`) und Slots 26 (`trinket_proc`) und 27 (`trinket_use`),
+   siehe Phase A, A4. Itemlevel aus der gemeinsamen Kurve (`Calibrator.item_level_curve`), der Test
+   `test_same_tier_same_item_level` muss die Schmuckstücke mit erfassen.
 
 ### Spell-IDs: Prüfung und Wahl
 - **Bestand:** `Spell.dbc` (enUS, deDE und Server gleich): 49 839 Zeilen, IDs 1 bis 80 864, 234 Felder,
@@ -461,7 +470,7 @@ ist im Schnitt etwa 25 % stärker als das Proc. Vorgehen: erst Prototyp `str_dps
   (`DBCStorage`, `SpellMgr::mSpellInfoMap`) ist schon wegen ID 200 100 so groß. IDs ab 950 000 machen diese
   Tabellen und die Schleifen über alle IDs beim Start knapp fünfmal größer, und das Verhalten des 3.3.5a-Clients
   bei so hohen IDs ist nirgends belegt.
-- **Wahl (vom Nutzer bestätigt, 2026-12-21):** **81 000 bis 81 999**, frei in `Spell.dbc` und in `spell_dbc`. Knapp über der höchsten Original-ID,
-  die Index-Tabelle des Clients wächst kaum. Da 3.3.5a keine neuen Original-Zauber mehr bekommt, ist der Bereich
+- **Wahl (vom Nutzer bestätigt, 2026-12-21):** **81 000 bis 81 999**, frei in `Spell.dbc` und in `spell_dbc`. Knapp
+  über der höchsten Original-ID, die Index-Tabelle des Clients wächst kaum. Da 3.3.5a keine neuen Original-Zauber mehr bekommt, ist der Bereich
   dauerhaft frei. Gebraucht werden rund 290 IDs (6 Kategorien x 16 Stufen x 3 Spells: Proc-Aura, Proc-Buff,
   On-Use-Buff). Der Generator prüft vor dem Schreiben gegen `Spell.dbc` und `spell_dbc`.

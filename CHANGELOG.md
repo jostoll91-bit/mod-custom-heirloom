@@ -2,6 +2,13 @@
 
 Neueste zuerst. Jeder Eintrag nennt, ob ein Neubau, ein neuer Client-Patch oder nur ein Neustart nötig ist.
 
+## 2026-12-21: Fünf Verzauberungsrollen entfernt
+
+Nötig: nur Neustart. Kein Neubau, kein neuer Patch.
+
+- Nach dem Playtest entfernt: Armschienen +1 Beweglichkeit und +5 Gesundheit, Brust Absorption (25), Schild +30 Rüstung,
+  Waffe +7 Frostzauberschaden. Der Quartiermeister bietet jetzt 50 Rollen an. Bereits ausgegebene Rollen bleiben gültig.
+
 ## 2026-12-21: Erbstück-Quartiermeister (Phase B)
 
 Nötig: **Neubau** und Neustart. Kein neuer Client-Patch.

@@ -38,7 +38,7 @@ def value_of(text):
 
 def test_selection_follows_the_rules():
     enchants, _ = quartermaster()
-    assert len(enchants) == 55
+    assert len(enchants) == 50
     assert not [row["text_en"] for row in enchants if EXCLUDED.search(row["text_en"])]
     seen = {}
     for row in enchants:
