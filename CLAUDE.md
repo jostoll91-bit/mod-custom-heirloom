@@ -3,6 +3,14 @@
 AzerothCore-Modul (WotLK 3.3.5a) für eigene Erbstück-Sets.
 Projektziel und zentrale Set-Definition: siehe `tools/sets.yaml`.
 
+## Sprache und Umgebung
+
+- Dem Nutzer immer auf Deutsch antworten.
+- **"Der Klon"** ist die VM, auf der Claude läuft: der Testserver des Nutzers. Das Repo ist dieses Modul.
+- **"Der echte Server"** ist die Original-VM, von der der Klon stammt. Darauf gibt es keinen Zugriff.
+- Alle Entwicklung und alle Tests laufen auf dem Klon. Erst das fertige Modul zieht auf den echten Server um
+  (Anleitung später in `docs/DEPLOY.md`).
+
 ## Dokumentation
 
 Vor Änderungen lesen und nach Änderungen aktuell halten:

@@ -274,3 +274,35 @@ Sie ersetzen abweichende Vorschläge aus der Recherche oben.
 6. Zwei gleiche Schwerter ab 20 mit Beidhändigkeit, `.levelup 5`: beide umgestellt, Schaden je Hand richtig.
 7. Kreuzfahrer auf das Schwert, Stufenwechsel nach oben und unten: Verzauberung bleibt.
 8. Schild von Stufe 35 auf 40: Rüstung steigt von 1197 auf 1607.
+
+## Phase C: Schmuckstücke (Planung)
+
+Umsetzung nach Phase B, auf dem Klon. Je Kategorie zwei Schmuckstücke: eins mit Proc, eins mit On-Use, beide mit
+einem passiven Wert. Vorgehen: erst Prototyp `str_dps`, dann die übrigen Kategorien.
+
+### Entscheidungen des Nutzers (2026-12-21)
+1. **druid_feral** bekommt beide Kategorien, `agi_dps` und `agi_tank` (wie bei Hals und Ringen in Phase A).
+2. **Ab Stufe 20**, also 16 Stufen (20 bis 80). Steht ausdrücklich in `sets.yaml` als `trinkets.min_level: 20`.
+3. **Abklingzeit:** Das On-Use behält die gemeinsame Kategorie der WotLK-On-Use-Schmuckstücke
+   (`spellcategory 1141`, 20 s), verhält sich also wie ein normales WotLK-On-Use. Das Burst-Makro (`/use 13`,
+   `/use 14`) funktioniert trotzdem, weil jeder Charakter nur ein On-Use und ein Proc von uns trägt. Tests: Proc und
+   On-Use blockieren sich nicht gegenseitig, das On-Use hat Kategorie 1141 mit 20 s.
+4. **str_dps On-Use:** bis Stufe 49 Angriffskraft, ab 50 Rüstungsdurchschlag.
+5. **Spell-IDs:** Bereich prüfen (Ergebnis unten).
+6. **README:** Hinweis, dass der Client-Patch ab Phase C die `Spell.dbc` enthält und mit anderen Patches kollidiert,
+   die ebenfalls die `Spell.dbc` ändern.
+
+### Spell-IDs: Prüfung und Wahl
+- **Bestand:** `Spell.dbc` (enUS, deDE und Server gleich): 49 839 Zeilen, IDs 1 bis 80 864, 234 Felder,
+  936 Byte je Zeile. Die Stringblöcke unterscheiden sich (enUS 2,3 MB, deDE 2,8 MB). `spell_dbc` enthält
+  4492 Zeilen, darüber hinaus nur 5 IDs zwischen 100 001 und 200 100 (unter anderem mod-transmog).
+- **Datentypen:** `spell_dbc.ID` und `spell_proc.SpellId` sind `int`, alle Spell-Spalten in `acore_characters`
+  sind `int unsigned`. Eine harte Grenze bei 950 000 gibt es dort nicht.
+- **Bedenken:** Server und Client legen für jede DBC eine Index-Tabelle bis zur höchsten ID an. Der Server
+  (`DBCStorage`, `SpellMgr::mSpellInfoMap`) ist schon wegen ID 200 100 so groß. IDs ab 950 000 machen diese
+  Tabellen und die Schleifen über alle IDs beim Start knapp fünfmal größer, und das Verhalten des 3.3.5a-Clients
+  bei so hohen IDs ist nirgends belegt.
+- **Wahl (vom Nutzer bestätigt, 2026-12-21):** **81 000 bis 81 999**, frei in `Spell.dbc` und in `spell_dbc`. Knapp über der höchsten Original-ID,
+  die Index-Tabelle des Clients wächst kaum. Da 3.3.5a keine neuen Original-Zauber mehr bekommt, ist der Bereich
+  dauerhaft frei. Gebraucht werden rund 290 IDs (6 Kategorien x 16 Stufen x 3 Spells: Proc-Aura, Proc-Buff,
+  On-Use-Buff). Der Generator prüft vor dem Schreiben gegen `Spell.dbc` und `spell_dbc`.
