@@ -2,6 +2,20 @@
 
 Neueste zuerst. Jeder Eintrag nennt, ob ein Neubau, ein neuer Client-Patch oder nur ein Neustart nötig ist.
 
+## 2026-12-23: Wurfwaffen für Krieger und Schurken, Gewehr und Armbrust für Jäger
+
+Nötig: **Neubau**, Neustart und **neuer Client-Patch** (beide Sprachen), danach `Cache` löschen.
+
+- Krieger (Tank und Schaden) bekommen eine Wurfaxt, Schurken ein Wurfmesser, auf allen 20 Stufen. Der Slot trägt wenige
+  Werte (35 % der Original-Erbstück-Brust), die DPS entspricht dem Original-Erbstück-Bogen. Die Waffen nutzen sich nicht
+  ab. Wer sein Set schon hat, bekommt beim Quartiermeister nur die Wurfwaffe.
+- Jäger wählen zwischen Bogen, Gewehr und Armbrust (gleiche Werte, DPS und Tempo). Der Quartiermeister fragt danach und
+  gibt nur eine; besitzt der Charakter eine der drei, fehlt keine. Befehl: `.heirloom give hunter gun` oder `crossbow`,
+  ohne Angabe der Bogen.
+- 100 neue Items, zusammen 4569. Bestehende IDs und Items sind unverändert.
+- `sets.yaml`: `set_weapons.<Set>.variants`, `weapon_types.<Art>.budget: chest`. `npcs.yaml`: `variant_text_id`,
+  `variant_en`, `variant_de`. Neue Tabelle `mod_custom_heirloom_variant`.
+
 ## 2026-12-21: Schmuckstücke aller Kategorien, ab Level 1 (Phase C)
 
 Nötig: **Neubau**, Neustart und **neuer Client-Patch** (beide Sprachen), danach `Cache` löschen.

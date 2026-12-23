@@ -168,13 +168,14 @@ private:
         return true;
     }
 
-    static bool HandleGiveCommand(ChatHandler* handler, Optional<std::string> name)
+    static bool HandleGiveCommand(ChatHandler* handler, Optional<std::string> name, Optional<std::string> variant)
     {
         Player* player = GetPlayerOrRefuse(handler);
         if (!player)
             return false;
 
-        HeirloomMgr::CheckResult const result = sHeirloomMgr->GiveSet(player, name.value_or(""));
+        HeirloomMgr::CheckResult const result = sHeirloomMgr->GiveSet(player, name.value_or(""),
+            variant.value_or(""));
         if (result.Ok)
             handler->SendSysMessage(result.Text);
         else

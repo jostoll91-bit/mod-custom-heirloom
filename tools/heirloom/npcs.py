@@ -45,7 +45,10 @@ def build_npc_rows(npcs):
     """table -> (key column, ranges to delete, rows)."""
     validate(npcs)
     npc = npcs["quartermaster"]
-    entry, text_id = npc["entry"], npc["text_id"]
+    entry = npc["entry"]
+    texts = [(npc["text_id"], npc["greeting_en"], npc["greeting_de"]),
+             (npc["variant_text_id"], npc["variant_en"], npc["variant_de"])]
+    text_ranges = [(text_id, text_id) for text_id, _, _ in texts]
     template = {
         "entry": entry, "name": npc["name_en"], "subname": "", "gossip_menu_id": 0, "minlevel": 80, "maxlevel": 80,
         "exp": 2, "faction": FRIENDLY_TO_ALL, "npcflag": UNIT_NPC_FLAG_GOSSIP, "unit_class": 1,
@@ -65,11 +68,11 @@ def build_npc_rows(npcs):
         ("creature_template_model", "CreatureID", [(entry, entry)],
          [{"CreatureID": entry, "Idx": 0, "CreatureDisplayID": npc["display_id"], "DisplayScale": 1,
            "Probability": 1, "VerifiedBuild": 0}]),
-        ("npc_text", "ID", [(text_id, text_id)],
-         [{"ID": text_id, "text0_0": npc["greeting_en"], "text0_1": npc["greeting_en"], "Probability0": 1,
-           "VerifiedBuild": 0}]),
-        ("npc_text_locale", "ID", [(text_id, text_id)],
-         [{"ID": text_id, "Locale": "deDE", "Text0_0": npc["greeting_de"], "Text0_1": npc["greeting_de"]}]),
+        ("npc_text", "ID", text_ranges,
+         [{"ID": text_id, "text0_0": english, "text0_1": english, "Probability0": 1, "VerifiedBuild": 0}
+          for text_id, english, _ in texts]),
+        ("npc_text_locale", "ID", text_ranges,
+         [{"ID": text_id, "Locale": "deDE", "Text0_0": german, "Text0_1": german} for text_id, _, german in texts]),
         ("creature", "guid", [tuple(npc["guid_range"])], spawns),
     ]
 
@@ -86,7 +89,7 @@ def check_foreign_npcs(db, npcs):
     ]
     if not ours:
         # Before the first release nothing may use the text either
-        checks.append((f"SELECT ID FROM npc_text WHERE ID = {npc['text_id']}", "npc_text"))
+        checks.append((f"SELECT ID FROM npc_text WHERE ID IN ({npc['text_id']}, {npc['variant_text_id']})", "npc_text"))
     for sql, table in checks:
         if db.query(sql):
             raise SystemExit(f"{table}: Nummer aus npcs.yaml ist schon von etwas anderem belegt")

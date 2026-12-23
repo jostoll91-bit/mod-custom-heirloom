@@ -13,21 +13,21 @@ sie gibt, sonst farblich passende. Umhänge gehören zu keinem Set und sind imme
 
 | Stufen | Rüstung | Ergänzte Teile | Waffen |
 |---|---|---|---|
-| 1–19 | Raider's | Kopf: [Banded Helm](https://www.wowhead.com/wotlk/item=10408) (10408) | Einhandschwert: [Monster - Sword, Red Long](https://www.wowhead.com/wotlk/item=10825) (10825)<br>Schild: [Standard Issue Shield](https://www.wowhead.com/wotlk/item=4263) (4263) |
-| 20–39 | Chain of the Scarlet Crusade (163) | Kopf: [Raging Berserker's Helm](https://www.wowhead.com/wotlk/item=7719) (7719), Schultern: [Battleforge Shoulderguards](https://www.wowhead.com/wotlk/item=6597) (6597), Umhang: [Brilliant Red Cloak](https://www.wowhead.com/wotlk/item=12253) (12253) | Einhandschwert: [Monster - Sword, Red Long](https://www.wowhead.com/wotlk/item=10825) (10825)<br>Schild: [Aegis of the Scarlet Commander](https://www.wowhead.com/wotlk/item=7726) (7726) |
-| 40–59 | Battlegear of Valor (189) | Umhang: [Redoubt Cloak](https://www.wowhead.com/wotlk/item=18495) (18495) | Einhandschwert: [Protector's Sword](https://www.wowhead.com/wotlk/item=19555) (19555)<br>Schild: [Stoneshell Guard](https://www.wowhead.com/wotlk/item=11631) (11631) |
-| 60–69 | Battlegear of Wrath (218) | Umhang: [Cloak of the Brood Lord](https://www.wowhead.com/wotlk/item=19378) (19378) | Einhandschwert: [Quel'Serrar](https://www.wowhead.com/wotlk/item=18348) (18348)<br>Schild: [Elementium Reinforced Bulwark](https://www.wowhead.com/wotlk/item=19349) (19349) |
-| 70–80 | Onslaught Armor (673) | Umhang: [Cloak of the Illidari Council](https://www.wowhead.com/wotlk/item=32331) (32331) | Einhandschwert: [King's Defender](https://www.wowhead.com/wotlk/item=28749) (28749)<br>Schild: [Bulwark of Azzinoth](https://www.wowhead.com/wotlk/item=32375) (32375) |
+| 1–19 | Raider's | Kopf: [Banded Helm](https://www.wowhead.com/wotlk/item=10408) (10408) | Einhandschwert: [Monster - Sword, Red Long](https://www.wowhead.com/wotlk/item=10825) (10825)<br>Schild: [Standard Issue Shield](https://www.wowhead.com/wotlk/item=4263) (4263)<br>Wurfaxt: [Weighted Throwing Axe](https://www.wowhead.com/wotlk/item=29007) (29007) |
+| 20–39 | Chain of the Scarlet Crusade (163) | Kopf: [Raging Berserker's Helm](https://www.wowhead.com/wotlk/item=7719) (7719), Schultern: [Battleforge Shoulderguards](https://www.wowhead.com/wotlk/item=6597) (6597), Umhang: [Brilliant Red Cloak](https://www.wowhead.com/wotlk/item=12253) (12253) | Einhandschwert: [Monster - Sword, Red Long](https://www.wowhead.com/wotlk/item=10825) (10825)<br>Schild: [Aegis of the Scarlet Commander](https://www.wowhead.com/wotlk/item=7726) (7726)<br>Wurfaxt: [Deadly Throwing Axe](https://www.wowhead.com/wotlk/item=25875) (25875) |
+| 40–59 | Battlegear of Valor (189) | Umhang: [Redoubt Cloak](https://www.wowhead.com/wotlk/item=18495) (18495) | Einhandschwert: [Protector's Sword](https://www.wowhead.com/wotlk/item=19555) (19555)<br>Schild: [Stoneshell Guard](https://www.wowhead.com/wotlk/item=11631) (11631)<br>Wurfaxt: [Jagged Throwing Axe](https://www.wowhead.com/wotlk/item=29013) (29013) |
+| 60–69 | Battlegear of Wrath (218) | Umhang: [Cloak of the Brood Lord](https://www.wowhead.com/wotlk/item=19378) (19378) | Einhandschwert: [Quel'Serrar](https://www.wowhead.com/wotlk/item=18348) (18348)<br>Schild: [Elementium Reinforced Bulwark](https://www.wowhead.com/wotlk/item=19349) (19349)<br>Wurfaxt: [Flightblade Throwing Axe](https://www.wowhead.com/wotlk/item=28972) (28972) |
+| 70–80 | Onslaught Armor (673) | Umhang: [Cloak of the Illidari Council](https://www.wowhead.com/wotlk/item=32331) (32331) | Einhandschwert: [King's Defender](https://www.wowhead.com/wotlk/item=28749) (28749)<br>Schild: [Bulwark of Azzinoth](https://www.wowhead.com/wotlk/item=32375) (32375)<br>Wurfaxt: [Arakkoa Talon-Axe](https://www.wowhead.com/wotlk/item=28540) (28540) |
 
 ## warrior_dps (Krieger)
 
 | Stufen | Rüstung | Ergänzte Teile | Waffen |
 |---|---|---|---|
-| 1–19 | Hulking (Einzelteile) | Kopf: [Wicked Chain Helmet](https://www.wowhead.com/wotlk/item=15540) (15540) | Zweihandschwert: [Onyx Claymore](https://www.wowhead.com/wotlk/item=3417) (3417)<br>Einhandaxt: [Smite's Reaver](https://www.wowhead.com/wotlk/item=5196) (5196) |
-| 20–39 | Ravager (Einzelteile) | – | Zweihandschwert: [Nightblade](https://www.wowhead.com/wotlk/item=1982) (1982)<br>Einhandaxt: [Steelclaw Reaver](https://www.wowhead.com/wotlk/item=7761) (7761) |
-| 40–59 | Battlegear of Heroism (511) | Umhang: [Cape of the Black Baron](https://www.wowhead.com/wotlk/item=13340) (13340) | Zweihandschwert: [Arcanite Champion](https://www.wowhead.com/wotlk/item=12790) (12790)<br>Einhandaxt: [Demonfork](https://www.wowhead.com/wotlk/item=12621) (12621) |
-| 60–69 | Battlegear of Might (209) | Umhang: [Dragon's Blood Cape](https://www.wowhead.com/wotlk/item=17107) (17107) | Zweihandschwert: [Bonereaver's Edge](https://www.wowhead.com/wotlk/item=17076) (17076)<br>Einhandaxt: [Deathbringer](https://www.wowhead.com/wotlk/item=17068) (17068) |
-| 70–80 | Warbringer Battlegear (655) | Gürtel: [Crimson Girdle of the Indomitable](https://www.wowhead.com/wotlk/item=28566) (28566), Füße: [Boots of Elusion](https://www.wowhead.com/wotlk/item=30641) (30641), Handgelenke: [Vambraces of Courage](https://www.wowhead.com/wotlk/item=28502) (28502), Umhang: [Vengeance Wrap](https://www.wowhead.com/wotlk/item=24259) (24259) | Zweihandschwert: [Lionheart Champion](https://www.wowhead.com/wotlk/item=28429) (28429)<br>Einhandaxt: [The Decapitator](https://www.wowhead.com/wotlk/item=28767) (28767) |
+| 1–19 | Hulking (Einzelteile) | Kopf: [Wicked Chain Helmet](https://www.wowhead.com/wotlk/item=15540) (15540) | Zweihandschwert: [Onyx Claymore](https://www.wowhead.com/wotlk/item=3417) (3417)<br>Einhandaxt: [Smite's Reaver](https://www.wowhead.com/wotlk/item=5196) (5196)<br>Wurfaxt: [Crude Throwing Axe](https://www.wowhead.com/wotlk/item=25861) (25861) |
+| 20–39 | Ravager (Einzelteile) | – | Zweihandschwert: [Nightblade](https://www.wowhead.com/wotlk/item=1982) (1982)<br>Einhandaxt: [Steelclaw Reaver](https://www.wowhead.com/wotlk/item=7761) (7761)<br>Wurfaxt: [Whirling Steel Axes](https://www.wowhead.com/wotlk/item=29202) (29202) |
+| 40–59 | Battlegear of Heroism (511) | Umhang: [Cape of the Black Baron](https://www.wowhead.com/wotlk/item=13340) (13340) | Zweihandschwert: [Arcanite Champion](https://www.wowhead.com/wotlk/item=12790) (12790)<br>Einhandaxt: [Demonfork](https://www.wowhead.com/wotlk/item=12621) (12621)<br>Wurfaxt: [Thorium Flight Blade](https://www.wowhead.com/wotlk/item=34419) (34419) |
+| 60–69 | Battlegear of Might (209) | Umhang: [Dragon's Blood Cape](https://www.wowhead.com/wotlk/item=17107) (17107) | Zweihandschwert: [Bonereaver's Edge](https://www.wowhead.com/wotlk/item=17076) (17076)<br>Einhandaxt: [Deathbringer](https://www.wowhead.com/wotlk/item=17068) (17068)<br>Wurfaxt: [Amani Throwing Axe](https://www.wowhead.com/wotlk/item=28535) (28535) |
+| 70–80 | Warbringer Battlegear (655) | Gürtel: [Crimson Girdle of the Indomitable](https://www.wowhead.com/wotlk/item=28566) (28566), Füße: [Boots of Elusion](https://www.wowhead.com/wotlk/item=30641) (30641), Handgelenke: [Vambraces of Courage](https://www.wowhead.com/wotlk/item=28502) (28502), Umhang: [Vengeance Wrap](https://www.wowhead.com/wotlk/item=24259) (24259) | Zweihandschwert: [Lionheart Champion](https://www.wowhead.com/wotlk/item=28429) (28429)<br>Einhandaxt: [The Decapitator](https://www.wowhead.com/wotlk/item=28767) (28767)<br>Wurfaxt: [Dreghood Throwing Axe](https://www.wowhead.com/wotlk/item=28543) (28543) |
 
 ## paladin_tank (Paladin)
 
@@ -96,11 +96,11 @@ Abweichungen und Hinweise:
 
 | Stufen | Rüstung | Ergänzte Teile | Waffen |
 |---|---|---|---|
-| 1–19 | Wrangler's (Einzelteile) | Kopf: [Pathfinder Hat](https://www.wowhead.com/wotlk/item=15339) (15339) | Bogen: [Venomstrike](https://www.wowhead.com/wotlk/item=6469) (6469)<br>Stangenwaffe: [Gargoyle's Bite](https://www.wowhead.com/wotlk/item=12989) (12989) |
-| 20–39 | Huntsman's (Einzelteile) | – | Bogen: [Bow of Searing Arrows](https://www.wowhead.com/wotlk/item=2825) (2825)<br>Stangenwaffe: [Ruthless Shiv](https://www.wowhead.com/wotlk/item=7758) (7758) |
-| 40–59 | Beaststalker Armor (186) | Umhang: [Hide of the Wild](https://www.wowhead.com/wotlk/item=18510) (18510) | Bogen: [Riphook](https://www.wowhead.com/wotlk/item=12653) (12653)<br>Stangenwaffe: [Blackhand Doomsaw](https://www.wowhead.com/wotlk/item=12583) (12583) |
-| 60–69 | Dragonstalker Armor (215) | Umhang: [Green Dragonskin Cloak](https://www.wowhead.com/wotlk/item=20579) (20579) | Bogen: [Rhok'delar, Longbow of the Ancient Keepers](https://www.wowhead.com/wotlk/item=18713) (18713)<br>Stangenwaffe: [Barb of the Sand Reaver](https://www.wowhead.com/wotlk/item=21635) (21635) |
-| 70–80 | Demon Stalker Armor (651) | Gürtel: [Girdle of the Prowler](https://www.wowhead.com/wotlk/item=28656) (28656), Füße: [Fiend Slayer Boots](https://www.wowhead.com/wotlk/item=28746) (28746), Handgelenke: [Stalker's War Bands](https://www.wowhead.com/wotlk/item=28454) (28454), Umhang: [Cloak of the Pit Stalker](https://www.wowhead.com/wotlk/item=28777) (28777) | Bogen: [Sunfury Bow of the Phoenix](https://www.wowhead.com/wotlk/item=28772) (28772)<br>Stangenwaffe: [Glaive of the Pit](https://www.wowhead.com/wotlk/item=28774) (28774) |
+| 1–19 | Wrangler's (Einzelteile) | Kopf: [Pathfinder Hat](https://www.wowhead.com/wotlk/item=15339) (15339) | Bogen: [Venomstrike](https://www.wowhead.com/wotlk/item=6469) (6469)<br>Stangenwaffe: [Gargoyle's Bite](https://www.wowhead.com/wotlk/item=12989) (12989)<br>Gewehr: [Lil Timmy's Peashooter](https://www.wowhead.com/wotlk/item=13136) (13136)<br>Armbrust: [Light Crossbow](https://www.wowhead.com/wotlk/item=15807) (15807) |
+| 20–39 | Huntsman's (Einzelteile) | – | Bogen: [Bow of Searing Arrows](https://www.wowhead.com/wotlk/item=2825) (2825)<br>Stangenwaffe: [Ruthless Shiv](https://www.wowhead.com/wotlk/item=7758) (7758)<br>Gewehr: [Chesterfall Musket](https://www.wowhead.com/wotlk/item=7729) (7729)<br>Armbrust: [Crystalpine Stinger](https://www.wowhead.com/wotlk/item=13037) (13037) |
+| 40–59 | Beaststalker Armor (186) | Umhang: [Hide of the Wild](https://www.wowhead.com/wotlk/item=18510) (18510) | Bogen: [Riphook](https://www.wowhead.com/wotlk/item=12653) (12653)<br>Stangenwaffe: [Blackhand Doomsaw](https://www.wowhead.com/wotlk/item=12583) (12583)<br>Gewehr: [Willey's Portable Howitzer](https://www.wowhead.com/wotlk/item=13380) (13380)<br>Armbrust: [Stoneshatter](https://www.wowhead.com/wotlk/item=18388) (18388) |
+| 60–69 | Dragonstalker Armor (215) | Umhang: [Green Dragonskin Cloak](https://www.wowhead.com/wotlk/item=20579) (20579) | Bogen: [Rhok'delar, Longbow of the Ancient Keepers](https://www.wowhead.com/wotlk/item=18713) (18713)<br>Stangenwaffe: [Barb of the Sand Reaver](https://www.wowhead.com/wotlk/item=21635) (21635)<br>Gewehr: [Blastershot Launcher](https://www.wowhead.com/wotlk/item=17072) (17072)<br>Armbrust: [Ashjre'thul, Crossbow of Smiting](https://www.wowhead.com/wotlk/item=19361) (19361) |
+| 70–80 | Demon Stalker Armor (651) | Gürtel: [Girdle of the Prowler](https://www.wowhead.com/wotlk/item=28656) (28656), Füße: [Fiend Slayer Boots](https://www.wowhead.com/wotlk/item=28746) (28746), Handgelenke: [Stalker's War Bands](https://www.wowhead.com/wotlk/item=28454) (28454), Umhang: [Cloak of the Pit Stalker](https://www.wowhead.com/wotlk/item=28777) (28777) | Bogen: [Sunfury Bow of the Phoenix](https://www.wowhead.com/wotlk/item=28772) (28772)<br>Stangenwaffe: [Glaive of the Pit](https://www.wowhead.com/wotlk/item=28774) (28774)<br>Gewehr: [Wolfslayer Sniper Rifle](https://www.wowhead.com/wotlk/item=28581) (28581)<br>Armbrust: [Steelhawk Crossbow](https://www.wowhead.com/wotlk/item=28504) (28504) |
 
 Abweichungen und Hinweise:
 
@@ -150,11 +150,11 @@ Abweichungen und Hinweise:
 
 | Stufen | Rüstung | Ergänzte Teile | Waffen |
 |---|---|---|---|
-| 1–19 | Bandit (Einzelteile) | Kopf: [Ruffled Chaplet](https://www.wowhead.com/wotlk/item=5753) (5753) | Dolch: [Blackvenom Blade](https://www.wowhead.com/wotlk/item=4446) (4446)<br>Einhandschwert: [Twisted Sabre](https://www.wowhead.com/wotlk/item=2011) (2011) |
-| 20–39 | Defias Leather (161) | Kopf: [Blooddrenched Mask](https://www.wowhead.com/wotlk/item=22718) (22718), Schultern: [Mantle of Thieves](https://www.wowhead.com/wotlk/item=2264) (2264), Handgelenke: [Bear Bracers](https://www.wowhead.com/wotlk/item=4795) (4795), Umhang: [Cape of the Brotherhood](https://www.wowhead.com/wotlk/item=5193) (5193) | Dolch: [Shadowblade](https://www.wowhead.com/wotlk/item=2163) (2163)<br>Einhandschwert: [Cruel Barb](https://www.wowhead.com/wotlk/item=5191) (5191) |
-| 40–59 | Shadowcraft Armor (184) | Umhang: [Phantasmal Cloak](https://www.wowhead.com/wotlk/item=18689) (18689) | Dolch: [Felstriker](https://www.wowhead.com/wotlk/item=12590) (12590)<br>Einhandschwert: [Dal'Rend's Sacred Charge](https://www.wowhead.com/wotlk/item=12940) (12940) |
-| 60–69 | Bloodfang Armor (213) | Umhang: [Cloak of Firemaw](https://www.wowhead.com/wotlk/item=19398) (19398) | Dolch: [Perdition's Blade](https://www.wowhead.com/wotlk/item=18816) (18816)<br>Einhandschwert: [Chromatically Tempered Sword](https://www.wowhead.com/wotlk/item=19352) (19352) |
-| 70–80 | Netherblade (621) | Gürtel: [Girdle of Treachery](https://www.wowhead.com/wotlk/item=28750) (28750), Füße: [Rapscallion Boots](https://www.wowhead.com/wotlk/item=28669) (28669), Handgelenke: [Bracers of Maliciousness](https://www.wowhead.com/wotlk/item=28514) (28514), Umhang: [Drape of the Dark Reavers](https://www.wowhead.com/wotlk/item=28672) (28672) | Dolch: [Malchazeen](https://www.wowhead.com/wotlk/item=28768) (28768)<br>Einhandschwert: [Spiteblade](https://www.wowhead.com/wotlk/item=28729) (28729) |
+| 1–19 | Bandit (Einzelteile) | Kopf: [Ruffled Chaplet](https://www.wowhead.com/wotlk/item=5753) (5753) | Dolch: [Blackvenom Blade](https://www.wowhead.com/wotlk/item=4446) (4446)<br>Einhandschwert: [Twisted Sabre](https://www.wowhead.com/wotlk/item=2011) (2011)<br>Wurfmesser: [Balanced Throwing Dagger](https://www.wowhead.com/wotlk/item=25872) (25872) |
+| 20–39 | Defias Leather (161) | Kopf: [Blooddrenched Mask](https://www.wowhead.com/wotlk/item=22718) (22718), Schultern: [Mantle of Thieves](https://www.wowhead.com/wotlk/item=2264) (2264), Handgelenke: [Bear Bracers](https://www.wowhead.com/wotlk/item=4795) (4795), Umhang: [Cape of the Brotherhood](https://www.wowhead.com/wotlk/item=5193) (5193) | Dolch: [Shadowblade](https://www.wowhead.com/wotlk/item=2163) (2163)<br>Einhandschwert: [Cruel Barb](https://www.wowhead.com/wotlk/item=5191) (5191)<br>Wurfmesser: [Heavy Throwing Dagger](https://www.wowhead.com/wotlk/item=29009) (29009) |
+| 40–59 | Shadowcraft Armor (184) | Umhang: [Phantasmal Cloak](https://www.wowhead.com/wotlk/item=18689) (18689) | Dolch: [Felstriker](https://www.wowhead.com/wotlk/item=12590) (12590)<br>Einhandschwert: [Dal'Rend's Sacred Charge](https://www.wowhead.com/wotlk/item=12940) (12940)<br>Wurfmesser: [Dusksteel Throwing Knife](https://www.wowhead.com/wotlk/item=25878) (25878) |
+| 60–69 | Bloodfang Armor (213) | Umhang: [Cloak of Firemaw](https://www.wowhead.com/wotlk/item=19398) (19398) | Dolch: [Perdition's Blade](https://www.wowhead.com/wotlk/item=18816) (18816)<br>Einhandschwert: [Chromatically Tempered Sword](https://www.wowhead.com/wotlk/item=19352) (19352)<br>Wurfmesser: [Master's Throwing Dagger](https://www.wowhead.com/wotlk/item=25877) (25877) |
+| 70–80 | Netherblade (621) | Gürtel: [Girdle of Treachery](https://www.wowhead.com/wotlk/item=28750) (28750), Füße: [Rapscallion Boots](https://www.wowhead.com/wotlk/item=28669) (28669), Handgelenke: [Bracers of Maliciousness](https://www.wowhead.com/wotlk/item=28514) (28514), Umhang: [Drape of the Dark Reavers](https://www.wowhead.com/wotlk/item=28672) (28672) | Dolch: [Malchazeen](https://www.wowhead.com/wotlk/item=28768) (28768)<br>Einhandschwert: [Spiteblade](https://www.wowhead.com/wotlk/item=28729) (28729)<br>Wurfmesser: [Shuriken of Negation](https://www.wowhead.com/wotlk/item=28826) (28826) |
 
 Abweichungen und Hinweise:
 
@@ -265,8 +265,8 @@ Jeweils unser Item / Original-Erbstück. Kleine Abweichungen entstehen nur, weil
 Beim Zauberstab ist es die Zauberstab-Spalte der Original-Skalierung. Schilde und Nebenhände haben keine DPS.
 
 Eigenes Tempo (`set_weapons.<Set>.delay`), DPS wie das Original: Schurke Einhandschwert 2,6 und Dolch 1,4,
-Krieger-DPS und Verstärker Einhandaxt 2,6, Todesritter-DPS Einhandschwert 2,6. Alle übrigen haben das Tempo ihres
-Originals.
+Krieger-DPS und Verstärker Einhandaxt 2,6, Todesritter-DPS Einhandschwert 2,6. Wurfaxt 2,2, Wurfmesser 1,8. Alle
+übrigen haben das Tempo ihres Originals.
 
 ### Krieger
 
@@ -275,6 +275,7 @@ Originals.
 | Einhandschwert | warrior_tank | Venerable Dal'Rend's Sacred Charge (42945) | 15.9 / 16 | 30.0 / 30 | 53.0 / 53 | 95.0 / 95 | 120.0 / 120 |
 | Zweihandschwert | warrior_dps | Reforged Truesilver Champion (44092) | 21.0 / 21 | 38.9 / 39 | 68.1 / 68 | 124.0 / 124 | 156.0 / 156 |
 | Einhandaxt | warrior_dps | Venerable Dal'Rend's Sacred Charge (42945)* | 16.0 / 16 | 30.0 / 30 | 52.9 / 53 | 95.0 / 95 | 120.0 / 120 |
+| Wurfaxt | warrior_tank, warrior_dps | Charmed Ancient Bone Bow (42946)* | 16.1 / 16 | 30.0 / 30 | 51.1 / 51 | 85.9 / 86 | 108.0 / 108 |
 
 ### Paladin
 
@@ -297,6 +298,7 @@ Originals.
 | Waffe | Set | Original-Erbstück | Stufe 20 | Stufe 40 | Stufe 60 | Stufe 70 | Stufe 80 |
 |---|---|---|---|---|---|---|---|
 | Bogen | hunter | Charmed Ancient Bone Bow (42946) | 15.9 / 16 | 30.0 / 30 | 51.1 / 51 | 86.1 / 86 | 108.0 / 108 |
+| Gewehr, Armbrust | hunter | Charmed Ancient Bone Bow (42946)* | 15.9 / 16 | 30.0 / 30 | 51.1 / 51 | 86.1 / 86 | 108.0 / 108 |
 | Stangenwaffe | hunter | Bloodied Arcanite Reaper (42943)* | 21.1 / 21 | 39.1 / 39 | 68.0 / 68 | 123.9 / 124 | 155.9 / 156 |
 
 ### Schamane
@@ -312,6 +314,7 @@ Originals.
 |---|---|---|---|---|---|---|---|
 | Dolch | rogue | Balanced Heartseeker (42944) | 16.1 / 16 | 30.0 / 30 | 52.9 / 53 | 95.0 / 95 | 120.0 / 120 |
 | Einhandschwert | rogue | Venerable Dal'Rend's Sacred Charge (42945) | 16.0 / 16 | 30.0 / 30 | 52.9 / 53 | 95.0 / 95 | 120.0 / 120 |
+| Wurfmesser | rogue | Charmed Ancient Bone Bow (42946)* | 15.8 / 16 | 30.0 / 30 | 50.8 / 51 | 85.8 / 86 | 108.1 / 108 |
 
 ### Druide
 

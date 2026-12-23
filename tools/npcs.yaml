@@ -8,12 +8,15 @@
 quartermaster:
   entry: 950000                  # creature_template.entry, frei geprüft vom Generator
   text_id: 950000                # npc_text.ID der Begrüßung
+  variant_text_id: 950001        # npc_text.ID der Frage nach der Variante (Jäger: Bogen, Gewehr oder Armbrust)
   guid_range: [950000, 950099]   # creature.guid, nur für diese Positionen
   name_en: "Heirloom Quartermaster"
   name_de: "Erbstück-Quartiermeister"
   display_id: 29481              # Modell von Dame Evniki Kapsalis (Erbstück-Händlerin des Argentumturniers)
   greeting_en: "Heirlooms for every class and every role, $N. What do you need?"
   greeting_de: "Erbstücke für jede Klasse und jede Spielweise, $N. Was braucht Ihr?"
+  variant_en: "Which ranged weapon do you prefer, $N? You only get this one."
+  variant_de: "Welche Fernkampfwaffe möchtet Ihr, $N? Ihr bekommt nur diese eine."
 
 # Je Position: guid (fest), Ort, Nachbar-NPC (nur Kommentar), map und position [x, y, z, Blickrichtung].
 # Vorschlag war jeweils 3 Meter links neben dem Nachbarn, gleiche Blickrichtung, Höhe vom Nachbarn.

@@ -94,10 +94,41 @@ def test_cpp_matches_npcs_yaml():
     npcs = npc_module.load_npcs()
     header = source("HeirloomMgr.h")
     assert re.search(rf"QUARTERMASTER_TEXT = {npcs['quartermaster']['text_id']};", header)
+    assert re.search(rf"VARIANT_TEXT = {npcs['quartermaster']['variant_text_id']};", header)
     assert f'CreatureScript("{npc_module.SCRIPT}")' in source("HeirloomScripts.cpp")
     # Scrolls of one page plus previous, next and back have to fit into the 32 options of a menu
     per_page = int(re.search(r"SCROLLS_PER_PAGE = (\d+);", header).group(1))
     assert per_page + 3 <= 32
+
+
+def test_variants_of_the_hunter():
+    """Bow, rifle or crossbow, the bow without a choice. No other set has variants."""
+    config = generate.load_config()
+    rows = generate.variant_rows(config, config["sets"])
+    hunter = config["sets"]["hunter"]["id_index"]
+    assert [(row["set_id"], row["position"], row["slot"], row["name"]) for row in rows] == [
+        (hunter, 0, 21, "bow"), (hunter, 1, 30, "gun"), (hunter, 2, 31, "crossbow")]
+    assert [row["menu_de"] for row in rows] == ["Bogen", "Gewehr", "Armbrust"]
+    assert len({row["id"] for row in rows}) == len(rows)
+    # The menu packs set id and index of the variant into one number
+    factor = int(re.search(r"VARIANT_FACTOR = (\d+);", source("HeirloomMgr.h")).group(1))
+    assert all(row["position"] < factor for row in rows)
+
+
+@pytest.mark.parametrize("variants", [["bow"], ["bow", "bow"], ["bow", "wand"]])
+def test_wrong_variants_stop_the_generator(variants):
+    config = generate.load_config()
+    config["set_weapons"]["hunter"]["variants"] = variants
+    with pytest.raises(SystemExit, match="variants"):
+        generate.validate(config, ["hunter"])
+
+
+def test_question_for_the_variant():
+    _, tables = quartermaster()
+    tables = {table: rows for table, _, _, rows in tables}
+    assert [row["ID"] for row in tables["npc_text"]] == [950000, 950001]
+    assert [row["ID"] for row in tables["npc_text_locale"]] == [950000, 950001]
+    assert all("$N" in row["Text0_0"] for row in tables["npc_text_locale"])
 
 
 def test_wrong_npcs_yaml_is_refused():

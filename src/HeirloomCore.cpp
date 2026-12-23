@@ -135,6 +135,29 @@ std::vector<HeirloomCore::SetRow> HeirloomCore::LoadSetRows()
     return rows;
 }
 
+std::vector<HeirloomCore::VariantRow> HeirloomCore::LoadVariantRows()
+{
+    std::vector<VariantRow> rows;
+    QueryResult result = WorldDatabase.Query("SELECT `set_id`, `slot`, `name`, `menu_en`, `menu_de` "
+        "FROM `mod_custom_heirloom_variant` ORDER BY `set_id`, `position`");
+    if (!result)
+        return rows;
+
+    do
+    {
+        Field* fields = result->Fetch();
+        VariantRow row;
+        row.SetId = fields[0].Get<uint32>();
+        row.Slot = fields[1].Get<uint32>();
+        row.Name = fields[2].Get<std::string>();
+        row.MenuEn = fields[3].Get<std::string>();
+        row.MenuDe = fields[4].Get<std::string>();
+        rows.push_back(row);
+    } while (result->NextRow());
+
+    return rows;
+}
+
 std::vector<HeirloomCore::EnchantRow> HeirloomCore::LoadEnchantRows()
 {
     std::vector<EnchantRow> rows;

@@ -6,7 +6,7 @@ erledigt der Generator. Was jedes Feld bedeutet, steht in [SETS.md](SETS.md).
 **Was geht:** Rüstungssets (9 Teile) und Waffen, Schilde und Nebenhände für jede Klasse. Du legst Klasse, Namen, Verteilung
 der Werte und Optik fest. Die genauen Zahlen berechnet der Generator, immer für alle Stufen auf einmal.
 
-**Was nicht geht:** ein einzelnes Item mit von Hand gewählten Zahlen, Ringe, Schmuck, Halsketten, Relikte und Wurfwaffen.
+**Was nicht geht:** ein einzelnes Item mit von Hand gewählten Zahlen, Ringe, Schmuck, Halsketten, Relikte.
 
 ## Drei goldene Regeln
 

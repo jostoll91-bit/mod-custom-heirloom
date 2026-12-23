@@ -26,7 +26,8 @@ ARMOR_INDEX = {"head": 0, "shoulders": 1, "chest": 2, "waist": 3, "legs": 4, "fe
 ITEM_FLAG_UNIQUE_EQUIPPED = 0x80000
 SPELL_EFFECT_PROFICIENCY = 60
 # ItemTemplate::GetSkill
-WEAPON_SKILL = {0: 44, 1: 172, 2: 45, 4: 54, 5: 160, 6: 229, 7: 43, 8: 55, 10: 136, 15: 173, 19: 228}
+WEAPON_SKILL = {0: 44, 1: 172, 2: 45, 3: 46, 4: 54, 5: 160, 6: 229, 7: 43, 8: 55, 10: 136, 15: 173, 16: 176,
+                18: 226, 19: 228}
 SHIELD_SKILL = 433
 FACTION = re.compile("pvp|stormpike|frostwolf|arathi|warsong", re.I)
 
@@ -68,7 +69,7 @@ class GeneratorTest(unittest.TestCase):
         # The quartermaster (creature, npc_text) uses the same numbers, only the item tables count here
         tables = {"mod_custom_heirloom_tier", "item_dbc", "item_template", "item_template_locale"}
         released = {key: row for key, row in released.items() if key[0] in tables and 950000 <= int(key[1]) < 951000}
-        self.assertEqual(len(released), 4 * (9 + 2) * 20)
+        self.assertEqual(len(released), 4 * (9 + 3) * 20)
         self.assertEqual(sql_rows(self.sets["warrior_tank"] + self.weapons["warrior_tank"][0]), released)
 
     def test_fixed_ids(self):
@@ -76,7 +77,8 @@ class GeneratorTest(unittest.TestCase):
         types = self.config["weapon_types"]
         self.assertEqual([types["sword_1h"]["index"], types["shield"]["index"]], [9, 10])
         tank = self.weapons["warrior_tank"][0]
-        self.assertEqual([item["entry"] for item in tank], [*range(950180, 950200), *range(950200, 950220)])
+        self.assertEqual([item["entry"] for item in tank], [*range(950180, 950200), *range(950200, 950220),
+                                                          *range(950560, 950580)])
         self.assertEqual({name: slot["index"] for name, slot in self.config["jewelry_slots"].items()},
                          {"neck": 23, "ring_a": 24, "ring_b": 25})
         self.assertEqual([item["entry"] for item in self.jewelry["str_dps"]],
@@ -245,6 +247,33 @@ class GeneratorTest(unittest.TestCase):
         chest = [Point(value, "", 0) for value in (10, 20, 30)]
         self.assertTrue(steps_within([Point(value, "", 0) for value in (5, 10, 15)], chest))
         self.assertFalse(steps_within([Point(value, "", 0) for value in (5, 12, 15)], chest))
+
+    def test_thrown_weapons(self):
+        """Warriors and rogues: budget = original chest x one ratio on all tiers, no durability to lose."""
+        costs, exponent = self.config["budget"]["stat_costs"], self.config["budget"]["stat_exponent"]
+        for name, weapon in (("warrior_tank", "throwing_axe"), ("warrior_dps", "throwing_axe"),
+                             ("rogue", "throwing_knife")):
+            chest = self.originals.for_slot("chest", *generate.original_kind(self.config, name))
+            pieces = [item for item in self.weapons[name][0] if item["slot"] == weapon]
+            self.assertEqual(len(pieces), len(self.config["global"]["tiers"]), name)
+            ratios = set()
+            for item in pieces:
+                row = generate.template_row(item)
+                self.assertEqual((row["class"], row["subclass"], row["InventoryType"], row["ammo_type"],
+                                  row["MaxDurability"]), (2, 16, 25, 0, 0), item["entry"])
+                budget = norm(generate.points_of(self.originals.at(chest, item["tier"])[1], costs), exponent)
+                if item["budget"] > 1:
+                    ratios.add(round(item["budget"] / budget, 6))
+            self.assertEqual(len(ratios), 1, name)
+            self.assertTrue(0.25 < ratios.pop() < 0.45, name)
+
+    def test_hunter_ranged_variants_are_equal(self):
+        """Bow, rifle and crossbow only differ in kind, ammunition, name and look."""
+        variants = [[(item["tier"], item["stats"], item["dmg_min"], item["dmg_max"], item["delay"])
+                     for item in self.weapons["hunter"][0] if item["slot"] == weapon]
+                    for weapon in ("bow", "gun", "crossbow")]
+        self.assertEqual(variants[0], variants[1])
+        self.assertEqual(variants[0], variants[2])
 
     def test_two_of_the_same_weapon(self):
         for item in self.all_weapons():

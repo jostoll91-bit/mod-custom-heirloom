@@ -532,6 +532,8 @@ sets:
 #  dps       = andere DPS-Spalte aus ScalingStatValues als beim reference-Item
 #  Schild und Nebenhand haben kein Original. Deshalb kein reference: Der Schild folgt der
 #  Original-Erbstück-Brust (Verhältnis Schild/Brust bei blauen Items), die Nebenhand blauen und grünen Items.
+#  budget    = chest: Das Werte-Budget kommt nicht vom reference-Item, sondern wie beim Schild von der
+#              Original-Erbstück-Brust x Verhältnis Wurfwaffe/Brust bei blauen Items. DPS weiter vom reference-Item.
 #  model     = Anfang des Modellnamens in ItemDisplayInfo.dbc, filtert artfremde Optiken aus
 #  sheath    = Position der weggesteckten Waffe (SheatheType)
 # ---------------------------------------------------------------------
@@ -565,6 +567,20 @@ weapon_types:
   wand:        { index: 22, class: 2, subclass: 19, inventory_type: 26, sheath: 0, reference: 42946, dps: wand,
                  delay: 1800, damage_type: 5, ranged_mod: 100, model: Wand_1H,
                  name_en: Wand, name_de: Zauberstab }                  # Werte abgeleitet vom Bogen, 5 = Schatten
+  # 23-27 sind Hals, Ringe und Schmuckstücke. Wurfwaffen sind für Krieger und Schurken Werteträger mit kleinem Budget.
+  throwing_axe:   { index: 28, class: 2, subclass: 16, inventory_type: 25, sheath: 0, reference: 42946, budget: chest,
+                    delay: 2200, ranged_mod: 100, model: Thrown_1H_Axe,
+                    name_en: Throwing Axe, name_de: Wurfaxt }          # DPS abgeleitet vom Bogen
+  throwing_knife: { index: 29, class: 2, subclass: 16, inventory_type: 25, sheath: 0, reference: 42946, budget: chest,
+                    delay: 1800, ranged_mod: 100, model: "Thrown_1H_(Dagger|Shuriken)",
+                    name_en: Throwing Knife, name_de: Wurfmesser }     # DPS abgeleitet vom Bogen
+  # Varianten zum Bogen des Jägers: gleiche Werte, DPS und Tempo, damit die Wahl nur Geschmack ist. Das Original der
+  # Schusswaffe (44093) ist die PvP-Variante mit Abhärtung und deshalb nicht die Referenz.
+  gun:            { index: 30, class: 2, subclass: 3,  inventory_type: 26, sheath: 0, reference: 42946,
+                    ammo_type: 3, ranged_mod: 100, model: Firearm_2H, name_en: Rifle, name_de: Gewehr }
+  crossbow:       { index: 31, class: 2, subclass: 18, inventory_type: 26, sheath: 0, reference: 42946,
+                    ammo_type: 2, ranged_mod: 100, model: "Bow_(1H|2H)_Crossbow",
+                    name_en: Crossbow, name_de: Armbrust }
 
 # ---------------------------------------------------------------------
 #  Hals und Ringe, nach Kategorien statt nach Sets
@@ -913,25 +929,32 @@ trinkets:
 # ---------------------------------------------------------------------
 #  Waffen je Set
 #  types = Waffenarten. Ein Schild oder eine Nebenhand bekommt zuerst seine Sekundärwerte, die Waffe die übrigen.
+#  variants = Waffenarten aus types, von denen ein Charakter nur eine bekommt. Der Quartiermeister fragt, welche;
+#             .heirloom give <Set> <Waffenart> wählt sie, ohne Angabe gilt die erste.
 #  theme = Stichworte (Wortanfänge in englischen Item-Namen) für die Optik-Vorschläge
 #  candidates = von Hand gewählte Optik-Vorschläge statt der automatischen: { <from>: { <Waffenart>: [<IDs>] } }
 #  items = gewählte Optik je looks-Bereich: { <from>: { <Waffenart>: <ID des Original-Items> } }
 #          Ohne Auswahl gilt der erste Vorschlag aus dem Bericht.
 # ---------------------------------------------------------------------
 set_weapons:
-  warrior_tank:       { types: [sword_1h, shield],
+  warrior_tank:       { types: [sword_1h, shield, throwing_axe],
                         theme: [bulwark, wall, aegis, guard, defen, protect, warden, sentinel, barricade, honor, valor,
                                 lion, keeper, champion, commander, justice, steel],
                         # Scharlachroter Kreuzzug, passend zum Schild. 10825 und 38723 tragen dessen NPCs.
                         candidates: { 1: { sword_1h: [10825, 9392, 754, 38723, 6829] } },
-                        items: { 1: { sword_1h: 10825, shield: 4263 }, 20: { sword_1h: 10825, shield: 7726 },
-                                 40: { sword_1h: 19555, shield: 11631 }, 60: { sword_1h: 18348, shield: 19349 },
-                                 70: { sword_1h: 28749, shield: 32375 } } }
-  warrior_dps:        { types: [sword_2h, axe_1h], theme: [war, battle, blood, rage, fury, slayer, execut, conquer],
+                        items: { 1: { sword_1h: 10825, shield: 4263, throwing_axe: 29007 },
+                                 20: { sword_1h: 10825, shield: 7726, throwing_axe: 25875 },
+                                 40: { sword_1h: 19555, shield: 11631, throwing_axe: 29013 },
+                                 60: { sword_1h: 18348, shield: 19349, throwing_axe: 28972 },
+                                 70: { sword_1h: 28749, shield: 32375, throwing_axe: 28540 } } }
+  warrior_dps:        { types: [sword_2h, axe_1h, throwing_axe],
+                        theme: [war, battle, blood, rage, fury, slayer, execut, conquer],
                         delay: { axe_1h: 2600 },
-                        items: { 1: { sword_2h: 3417, axe_1h: 5196 }, 20: { sword_2h: 1982, axe_1h: 7761 },
-                                 40: { sword_2h: 12790, axe_1h: 12621 }, 60: { sword_2h: 17076, axe_1h: 17068 },
-                                 70: { sword_2h: 28429, axe_1h: 28767 } } }
+                        items: { 1: { sword_2h: 3417, axe_1h: 5196, throwing_axe: 25861 },
+                                 20: { sword_2h: 1982, axe_1h: 7761, throwing_axe: 29202 },
+                                 40: { sword_2h: 12790, axe_1h: 12621, throwing_axe: 34419 },
+                                 60: { sword_2h: 17076, axe_1h: 17068, throwing_axe: 28535 },
+                                 70: { sword_2h: 28429, axe_1h: 28767, throwing_axe: 28543 } } }
   paladin_tank:       { types: [mace_1h, shield], theme: [bastion, light, aegis, guard, defen, holy, argent, crusade],
                         items: { 1: { mace_1h: 2194, shield: 5443 }, 20: { mace_1h: 7721, shield: 7787 },
                                  40: { mace_1h: 11684, shield: 15667 }, 60: { mace_1h: 19335, shield: 19348 },
@@ -951,10 +974,14 @@ set_weapons:
                         delay: { sword_1h: 2600 },
                         items: { 55: { axe_2h: 38633, sword_1h: 14576 }, 60: { axe_2h: 22815, sword_1h: 23577 },
                                  70: { axe_2h: 40384, sword_1h: 39291 } } }
-  hunter:             { types: [bow, polearm], theme: [hunt, wild, stalk, track, beast, ranger, scout, wind],
-                        items: { 1: { bow: 6469, polearm: 12989 }, 20: { bow: 2825, polearm: 7758 },
-                                 40: { bow: 12653, polearm: 12583 }, 60: { bow: 18713, polearm: 21635 },
-                                 70: { bow: 28772, polearm: 28774 } } }
+  hunter:             { types: [bow, polearm, gun, crossbow],
+                        variants: [bow, gun, crossbow],                         # nur eine davon, die erste ist der Standard
+                        theme: [hunt, wild, stalk, track, beast, ranger, scout, wind],
+                        items: { 1: { bow: 6469, polearm: 12989, gun: 13136, crossbow: 15807 },
+                                 20: { bow: 2825, polearm: 7758, gun: 7729, crossbow: 13037 },
+                                 40: { bow: 12653, polearm: 12583, gun: 13380, crossbow: 18388 },
+                                 60: { bow: 18713, polearm: 21635, gun: 17072, crossbow: 19361 },
+                                 70: { bow: 28772, polearm: 28774, gun: 28581, crossbow: 28504 } } }
   shaman_enhancement: { types: [axe_1h], theme: [storm, thunder, wind, earth, totem, lightning],
                         delay: { axe_1h: 2600 },
                         items: { 1: { axe_1h: 1481 }, 20: { axe_1h: 6692 }, 40: { axe_1h: 12798 },
@@ -971,11 +998,14 @@ set_weapons:
                                  40: { caster_mace: 19890, shield: 19862 },
                                  60: { caster_mace: 17105, shield: 17066 },
                                  70: { caster_mace: 30058, shield: 28754 } } }
-  rogue:              { types: [dagger, sword_1h], theme: [shadow, night, assassin, thie, silent, venom, dark],
+  rogue:              { types: [dagger, sword_1h, throwing_knife],
+                        theme: [shadow, night, assassin, thie, silent, venom, dark],
                         delay: { sword_1h: 2600, dagger: 1400 },                # Schwert Haupthand, Dolch Nebenhand
-                        items: { 1: { dagger: 4446, sword_1h: 2011 }, 20: { dagger: 2163, sword_1h: 5191 },
-                                 40: { dagger: 12590, sword_1h: 12940 }, 60: { dagger: 18816, sword_1h: 19352 },
-                                 70: { dagger: 28768, sword_1h: 28729 } } }
+                        items: { 1: { dagger: 4446, sword_1h: 2011, throwing_knife: 25872 },
+                                 20: { dagger: 2163, sword_1h: 5191, throwing_knife: 29009 },
+                                 40: { dagger: 12590, sword_1h: 12940, throwing_knife: 25878 },
+                                 60: { dagger: 18816, sword_1h: 19352, throwing_knife: 25877 },
+                                 70: { dagger: 28768, sword_1h: 28729, throwing_knife: 28826 } } }
   druid_feral:        { types: [polearm], theme: [wild, beast, claw, fang, nature, feral, grove],
                         items: { 1: { polearm: 6679 }, 20: { polearm: 1726 }, 40: { polearm: 19874 },
                                  60: { polearm: 17074 }, 70: { polearm: 32248 } } }

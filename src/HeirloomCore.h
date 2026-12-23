@@ -53,6 +53,16 @@ public:
         std::string MenuDe;
     };
 
+    // One of several slots of a set of which a character gets only one
+    struct VariantRow
+    {
+        uint32 SetId = 0;
+        uint32 Slot = 0;
+        std::string Name;
+        std::string MenuEn;
+        std::string MenuDe;
+    };
+
     struct EnchantRow
     {
         uint32 Item = 0;                                    // the scroll
@@ -128,6 +138,8 @@ public:
     // ---- World data ----
     static std::vector<TierRow> LoadTierRows();
     static std::vector<SetRow> LoadSetRows();
+    // In the order of the menu, the first one of a set is its default
+    static std::vector<VariantRow> LoadVariantRows();
     static std::vector<EnchantRow> LoadEnchantRows();
     [[nodiscard]] static bool HasItemTemplate(uint32 entry);
     [[nodiscard]] static bool HasItemDbc(uint32 entry);

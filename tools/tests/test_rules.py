@@ -157,7 +157,7 @@ def test_core_is_only_called_from_heirloom_core():
                                        "PlayerScript.h", "WorldScript.h"},
                "mod_custom_heirloom_loader.cpp": set()}
     source = os.path.join(generate.MODULE, "src")
-    own = {name for name in os.listdir(source) if name.endswith(".h")} | {"Define.h"}
+    own = {name for name in os.listdir(source) if name.endswith(".h")} | {"Define.h", "Optional.h"}
     for name in os.listdir(source):
         if not name.startswith("HeirloomCore."):
             with open(os.path.join(source, name), encoding="utf-8") as code:

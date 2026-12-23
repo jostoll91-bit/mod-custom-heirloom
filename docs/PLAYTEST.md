@@ -2,7 +2,7 @@
 
 ## Vorbereitung
 
-1. Worldserver neu starten. Im Log muss `>> Loaded 4261 custom heirloom tiers for 225 set slots` stehen.
+1. Worldserver neu starten. Im Log muss `>> Loaded 4569 custom heirloom tiers for 240 set slots` stehen.
 2. Neue Patches verteilen und auf jedem Client den Ordner `Cache` löschen, siehe
    [README](../README.md#client-patches-verteilen). Ohne den neuen Patch erscheinen die Items mit Fragezeichen.
 3. Im Spiel `.heirloom check`: alles OK?
@@ -16,18 +16,18 @@ Klasse.
 
 | Klasse | Befehl | Waffen |
 |---|---|---|
-| Krieger (Tank) | `.heirloom give warrior_tank` | Einhandschwert, Schild |
-| Krieger (Schaden) | `.heirloom give warrior_dps` | Zweihandschwert, 2x Einhandaxt |
+| Krieger (Tank) | `.heirloom give warrior_tank` | Einhandschwert, Schild, Wurfaxt |
+| Krieger (Schaden) | `.heirloom give warrior_dps` | Zweihandschwert, 2x Einhandaxt, Wurfaxt |
 | Paladin (Tank) | `.heirloom give paladin_tank` | Streitkolben, Schild |
 | Paladin (Schaden) | `.heirloom give paladin_dps` | Zweihandkolben |
 | Paladin (Heilung) | `.heirloom give paladin_heal` | Szepter, Schild |
 | Todesritter (Tank) | `.heirloom give deathknight_tank` | Zweihandschwert |
 | Todesritter (Schaden) | `.heirloom give deathknight_dps` | Zweihandaxt, 2x Einhandschwert |
-| Jäger | `.heirloom give hunter` | Bogen, Stangenwaffe |
+| Jäger | `.heirloom give hunter` | Bogen, Stangenwaffe; mit `hunter gun` Gewehr, mit `hunter crossbow` Armbrust statt Bogen |
 | Schamane (Verstärkung) | `.heirloom give shaman_enhancement` | 2x Einhandaxt |
 | Schamane (Elementar) | `.heirloom give shaman_elemental` | Szepter, Schild |
 | Schamane (Wiederherstellung) | `.heirloom give shaman_restoration` | Szepter, Schild |
-| Schurke | `.heirloom give rogue` | 2x Dolch, 2x Einhandschwert |
+| Schurke | `.heirloom give rogue` | 2x Dolch, 2x Einhandschwert, Wurfmesser |
 | Druide (Wildheit) | `.heirloom give druid_feral` | Stangenwaffe |
 | Druide (Gleichgewicht) | `.heirloom give druid_balance` | Stab |
 | Druide (Wiederherstellung) | `.heirloom give druid_restoration` | Szepter, Nebenhand |
@@ -176,6 +176,56 @@ Soll-Werte je Kategorie und Stufe stehen im Bericht (`tools/output/bericht.md`, 
       On-Use-Schmuckstücken wie beim Prototyp.
 - [ ] **Prototyp unverändert:** `str_dps` auf Level 20 und 80 wie in der Tabelle oben.
 
+## Wurfwaffen und Fernkampfwaffe des Jägers
+
+Vorbereitung: Neustart mit dem neuen Build, **neue Patches** auf beiden Clients, `Cache` löschen. Im Log
+`>> Loaded 4569 custom heirloom tiers for 240 set slots`, `.heirloom check` alles OK.
+
+**Jäger beim Quartiermeister** (neuer Jäger, Teleport zum NPC siehe [oben](#erbstück-quartiermeister-phase-b)):
+
+- [ ] Set anklicken: Der NPC fragt „Welche Fernkampfwaffe möchtet Ihr …?“ mit Bogen, Gewehr, Armbrust und „Zurück“.
+      „Zurück“ führt ins Hauptmenü, ohne dass etwas ausgegeben wird.
+- [ ] Bogen wählen: Das Set kommt mit dem Bogen, ohne Gewehr und Armbrust. Danach steht im Menü „(vollständig)“.
+- [ ] Bogen zerstören: Das Menü zeigt „1 Teil fehlt“ und fragt wieder. Gewehr wählen: Es kommt nur das Gewehr. Dasselbe
+      noch einmal mit der Armbrust.
+- [ ] **„Vorhanden“ zählt bei jeder Variante:** nacheinander nur Bogen, nur Gewehr, nur Armbrust besitzen, jeweils auch
+      einmal in der Bank: Das Menü zeigt immer „(vollständig)“.
+- [ ] Mit einer Variante ein anderes Teil zerstören (z. B. Stangenwaffe): Es kommt nur dieses Teil, ohne Frage.
+- [ ] **Keine Doppelausgabe:** Beim Wählen schnell doppelt klicken, und einmal mit vollem Rucksack (Waffe kommt per
+      Post) sofort noch einmal anfordern: Es bleibt bei einer Fernkampfwaffe.
+- [ ] Mit Preis (`CustomHeirloom.Vendor.CostType = 1`, `CostAmount = 10000`, `.reload config`): Die Bestätigung mit dem
+      Preis kommt erst bei der Wahl der Waffe, bezahlt wird einmal. Danach zurückstellen.
+
+**Befehl:**
+
+- [ ] `.heirloom give hunter` gibt den Bogen, `.heirloom give hunter gun` das Gewehr, `.heirloom give hunter crossbow` die
+      Armbrust. Wie bisher gibt der Befehl jedes Mal das ganze Set, auch wenn schon Teile vorhanden sind.
+- [ ] `.heirloom give hunter wand` lehnt ab und nennt bow, gun, crossbow. Mit einem Krieger lehnt
+      `.heirloom give warrior_tank gun` ab („hat keine Varianten“).
+- [ ] Alle drei schießen: Bogen und Armbrust mit Pfeilen, Gewehr mit Kugeln, Tempo 2,8.
+
+**Wurfwaffen** (Krieger mit `warrior_tank` und `warrior_dps`, Schurke mit `rogue`):
+
+- [ ] Die Wurfwaffe liegt nach der Ausgabe im Fernkampf-Slot, auch auf Level 1.
+- [ ] „Werfen“ (Throw) trifft eine Puppe. Beim Schurken ab Level 64 auch „Tödlicher Wurf“ (Deadly Throw).
+- [ ] **Keine Abnutzung:** 20-mal werfen. Die Waffe bleibt im Slot, der Tooltip zeigt keine Haltbarkeit und keine
+      Stückzahl, der Reparaturhändler berechnet nichts dafür.
+- [ ] Levelaufstieg mit angelegter Wurfwaffe: neue Werte ohne Relog. Tempo: Wurfaxt 2,2, Wurfmesser 1,8.
+- [ ] Vorhandener Krieger oder Schurke mit altem Set: Das Menü zeigt „1 Teil fehlt“ und gibt nur die Wurfwaffe.
+- [ ] Optik auf 1, 20, 40, 60 und 70 ([Übersicht](UEBERSICHT.md)), beim Tank ab 70 die neue Arakkoa Talon-Axe.
+
+**Tooltips** auf beiden Clients (Name, Art, Schaden, Werte, kein Fragezeichen-Symbol):
+
+| Waffe | Deutsch | Englisch |
+|---|---|---|
+| Krieger-Tank | Wurfaxt des Bollwerks | Throwing Axe of the Bulwark |
+| Krieger-DPS | Wurfaxt des Schlachtrufs | Throwing Axe of the Battle Cry |
+| Schurke | Wurfmesser des Schattenläufers | Throwing Knife of the Shadowwalker |
+| Jäger, Gewehr | Gewehr des Fährtensuchers | Rifle of the Pathfinder |
+| Jäger, Armbrust | Armbrust des Fährtensuchers | Crossbow of the Pathfinder |
+
+- [ ] Alle fünf Namen stimmen, auch die Frage des Quartiermeisters und die drei Menüpunkte je Sprache.
+
 ## Durch die Optik-Abschnitte schalten
 
 Ohne Ziel oder mit dem eigenen Charakter als Ziel:
@@ -205,7 +255,7 @@ Vorlage für jeden Abschnitt ist die [Übersicht](UEBERSICHT.md).
 - [ ] Waffen: richtige Haltung in der Hand und auf dem Rücken?
 - [ ] Tempo im Charakterfenster: Schurke Schwert 2,6 und Dolch 1,4, Verstärker, Krieger-DPS (Einhandaxt) und
       Todesritter-DPS (Einhandschwert) 2,6
-- [ ] Bogen schießt (Pfeile nötig), Zauberstab schießt
+- [ ] Bogen und Armbrust schießen (Pfeile nötig), Gewehr schießt (Kugeln nötig), Zauberstab schießt
 - [ ] Verzauberung bleibt beim Wechsel der Stufe erhalten
 - [ ] Nach Relog ist alles noch da
 - [ ] Namen auf dem deutschen und dem englischen Client richtig?

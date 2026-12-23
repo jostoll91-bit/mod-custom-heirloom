@@ -204,9 +204,10 @@ Selbsttest:
 | `mod_custom_heirloom_tier` | world | eigene Tabelle, liest | keine, kommt aus dem Modul-SQL |
 | `mod_custom_heirloom_set` | world | eigene Tabelle, liest | keine, kommt aus dem Modul-SQL |
 | `mod_custom_heirloom_enchant` | world | eigene Tabelle, liest | keine, kommt aus dem Modul-SQL |
+| `mod_custom_heirloom_variant` | world | eigene Tabelle, liest | keine, kommt aus dem Modul-SQL |
 | `creature_template`, `creature_template_locale`, `creature_template_model` | world | Modul-SQL schreibt (Eintrag 950000) | `db_world/creature_template*.sql`, gelesen in `game/Globals/ObjectMgr.cpp` |
 | `creature` | world | Modul-SQL schreibt (guid 950000–950099), `export_npcs.py` liest | `db_world/creature.sql`; dieser Zweig hat die Spalte `id`, AzerothCore ohne Playerbots `id1` |
-| `npc_text`, `npc_text_locale` | world | Modul-SQL schreibt (ID 950000) | `db_world/npc_text.sql`, `npc_text_locale.sql` |
+| `npc_text`, `npc_text_locale` | world | Modul-SQL schreibt (ID 950000 und 950001) | `db_world/npc_text.sql`, `npc_text_locale.sql` |
 | `mail`, `mail_items` | characters | nur über den Kern (`MailDraft::SendMailTo`) | `db_characters/mail.sql`, `mail_items.sql` |
 | `item_template` | world | Modul-SQL schreibt, `check` liest | `db_world/item_template.sql`, gelesen in `game/Globals/ObjectMgr.cpp` |
 | `item_dbc` | world | Modul-SQL schreibt, `check` liest | `db_world/item_dbc.sql`, gelesen in `game/DataStores/DBCStores.cpp` |

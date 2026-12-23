@@ -8,7 +8,7 @@ import struct
 from collections import namedtuple
 
 from .calibrate import (ARMOR_SUBCLASS, GREEN, IDS_PER_SET, IDS_PER_SLOT, STAT_COLUMNS, STAT_NAME, Calibrator,
-                        make_reference)
+                        Ref, make_reference)
 from .stats import build_stats, fixed_stats, norm
 
 CLASS_WEAPON, CLASS_ARMOR = 2, 4
@@ -17,6 +17,9 @@ EPIC = 4
 CANDIDATES = 5
 TWO_HAND = 17
 # Field of a shield -> field of the chest it follows. A chest has no block, its budget grows most like it.
+THROWN, THROWN_SUBCLASS, INVTYPE_THROWN = "thrown", 16, 25
+EQUIP_SPELLS = range(1, 6)
+TRIGGER_ON_EQUIP = 1
 CHEST_FIELD = {"armor": "armor", "block": "budget", "budget": "budget"}
 ONE_HAND = (13, 21, 22)                 # either hand, main hand, off hand: same weapons, same models
 TWO_HAND_SPREAD, SPREAD = 0.2, 0.3      # like Player::_ApplyWeaponDamage
@@ -58,7 +61,8 @@ def load_weapons(db, config, models):
     types = config["weapon_types"]
     names = {(d["class"], d["subclass"], d["inventory_type"]): name for name, d in types.items()}
     look_names = {}
-    for (item_class, subclass, inventory_type), name in names.items():
+    for name, definition in types.items():                  # throwing axes and knives share all three numbers
+        item_class, subclass, inventory_type = (definition[key] for key in ("class", "subclass", "inventory_type"))
         for other in ONE_HAND if inventory_type in ONE_HAND else (inventory_type,):
             look_names.setdefault((item_class, subclass, other), []).append(name)
     rows = db.query(
@@ -87,9 +91,39 @@ def load_weapons(db, config, models):
                     values["Material"], values["sheath"], model, stats - {None})
         for name in look_names[kind]:
             # Looks chosen by hand may be carried differently, the item keeps the sheath of its weapon type
-            if (look.entry in named or look.sheath == types[name]["sheath"]) and re.match(types[name]["model"], model, re.I):
+            fits = look.entry in named or look.sheath == types[name]["sheath"]
+            if fits and re.match(types[name]["model"], model, re.I):
                 looks[name].append(look)
     return references, looks
+
+
+def load_thrown(db, config, spells):
+    """Blue thrown weapons with their whole budget: fixed stats plus equip spells that raise one stat (most carry
+    their attack power that way). Items with other spells, random stats or without damage (never finished) are left out.
+    Only the ratio thrown/chest is measured with them."""
+    budget = config["budget"]
+    costs = budget["stat_costs"]
+    columns = ", ".join(f"spellid_{i}, spelltrigger_{i}" for i in EQUIP_SPELLS)
+    rows = db.query(
+        f"SELECT entry, Quality, subclass, RequiredLevel, ItemLevel, displayid, itemset, {columns}, {STAT_COLUMNS} "
+        f"FROM item_template WHERE class = {CLASS_WEAPON} AND subclass = {THROWN_SUBCLASS} "
+        f"AND InventoryType = {INVTYPE_THROWN} AND Quality = {budget['reference_quality']} AND RequiredLevel > 0 "
+        "AND RandomProperty = 0 AND RandomSuffix = 0 AND dmg_max1 > 0 AND entry < 900000 ORDER BY entry")
+    references = []
+    for row in rows:
+        values = {key: int(value) for key, value in row.items()}
+        points = [values[f"stat_value{i}"] * costs.get(STAT_NAME.get(values[f"stat_type{i}"]), costs["default"])
+                  for i in range(1, 11) if values[f"stat_value{i}"] > 0]
+        equip = [(values[f"spellid_{i}"], values[f"spelltrigger_{i}"]) for i in EQUIP_SPELLS
+                 if values[f"spellid_{i}"] > 0]
+        found = [spells.buff_points(spell, costs) if trigger == TRIGGER_ON_EQUIP else None for spell, trigger in equip]
+        if None in found or not points + found:
+            continue
+        references.append(Ref(values["entry"], values["Quality"], values["subclass"], THROWN, values["RequiredLevel"],
+                              values["ItemLevel"], None, norm(points + [effect[2] for effect in found],
+                                                              budget["stat_exponent"]),
+                              values["displayid"], values["itemset"]))
+    return references
 
 
 def weapon_calibrator(config, tiers, armor_references, weapon_references, originals):
@@ -170,6 +204,11 @@ def build_weapons(config, set_name, calibrator, originals, looks, tiers, chest_k
             budgets = {tier: norm([value * budget["stat_costs"].get(stat, budget["stat_costs"]["default"])
                                    for stat, value in scaled[tier].stats.items()], budget["stat_exponent"])
                        for tier in tiers}
+            if kind.get("budget") == "chest":
+                points = calibrator.chest_ratio_curve("budget", THROWN, kind["subclass"], "budget", chest_subclasses,
+                                                      *chest_kind)
+                curves["budget"] = dict(zip(tiers, points))
+                budgets = {tier: point.value for tier, point in curves["budget"].items()}
         else:
             delay = 0
             for field in ("budget", *(("armor", "block") if shield else ())):

@@ -20,6 +20,7 @@
 
 #include "Define.h"
 #include "HeirloomCore.h"
+#include "Optional.h"
 #include <functional>
 #include <map>
 #include <string>
@@ -82,7 +83,8 @@ public:
 
     // Gives the player one item per slot of the set, in the tier of the player's level, and two of each one-handed
     // weapon if the set has no shield. Empty equipment slots are filled, the rest goes into the backpack.
-    CheckResult GiveSet(Player* player, std::string const& name) const;
+    // variant picks one of the set's variants (hunter: bow, gun, crossbow), empty means the first one.
+    CheckResult GiveSet(Player* player, std::string const& name, std::string const& variant) const;
 
     // Menu of the heirloom quartermaster: the sets and categories of the player's class, then the scrolls.
     void ShowQuartermaster(Player* player, Creature* creature) const;
@@ -93,6 +95,8 @@ public:
 
     // npc_text of the greeting, the same number as quartermaster.text_id in tools/npcs.yaml
     static constexpr uint32 QUARTERMASTER_TEXT = 950000;
+    // npc_text of the question for the variant, quartermaster.variant_text_id
+    static constexpr uint32 VARIANT_TEXT = 950001;
     // The core takes at most 32 options per menu (GOSSIP_MAX_MENU_ITEMS), the 3.3.5a gossip frame has as many
     // buttons. A page leaves room for previous, next and back.
     static constexpr uint32 SCROLLS_PER_PAGE = 20;
@@ -109,6 +113,15 @@ private:
     {
         uint32 SetId = 0;
         uint32 ClassMask = 0;
+        std::string MenuEn;
+        std::string MenuDe;
+    };
+
+    // Slots of a set of which a character gets only one
+    struct Variant
+    {
+        uint32 Slot = 0;
+        std::string Name;
         std::string MenuEn;
         std::string MenuDe;
     };
@@ -135,10 +148,12 @@ private:
         MENU_SET = 2,                                       // action: set id
         MENU_GROUPS = 3,
         MENU_PAGE = 4,                                      // action: group * PAGE_FACTOR + page
-        MENU_SCROLL = 5                                     // action: item of the scroll
+        MENU_SCROLL = 5,                                    // action: item of the scroll
+        MENU_VARIANT = 6                                    // action: set id * VARIANT_FACTOR + index of the variant
     };
 
     static constexpr uint32 PAGE_FACTOR = 1000;
+    static constexpr uint32 VARIANT_FACTOR = 100;
 
     using TierList = std::vector<std::pair<uint8 /*tierLevel*/, uint32 /*entry*/>>;
 
@@ -152,13 +167,26 @@ private:
     // Returns 0 if the entry is no set item or already has the right tier.
     [[nodiscard]] uint32 GetNewEntry(uint32 entry, uint8 level) const;
 
-    // Entry and count of every slot of a set in the tier of the level, armor first. Two of each one-handed weapon if
-    // the set has no shield.
-    [[nodiscard]] std::vector<std::pair<uint32 /*entry*/, uint32 /*count*/>> GetSetEntries(uint32 setId,
-        uint8 level) const;
+    // Empty for sets without a choice
+    [[nodiscard]] std::vector<Variant> const& GetVariants(uint32 setId) const;
 
-    // What GetSetEntries gives minus what the player has of the set in any tier: equipped, bags, bank and mail.
-    [[nodiscard]] std::vector<uint32> GetMissingEntries(Player* player, uint32 setId) const;
+    // The slot under which a piece counts as owned: all variants of a set count as the first one.
+    [[nodiscard]] uint32 GetOwnedSlot(uint32 setId, uint32 slot) const;
+
+    // Entry and count of every slot of a set in the tier of the level, armor first. Two of each one-handed weapon if
+    // the set has no shield. Of the variants only the one with the given index.
+    [[nodiscard]] std::vector<std::pair<uint32 /*entry*/, uint32 /*count*/>> GetSetEntries(uint32 setId,
+        uint8 level, uint32 variant) const;
+
+    // What GetSetEntries gives minus what the player has of the set in any tier: equipped, bags, bank and mail. Any
+    // variant counts for the wanted one.
+    [[nodiscard]] std::vector<uint32> GetMissingEntries(Player* player, uint32 setId, uint32 variant) const;
+
+    // True if a variant is among the missing pieces, so that the player has to choose
+    [[nodiscard]] bool NeedsVariant(uint32 setId, std::vector<uint32> const& missing) const;
+
+    // Confirm text and money for the missing pieces of a set
+    [[nodiscard]] std::pair<std::string, uint32> GetSetConfirm(uint32 missing, bool german) const;
 
     [[nodiscard]] static HeirloomCore::Cost ReadCost(std::string const& prefix);
     [[nodiscard]] static std::string DescribeCost(HeirloomCore::Cost const& cost, uint32 count, bool german);
@@ -170,7 +198,9 @@ private:
 
     void ShowEnchantGroups(Player* player, Creature* creature) const;
     void ShowEnchantPage(Player* player, Creature* creature, uint32 group, uint32 page) const;
-    void DeliverSet(Player* player, Creature* creature, uint32 setId) const;
+    void ShowVariants(Player* player, Creature* creature, uint32 setId) const;
+    // Asks for the variant instead, if one is missing and none was chosen
+    void DeliverSet(Player* player, Creature* creature, uint32 setId, Optional<uint32> variant) const;
     void SellScroll(Player* player, Creature* creature, uint32 item) const;
 
     void ConvertInventoryItem(Player* player, Item* item, uint32 newEntry) const;
@@ -199,6 +229,7 @@ private:
     std::unordered_map<uint64 /*set and slot*/, TierList> _entriesBySlot;
     std::map<std::string /*name*/, SetInfo> _sets;
     std::map<uint32 /*set id*/, std::string /*name*/> _setNames;
+    std::unordered_map<uint32 /*set id*/, std::vector<Variant>> _variants;
     std::vector<EnchantGroup> _enchantGroups;
     HeirloomCore::Cost _setCost;
     HeirloomCore::Cost _scrollCost;

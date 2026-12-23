@@ -530,3 +530,36 @@ ist im Schnitt etwa 25 % stärker als das Proc. Vorgehen: erst Prototyp `str_dps
   über der höchsten Original-ID, die Index-Tabelle des Clients wächst kaum. Da 3.3.5a keine neuen Original-Zauber mehr bekommt, ist der Bereich
   dauerhaft frei. Gebraucht werden 360 IDs (6 Kategorien x 20 Stufen x 3 Spells: Proc-Aura, Proc-Buff,
   On-Use-Buff). Der Generator prüft vor dem Schreiben gegen `Spell.dbc` und `spell_dbc`.
+
+## Erweiterung: Fernkampf-Slot für Krieger und Schurken, Varianten für den Jäger
+
+**Stand 2026-12-23: umgesetzt und freigegeben, Test im Spiel steht aus** (Checkliste in
+[PLAYTEST.md](PLAYTEST.md#wurfwaffen-und-fernkampfwaffe-des-jägers)).
+
+### Entscheidungen des Nutzers (2026-12-23)
+- `warrior_tank` und `warrior_dps` bekommen eine Wurfaxt, `rogue` ein Wurfmesser. Der Slot ist ein Werteträger mit
+  kleinem Budget, die Werte folgen den Gewichten des Sets.
+- Der Jäger bekommt Schusswaffe und Armbrust als Varianten neben dem Bogen. Der Quartiermeister fragt, welche er möchte,
+  und gibt nur diese. „Vorhanden“ gilt, wenn eine der drei im Besitz ist. `.heirloom give` bekommt dafür einen Parameter.
+- **Relikte (Buchband, Totem, Götze, Siegel) bleiben weg.** Paladin, Schamane, Druide und Todesritter behalten einen
+  leeren Relikt-Slot.
+- Krieger-Tank ab 70 mit PvE-Optik statt Vengeful Gladiator's War Edge (33765): gewählt Arakkoa Talon-Axe (28540, Gegner
+  in Dampfkammer und Managruft). Eine Wurfaxt aus einem Raid gibt es in Burning Crusade nicht. Alternative: Blade of Life's
+  Inevitability (34349, Sonnenbrunnen), eine Wurfklinge, keine Axt. Terminal Edge (27928) sieht aus wie 33765.
+- Slots werden nur hinten angehängt, keine bestehende ID ändert sich (`release.py`: 0 entfernt).
+
+### Umsetzung
+- Neue Waffenarten: `throwing_axe` (index 28), `throwing_knife` (29), `gun` (30), `crossbow` (31).
+- Werte der Wurfwaffen: Original-Erbstück-Brust x Verhältnis Wurfwaffe/Brust bei blauen Items (`budget: chest`), Median
+  0,353 über fünf Stufen (64, 70, 76, 78, 80). Darunter gibt es zu wenige blaue Wurfwaffen, dort gilt derselbe Median.
+  Anlegezauber mit Angriffskraft zählen beim Messen mit. Gegenprobe `RandPropPoints.dbc` (blau): 0,31 bis 0,32.
+- DPS: Fernkampf-Spalte aus `ScalingStatValues.dbc` über Charmed Ancient Bone Bow (42946). Ein Original-Erbstück als
+  Wurfwaffe gibt es nicht. Tempo: Wurfaxt 2,2, Wurfmesser 1,8.
+- Schusswaffe und Armbrust haben Werte, DPS und Tempo des Bogens. Das Original der Schusswaffe (44093) trägt Abhärtung
+  und ist deshalb nicht die Referenz.
+- Haltbarkeit 0 wie bei allen unseren Waffen: Eine nicht stapelbare Wurfwaffe verliert im Kern je Wurf Haltbarkeit
+  (`Spell::TakeAmmo`), bei 0 nutzt sie sich nicht ab.
+- Varianten: `set_weapons.hunter.variants`, Tabelle `mod_custom_heirloom_variant`, Untermenü beim Quartiermeister,
+  zweiter Parameter bei `.heirloom give` ([ARCHITECTURE.md](ARCHITECTURE.md#tabelle-mod_custom_heirloom_variant)).
+- Waffenfertigkeit „Wurfwaffen“ (176): Krieger und Schurken haben sie ab der Erstellung (`playercreateinfo_skills`,
+  Klassenmaske 9), samt „Werfen“ (2764). `LearnWeaponSkill` greift nur, falls sie fehlt.

@@ -118,9 +118,10 @@ Optiken mit Allianz- oder Horde-Texturen lehnen die Tests ab (`test_looks_exist_
 
 | Feld | Bedeutung |
 |---|---|
-| `index` | feste Nummer, gemeinsam mit `slots` und `jewelry_slots` (vergeben: 0 bis 25, reserviert 26 und 27) |
+| `index` | feste Nummer, gemeinsam mit `slots` und `jewelry_slots` (vergeben: 0 bis 31, die nächste freie ist 32) |
 | `class`, `subclass`, `inventory_type`, `sheath` | WoW-Nummern für Art, Platz und Trageposition |
 | `reference` | ID des Original-Erbstücks für Schaden, Tempo und Budget. Fehlt bei Schild und Nebenhand |
+| `budget` | `chest`: Werte nicht vom `reference`-Item, sondern Original-Erbstück-Brust x Verhältnis Wurfwaffe zu Brust bei blauen Items. Nur für Wurfwaffen, `reference` liefert dann nur den Schaden |
 | `delay` | anderes Tempo in ms als beim Original. `set_weapons.<Set>.delay` geht vor |
 | `dps`, `damage_type`, `ammo_type`, `ranged_mod` | Sonderfälle für Zauberstab und Bogen |
 | `model` | Anfang des Modellnamens, filtert artfremde Optiken |
@@ -138,6 +139,7 @@ Zauberwerte sind sie ungeeignet.
 | `items` | gewählte Optik: `{ <from>: { <Waffenart>: <ID des Original-Items> } }`. Ohne Auswahl gilt der erste Vorschlag. Die Trageposition der Vorlage darf abweichen, das Item behält die seiner Waffenart |
 | `candidates` | eigene Vorschlagsliste statt der automatischen, gleicher Aufbau mit Listen von IDs |
 | `delay` | Tempo in ms je Waffenart nur für dieses Set: `{ sword_1h: 2600 }`. Nur für Waffen mit `reference`. Die DPS bleibt auf Original-Niveau, der Schaden je Treffer folgt aus dem Tempo |
+| `variants` | mindestens zwei Waffenarten aus `types`, von denen ein Charakter nur eine bekommt. Der Quartiermeister fragt, welche; `.heirloom give <Set> <Waffenart>` wählt sie, ohne Angabe gilt die erste. Zurzeit nur beim Jäger |
 
 `<from>` muss ein `from` aus den `looks` des Sets sein. Sets ohne Waffen dürfen hier fehlen.
 

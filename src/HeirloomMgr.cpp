@@ -128,6 +128,19 @@ void HeirloomMgr::LoadTiers()
         _setNames[row.SetId] = row.Name;
     }
 
+    _variants.clear();
+    for (HeirloomCore::VariantRow const& row : HeirloomCore::LoadVariantRows())
+    {
+        if (!_entriesBySlot.contains(MakeKey(row.SetId, row.Slot)))
+        {
+            LOG_ERROR("module.customheirloom", "mod-custom-heirloom: variant {} of set {} has no items, left out.",
+                row.Name, row.SetId);
+            continue;
+        }
+
+        _variants[row.SetId].push_back({ row.Slot, row.Name, row.MenuEn, row.MenuDe });
+    }
+
     _enchantGroups.clear();
     std::map<uint32, EnchantGroup> groups;
     for (HeirloomCore::EnchantRow const& row : HeirloomCore::LoadEnchantRows())
@@ -378,7 +391,8 @@ std::vector<HeirloomMgr::CheckResult> HeirloomMgr::Check() const
     return results;
 }
 
-HeirloomMgr::CheckResult HeirloomMgr::GiveSet(Player* player, std::string const& name) const
+HeirloomMgr::CheckResult HeirloomMgr::GiveSet(Player* player, std::string const& name,
+    std::string const& variant) const
 {
     if (!IsActive())
         return { false, "Modul ist inaktiv, siehe .heirloom check" };
@@ -396,9 +410,30 @@ HeirloomMgr::CheckResult HeirloomMgr::GiveSet(Player* player, std::string const&
         return { false, text };
     }
 
+    std::vector<Variant> const& variants = GetVariants(set->second.SetId);
+    std::size_t chosen = 0;
+    if (!variant.empty())
+    {
+        while (chosen < variants.size() && variants[chosen].Name != variant)
+            ++chosen;
+
+        if (chosen == variants.size())
+        {
+            if (variants.empty())
+                return { false, Acore::StringFormat("{} hat keine Varianten zur Auswahl.", name) };
+
+            std::string text = Acore::StringFormat("Diese Variante gibt es nicht. Varianten für {}:", name);
+            for (Variant const& other : variants)
+                text += " " + other.Name;
+
+            return { false, text };
+        }
+    }
+
     uint32 given = 0;
     uint32 missing = 0;
-    for (auto const& [entry, count] : GetSetEntries(set->second.SetId, HeirloomCore::GetLevel(player)))
+    for (auto const& [entry, count] : GetSetEntries(set->second.SetId, HeirloomCore::GetLevel(player),
+        uint32(chosen)))
     {
         TeachWeaponSkill(player, entry);
 
@@ -414,13 +449,34 @@ HeirloomMgr::CheckResult HeirloomMgr::GiveSet(Player* player, std::string const&
         given) };
 }
 
-std::vector<std::pair<uint32, uint32>> HeirloomMgr::GetSetEntries(uint32 setId, uint8 level) const
+std::vector<HeirloomMgr::Variant> const& HeirloomMgr::GetVariants(uint32 setId) const
 {
+    static std::vector<Variant> const none;
+    auto const itr = _variants.find(setId);
+    return itr != _variants.end() ? itr->second : none;
+}
+
+uint32 HeirloomMgr::GetOwnedSlot(uint32 setId, uint32 slot) const
+{
+    std::vector<Variant> const& variants = GetVariants(setId);
+    bool const isVariant = std::any_of(variants.begin(), variants.end(),
+        [slot](Variant const& variant) { return variant.Slot == slot; });
+    return isVariant ? variants.front().Slot : slot;
+}
+
+std::vector<std::pair<uint32, uint32>> HeirloomMgr::GetSetEntries(uint32 setId, uint8 level, uint32 variant) const
+{
+    std::vector<Variant> const& variants = GetVariants(setId);
     std::map<uint64, uint32> entries;                       // sorted, so that armor comes before the weapons
     bool hasShield = false;
     for (auto const& [key, tiers] : _entriesBySlot)
     {
         if (uint32(key >> 32) != setId)
+            continue;
+
+        uint32 const slot = uint32(key);
+        if (std::any_of(variants.begin(), variants.end(), [slot](Variant const& other) { return other.Slot == slot; })
+            && (variant >= variants.size() || variants[variant].Slot != slot))
             continue;
 
         uint32 const entry = GetTier(tiers, level).second;
@@ -435,14 +491,14 @@ std::vector<std::pair<uint32, uint32>> HeirloomMgr::GetSetEntries(uint32 setId, 
     return result;
 }
 
-std::vector<uint32> HeirloomMgr::GetMissingEntries(Player* player, uint32 setId) const
+std::vector<uint32> HeirloomMgr::GetMissingEntries(Player* player, uint32 setId, uint32 variant) const
 {
     std::unordered_map<uint32 /*slot*/, uint32> owned;
     auto const count = [&](uint32 entry)
     {
         auto const itr = _tierByEntry.find(entry);
         if (itr != _tierByEntry.end() && itr->second.SetId == setId)
-            ++owned[itr->second.Slot];
+            ++owned[GetOwnedSlot(setId, itr->second.Slot)];
     };
 
     HeirloomCore::ForEachInventoryItem(player, [&](Item* item) { count(HeirloomCore::GetEntry(item)); });
@@ -450,11 +506,27 @@ std::vector<uint32> HeirloomMgr::GetMissingEntries(Player* player, uint32 setId)
         count(entry);
 
     std::vector<uint32> missing;
-    for (auto const& [entry, wanted] : GetSetEntries(setId, HeirloomCore::GetLevel(player)))
-        for (uint32 i = owned[_tierByEntry.at(entry).Slot]; i < wanted; ++i)
+    for (auto const& [entry, wanted] : GetSetEntries(setId, HeirloomCore::GetLevel(player), variant))
+        for (uint32 i = owned[GetOwnedSlot(setId, _tierByEntry.at(entry).Slot)]; i < wanted; ++i)
             missing.push_back(entry);
 
     return missing;
+}
+
+bool HeirloomMgr::NeedsVariant(uint32 setId, std::vector<uint32> const& missing) const
+{
+    std::vector<Variant> const& variants = GetVariants(setId);
+    return !variants.empty() && std::any_of(missing.begin(), missing.end(), [&](uint32 entry)
+    {
+        return GetOwnedSlot(setId, _tierByEntry.at(entry).Slot) == variants.front().Slot;
+    });
+}
+
+std::pair<std::string, uint32> HeirloomMgr::GetSetConfirm(uint32 missing, bool german) const
+{
+    return GetConfirm(_setCost, missing, german
+        ? Acore::StringFormat("{} fehlende Teile anfordern?", missing)
+        : Acore::StringFormat("Request {} missing pieces?", missing), german);
 }
 
 std::string HeirloomMgr::DescribeCost(HeirloomCore::Cost const& cost, uint32 count, bool german)
@@ -521,7 +593,8 @@ void HeirloomMgr::ShowQuartermaster(Player* player, Creature* creature) const
         if (!HeirloomCore::MatchesClass(player, info.ClassMask))
             continue;
 
-        uint32 const missing = uint32(GetMissingEntries(player, setId).size());
+        std::vector<uint32> const entries = GetMissingEntries(player, setId, 0);
+        uint32 const missing = uint32(entries.size());
         std::string text = german ? info.MenuDe : info.MenuEn;
         if (!missing)
             text += german ? " (vollständig)" : " (complete)";
@@ -530,9 +603,8 @@ void HeirloomMgr::ShowQuartermaster(Player* player, Creature* creature) const
         else
             text += Acore::StringFormat(missing == 1 ? " (1 piece missing)" : " ({} pieces missing)", missing);
 
-        auto const [confirm, money] = GetConfirm(_setCost, missing, german
-            ? Acore::StringFormat("{} fehlende Teile anfordern?", missing)
-            : Acore::StringFormat("Request {} missing pieces?", missing), german);
+        // With a variant to choose the next menu asks for it and shows the price
+        auto const [confirm, money] = GetSetConfirm(NeedsVariant(setId, entries) ? 0 : missing, german);
         HeirloomCore::AddMenuItem(player, ICON_VENDOR, text, MENU_SET, setId, confirm, money);
     }
 
@@ -541,6 +613,20 @@ void HeirloomMgr::ShowQuartermaster(Player* player, Creature* creature) const
             MENU_GROUPS, 0);
 
     HeirloomCore::SendMenu(player, creature, QUARTERMASTER_TEXT);
+}
+
+void HeirloomMgr::ShowVariants(Player* player, Creature* creature, uint32 setId) const
+{
+    HeirloomCore::ClearMenu(player);
+    bool const german = HeirloomCore::IsGerman(player);
+    std::vector<Variant> const& variants = GetVariants(setId);
+    auto const [confirm, money] = GetSetConfirm(uint32(GetMissingEntries(player, setId, 0).size()), german);
+    for (std::size_t i = 0; i < variants.size(); ++i)
+        HeirloomCore::AddMenuItem(player, ICON_VENDOR, german ? variants[i].MenuDe : variants[i].MenuEn, MENU_VARIANT,
+            setId * VARIANT_FACTOR + uint32(i), confirm, money);
+
+    HeirloomCore::AddMenuItem(player, ICON_CHAT, german ? "Zurück" : "Back", MENU_MAIN, 0);
+    HeirloomCore::SendMenu(player, creature, VARIANT_TEXT);
 }
 
 void HeirloomMgr::ShowEnchantGroups(Player* player, Creature* creature) const
@@ -592,22 +678,28 @@ void HeirloomMgr::ShowEnchantPage(Player* player, Creature* creature, uint32 gro
     HeirloomCore::SendMenu(player, creature, QUARTERMASTER_TEXT);
 }
 
-void HeirloomMgr::DeliverSet(Player* player, Creature* creature, uint32 setId) const
+void HeirloomMgr::DeliverSet(Player* player, Creature* creature, uint32 setId, Optional<uint32> variant) const
 {
     auto const name = _setNames.find(setId);
     if (name == _setNames.end() || !HeirloomCore::MatchesClass(player, _sets.at(name->second).ClassMask))
         return ShowQuartermaster(player, creature);
 
+    if (variant && *variant >= GetVariants(setId).size())
+        return ShowQuartermaster(player, creature);
+
     SetInfo const& info = _sets.at(name->second);
     bool const german = HeirloomCore::IsGerman(player);
     std::string const& menu = german ? info.MenuDe : info.MenuEn;
-    std::vector<uint32> const missing = GetMissingEntries(player, setId);
+    std::vector<uint32> const missing = GetMissingEntries(player, setId, variant.value_or(0));
     if (missing.empty())
     {
         HeirloomCore::SendMessage(player, Acore::StringFormat("{}: nothing is missing.", info.MenuEn),
             Acore::StringFormat("{}: Es fehlt nichts.", info.MenuDe));
         return ShowQuartermaster(player, creature);
     }
+
+    if (!variant && NeedsVariant(setId, missing))
+        return ShowVariants(player, creature, setId);
 
     uint32 const count = uint32(missing.size());
     if (!HeirloomCore::CanPay(player, _setCost, count))
@@ -692,7 +784,9 @@ void HeirloomMgr::SelectQuartermaster(Player* player, Creature* creature, uint32
     switch (sender)
     {
         case MENU_SET:
-            return DeliverSet(player, creature, action);
+            return DeliverSet(player, creature, action, {});
+        case MENU_VARIANT:
+            return DeliverSet(player, creature, action / VARIANT_FACTOR, action % VARIANT_FACTOR);
         case MENU_GROUPS:
             return ShowEnchantGroups(player, creature);
         case MENU_PAGE:

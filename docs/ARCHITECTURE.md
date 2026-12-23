@@ -23,7 +23,8 @@ tools/output/
       |                                     acore_world: mod_custom_heirloom_tier,
       |                                                  mod_custom_heirloom_set, item_dbc,
       |                                                  item_template, item_template_locale,
-      |                                                  mod_custom_heirloom_enchant, creature_template
+      |                                                  mod_custom_heirloom_enchant,
+      |                                                  mod_custom_heirloom_variant, creature_template
       |                                                  (+ _locale, _model), npc_text (+ _locale),
       |                                                  creature
       +-- Item.dbc --> patch-enUS-4.MPQ, patch-deDE-4.MPQ --> Data/<Sprache>/ der Clients
@@ -158,7 +159,8 @@ Levelsperre gibt es nicht (Regel in [PLAN.md](PLAN.md#phase-c-schmuckstücke)).
 
 Fehlt sie, arbeitet das Modul normal weiter, nur `.heirloom give` und der Quartiermeister finden keine Sets. Weil sie
 ganz aus dem Modul-SQL entsteht, legt das SQL sie jedes Mal neu an (`DROP TABLE`), so kommen neue Spalten ohne
-Migration dazu. Dasselbe gilt für `mod_custom_heirloom_enchant`.
+Migration dazu. Dasselbe gilt für `mod_custom_heirloom_enchant` und
+`mod_custom_heirloom_variant`.
 
 ## Tabelle mod_custom_heirloom_enchant
 
@@ -171,10 +173,26 @@ Migration dazu. Dasselbe gilt für `mod_custom_heirloom_enchant`.
 | `min_level` | Charakterlevel, ab dem die Verzauberung wirkt (`SpellItemEnchantment.MinLevel`), sonst 0 |
 | `spell` | Zauber der Rolle, nur zur Kontrolle |
 
+## Tabelle mod_custom_heirloom_variant
+
+Slots eines Sets, von denen ein Charakter nur einen bekommt (`set_weapons.<Set>.variants`), zurzeit Bogen, Gewehr und
+Armbrust des Jägers.
+
+| Spalte | Bedeutung |
+|---|---|
+| `id` | `set_id` × 100 + `position`, Primärschlüssel |
+| `set_id`, `slot` | wie in `mod_custom_heirloom_tier` |
+| `position` | Reihenfolge im Menü, 0 ist der Standard |
+| `name` | Waffenart in der YAML, für `.heirloom give <Set> <Variante>` |
+| `menu_en`, `menu_de` | Text im Menü des Quartiermeisters |
+
+Alle Varianten zählen beim Suchen fehlender Teile als ein Slot (`HeirloomMgr::GetOwnedSlot`), `GetSetEntries` liefert nur
+die gewählte. Umwandeln und Anlegen kennen keine Varianten, dort ist jede ein eigener Slot.
+
 ## Erbstück-Quartiermeister
 
 Gossip-NPC mit dem Skript `npc_heirloom_quartermaster` (Vorlage und Positionen in `tools/npcs.yaml`, feste Nummern:
-Eintrag und Begrüßungstext 950000, Positionen guid 950000–950099). Der Generator prüft, dass diese Nummern frei sind
+Eintrag und Begrüßungstext 950000, Frage nach der Variante 950001, Positionen guid 950000–950099). Der Generator prüft, dass diese Nummern frei sind
 oder schon dem Modul gehören.
 
 - **Menü** (`HeirloomMgr::ShowQuartermaster`): Sets und Kategorien, deren Klassenmaske passt, mit der Zahl der
@@ -190,6 +208,9 @@ oder schon dem Modul gehören.
   vorhandene Teile desselben Sets und Slots in jeder Stufe: angelegt, Taschen, Bank und Briefkasten
   (`Player::GetMails`, auch noch nicht zugestellte Post). So entsteht kein Duplikat, auch nicht bei schnellem
   Doppelklick: Post an einen Spieler im Spiel steht sofort in seinem Briefkasten.
+- **Varianten** (`ShowVariants`): Fehlt einem Set mit Varianten jede davon, öffnet die Auswahl des Sets erst die Frage,
+  welche es sein soll (`sender` Variante, `action` = Set-ID × 100 + Position). Der Preis steht dann erst dort in der
+  Bestätigung. `DeliverSet` berechnet die fehlenden Teile nach der Wahl neu, ein zweiter Klick gibt also nichts doppelt.
 - **Ausgabe** (`HeirloomCore::GiveOrMail`): `StoreNewItemInBestSlots` wie bei `give`, der Rest per Post
   (`MailDraft`, bis zu 12 Items je Brief, Absender der NPC), in einer eigenen Transaktion mit `CommitTransaction`.
 - **Preis:** vor der Ausgabe geprüft (`CanPay`), nach der Ausgabe bezahlt (`Pay`). Mit der Post als Ausweg kann die
@@ -230,11 +251,12 @@ Modul war inaktiv. Ein zweites Exemplar selbst kommt über die Post (Account-geb
 
 ## Befehl give
 
-`.heirloom give <Set>` geht die Slots des Sets in der Reihenfolge ihrer Nummern durch (Rüstung vor Waffen), wählt je Slot
+`.heirloom give <Set> [<Variante>]` geht die Slots des Sets in der Reihenfolge ihrer Nummern durch (Rüstung vor Waffen), wählt je Slot
 die Stufe zum Level des Charakters, lehrt die Waffenfertigkeit und erzeugt das Item mit `Player::StoreNewItemInBestSlots`.
 Diese Funktion des Kerns legt an, was auf einen leeren Platz passt, und nutzt sonst den Rucksack. Einhandwaffen
 (`INVTYPE_WEAPON`) gibt es doppelt, wenn das Set keinen Schild hat. Angelegte Items ruft der Kern ohne den Hook fürs
 Erhalten auf, deshalb wählt der Befehl die Stufe selbst.
+Von Varianten (Jäger: `bow`, `gun`, `crossbow`) gibt es nur die genannte, ohne Angabe die erste.
 
 ## Selbsttest
 
@@ -283,7 +305,7 @@ Regeln für `HeirloomCore.cpp`:
 
 | Stelle | Zugriff | Statement | Verbindung |
 |---|---|---|---|
-| `LoadTierRows`, `LoadSetRows` (Start, `check`) | lesen, world | einfacher Text | synchron |
+| `LoadTierRows`, `LoadSetRows`, `LoadVariantRows`, `LoadEnchantRows` (Start, `check`) | lesen, world | einfacher Text | synchron |
 | `FindTiersWithoutItemTemplateRow`, `…ItemDbcRow` (`check`) | lesen, world | einfacher Text | synchron |
 | `SaveInventory` (Level-Änderung, Login) | schreiben, characters | Inventar, Items und Gold des Kerns, u. a. `CHAR_REP_INVENTORY_ITEM`, `CHAR_REP_ITEM_INSTANCE`, `CHAR_UPD_ITEM_INSTANCE`, `CHAR_UDP_CHAR_MONEY` (alle `ASYNC`) | asynchron |
 | `ConvertMailItems` (Level-Änderung, Login) | schreiben, characters | `CHAR_UPD_ITEM_INSTANCE` (`ASYNC`) | asynchron |

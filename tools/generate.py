@@ -22,7 +22,7 @@ from heirloom.trinkets import (DESCRIPTION, KINDS, NAME, TOOLTIP, TRIGGER_ON_EQU
                                buff_stat, build_spell, check_free, load_mechanics, load_trinket_references,
                                measure_armor, measure_effects, proc_ratio, refer_to, spell_dbc_columns, spell_dbc_row,
                                spell_id, uptime)
-from heirloom.weapons import build_weapons, dps_of, load_weapons, read_models, weapon_calibrator
+from heirloom.weapons import build_weapons, dps_of, load_thrown, load_weapons, read_models, weapon_calibrator
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(TOOLS)
@@ -114,6 +114,9 @@ def validate(config, names):
         delays = config["set_weapons"].get(name, {}).get("delay", {})
         if any(weapon not in weapons or "reference" not in config["weapon_types"][weapon] for weapon in delays):
             raise SystemExit(f"{name}: delay nur für Waffenarten des Sets mit reference")
+        variants = config["set_weapons"].get(name, {}).get("variants", [])
+        if variants and (len(variants) < 2 or len(set(variants)) != len(variants) or set(variants) - set(weapons)):
+            raise SystemExit(f"{name}: variants braucht mindestens zwei verschiedene Waffenarten aus types")
 
 
 def trinket_groups(config):
@@ -536,6 +539,10 @@ def report_weapons(config, name, items, candidates, originals):
             lines += [f"Referenz: {original.name} ({original.entry})" + (
                 ", **abgeleitet**: für diese Waffenart gibt es kein Original" if derived else ""), "",
                 f"Tempo auf allen Stufen: {first['delay'] / 1000:.1f}", ""]
+            if "budget" in first["sources"]:
+                lines += [f"Werte-Budget nicht vom Original, sondern {source(first['sources']['budget'])}: Median des "
+                          "Verhältnisses Wurfwaffe/Brust bei blauen Items, in Klammern die Zahl der Stufen mit genug "
+                          "Items. Der Vergleich unten zeigt deshalb ein kleineres Budget als beim Original.", ""]
             lines += table(["ID", "Stufe", "Itemlevel", "DPS", "Schaden", "Tempo", "Werte"], [
                 [item["entry"], item["tier"], item["item_level"], f"{dps_of(item):.1f}",
                  f"{item['dmg_min']}-{item['dmg_max']}", f"{item['delay'] / 1000:.1f}", values(item["stats"])]
@@ -792,6 +799,18 @@ def menu_texts(config, name):
             f"{definition['role']['de']}: Hals und Ringe {definition['name_de']}")
 
 
+def variant_rows(config, names):
+    """Weapon types of which a character gets only one. The name is the one in sets.yaml, for .heirloom give."""
+    rows = []
+    for name in names:
+        set_id = config["sets"][name]["id_index"]
+        for position, weapon in enumerate(config["set_weapons"].get(name, {}).get("variants", [])):
+            kind = config["weapon_types"][weapon]
+            rows.append({"id": set_id * 100 + position, "set_id": set_id, "position": position, "slot": kind["index"],
+                         "name": weapon, "menu_en": kind["name_en"], "menu_de": kind["name_de"]})
+    return rows
+
+
 def load_enchants(path=None):
     with open(path or os.path.join(TOOLS, "enchants.yaml"), encoding="utf-8") as source:
         return yaml.safe_load(source)
@@ -839,6 +858,8 @@ def calculate(config, names, arguments, categories=None):
         calibrator = Calibrator(references, config, tiers, originals)
         item_levels = calibrator.item_level_curve()
         weapon_references, looks = load_weapons(db, config, read_models(os.path.join(dbc_dir, "ItemDisplayInfo.dbc")))
+        spells = SpellData(dbc_dir, arguments.dbc_de)
+        weapon_references += load_thrown(db, config, spells)
         held_calibrator = weapon_calibrator(config, tiers, references, weapon_references, originals)
         sets, weapons, ranges = {}, {}, []
         for name in names:
@@ -863,17 +884,16 @@ def calculate(config, names, arguments, categories=None):
             ranges.append(id_range)
             check_foreign_items(db, id_range, {str(item["entry"]): item["name_en"] for item in jewelry[name]})
         trinkets = calculate_trinkets(db, config, [name for name in categories if name in trinket_groups(config)],
-                                      arguments, references, originals, looks if categories else {}, tiers,
+                                      spells, references, originals, looks if categories else {}, tiers,
                                       item_levels, ranges)
     return sets, weapons, ranges, calibrator, originals, jewelry, trinkets
 
 
-def calculate_trinkets(db, config, names, arguments, references, originals, looks, tiers, item_levels, ranges):
+def calculate_trinkets(db, config, names, spells, references, originals, looks, tiers, item_levels, ranges):
     """Trinkets of the categories and what the report and the spell tables need. Empty without names."""
     if not names:
         return {"groups": {}}
     max_stats = config["budget"]["max_stats_per_item"]
-    spells = SpellData(os.path.dirname(arguments.base_dbc), arguments.dbc_de)
     armor = measure_armor(db, spells, config)
     costs = {**config["budget"]["stat_costs"], "armor": 1 / armor[1]}
     mechanics = load_mechanics(db, spells, config, costs["armor"])
@@ -958,7 +978,7 @@ def main():
                         ("spell_proc", "SpellId", [trinkets["range"]], procs)]
     sql = os.path.join(output, "mod_custom_heirloom_items.sql")
     write_sql(sql, templates, tier_rows, {item["entry"]: item["name_de"] for item in items}, ranges, set_rows,
-              enchants, npc_tables, spell_tables)
+              enchants, npc_tables, spell_tables, variant_rows(config, sets))
     report_path = os.path.join(output, "bericht.md")
     with open(report_path, "w", encoding="utf-8") as target:
         target.write(report)
